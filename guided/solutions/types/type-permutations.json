@@ -1,0 +1,404 @@
+{
+  "1582": {
+    "insight": "用三个位置先试一次。排列把 0、1、2 分别送到 2、0、1，所以要记下末位的像 j=1。在输出端交换 1 和 2，得到 1、0、2。现在才能删掉固定的 2，剩下的是两个位置上的排列。解码先把 2 添回，再在输出端把两个位置换回去。",
+    "hints": [
+      "只删末位再忽略输出 2 会丢失一项。先记录 j=σ(L)，选一个已知排列 τ，使 τ(L)=j。用 τ 的逆作用在 σ 的输出端，得到固定 L 的排列。",
+      "为什么旧输入不会也映到 L？若 f(inl x)=L=f(L)，f 的逆会推出 inl x=L，可是这两个值的标签不同。对 f 的逆函数作同样检查，剩下的映射才有逆。",
+      "有限集里的路径是命题。比较带有「固定末位」证据的两个排列时，可以先用函数外延比较在每个输入上的输出，再用这条集合性处理固定点的证明。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttEq",
+      "ttrfl",
+      "tteqv",
+      "ttindnat",
+      "ttNat",
+      "ttProd",
+      "ttindSum",
+      "ttindFalse",
+      "ttSum",
+      "ttadd",
+      "ttua",
+      "ttcompeq",
+      "ttap",
+      "ttpr",
+      "ttindProd",
+      "ttindTrue",
+      "ttmul",
+      "ttap2",
+      "ttindeq",
+      "ttBool",
+      "ttindBool",
+      "ttinveq",
+      "ttfnext",
+      "ttisProp",
+      "ttnotFn",
+      "ttisSet",
+      "tteqprop1",
+      "tt!"
+    ],
+    "requires": [
+      1203,
+      1453,
+      1526,
+      1536,
+      1569,
+      1574
+    ],
+    "sections": [
+      {
+        "title": "定义 Fin",
+        "why": "Fin 0 取空类型 False。Fin (succ n) 给 Fin n 加一个右标签，右边只装单位类型的唯一元素 true。",
+        "commands": [
+          "Fin := ind_nat (Lx:nat.U) False (Lx:nat.La:U.a+True)"
+        ]
+      },
+      {
+        "title": "把正反函数和两个往返合成等价",
+        "why": "设 f:A→B，g:B→A。s 给出每个 x:A 的 x=g(f x)，t 给出每个 y:B 的 y=f(g y)。工作台允许左右逆分别命名。这里两处都填 g。",
+        "commands": [
+          "bkIso := La:U.Lb:U.Lf:a->b.Lg:b->a.Ls:Px:a,x=g(f x).Lt:Py:b,y=f(g y).pair (Lh:a->b.(Su:b->a,Px:a,x=u(h x))X(Sv:b->a,Py:b,y=h(v y))) f ((pair (Lu:b->a.Px:a,x=u(f x)) g s),(pair (Lv:b->a.Py:b,y=f(v y)) g t))"
+        ]
+      },
+      {
+        "title": "怎样比较两份依赖数据",
+        "why": "先让第一分量沿 p 移到终点，再比较传输后的第二分量与目标第二分量。",
+        "commands": [
+          "guidePairPath := La:U.Lb:a->U.Lx:a.Ly:a.Lu:b x.Lp:x=y.ind_eq x (Ly:a.Lp:x=y,Pv:b y,(trans b p u)=v->pair b x u=pair b y v) (Lv:b x.Lq:u=v.ap (Lv:b x.pair b x v) q) y p",
+          "permPairPath := (La:U.Lb:a->U.ind_Prod b (Lm:(Sx:a,b x),Pn:(Sx:a,b x),Pp:pr0 m=pr0 n,trans b p (prd1 m)=prd1 n->m=n) (Lx:a.Lu:b x.ind_Prod b (Ln:(Sx:a,b x),Pp:x=pr0 n,trans b p u=prd1 n->pair b x u=n) (Ly:a.Lv:b y.Lp:x=y.guidePairPath a b x y u p v)))"
+        ]
+      },
+      {
+        "title": "每个分量的证据都唯一时，整对证据也唯一",
+        "why": "用 h 比较第一分量；之后两边已属于同一纤维，用 k 比较第二分量。",
+        "commands": [
+          "permSigmaProp := La:U.Lb:a->U.Lh:isProp a.Lk:(Px:a,isProp(b x)).Lu:(Sx:a,b x).Lv:(Sx:a,b x).permPairPath a b u v (h (pr0 u)(pr0 v)) (k (pr0 v) (trans b (h (pr0 u)(pr0 v)) (prd1 u)) (prd1 v))",
+          "permProdProp := La:U.Lb:U.Lh:isProp a.Lk:isProp b.permSigmaProp a (Lx:a.b) h (Lx:a.k)"
+        ]
+      },
+      {
+        "title": "空定义域上的函数不能分出两个不同的结果",
+        "why": "给两个依赖函数取函数外延，逐点目标立刻收到一个 False，可用空消去。",
+        "commands": [
+          "permEmptyFun := Lb:False->U.Lf:(Px:False,b x).Lg:(Px:False,b x).fnext (ind_False (Lx:False,f x=g x))",
+          "permId := La:U.bkIso a a (Lx:a.x) (Lx:a.x) (Lx:a.rfl) (Lx:a.rfl)"
+        ]
+      },
+      {
+        "title": "空类型的自等价只有一个",
+        "why": "正向函数、两个逆函数、以及各自逐点的往返证明全部以 False 为定义域。逐层用上面两条唯一性引理。",
+        "commands": [
+          "permEmptyEqv := permSigmaProp (False->False) (Lf:False->False,(Sg:False->False,Px:False,x=g(f x)) X (Sg:False->False,Px:False,x=f(g x))) (permEmptyFun (Lx:False.False)) (Lf:False->False.permProdProp (Sg:False->False,Px:False,x=g(f x)) (Sg:False->False,Px:False,x=f(g x)) (permSigmaProp (False->False) (Lg:False->False,Px:False,x=g(f x)) (permEmptyFun (Lx:False.False)) (Lg:False->False.permEmptyFun (Lx:False,x=g(f x)))) (permSigmaProp (False->False) (Lg:False->False,Px:False,x=f(g x)) (permEmptyFun (Lx:False.False)) (Lg:False->False.permEmptyFun (Lx:False,x=f(g x)))))",
+          "permOne := ind_Sum (Lw:Fin 1,w=inr true) (ind_False (Lx:False,inl x=inr true)) (ind_True (Lt:True,inr t=inr true) rfl)",
+          "permZero := bkIso (Fin 0~=Fin 0) (Fin (factorial 0)) (Le:False~=False.inr true) (Lt:Fin 1.permId False) (Le:False~=False.permEmptyEqv e (permId False)) permOne"
+        ]
+      },
+      {
+        "title": "把依赖数对拆成两个投影，再原样拼回",
+        "why": "若 w 就是 pair b x u，两次投影直接算回 x 和 u。要让这条事实对任意 w 成立，使用数对的消去规则。比较两个依赖数对时先给第一分量的路径，再把第二分量沿这条路搬到同一纤维比较。",
+        "commands": [
+          "guideEta := La:U.Lb:a->U.ind_Prod b (Lw:(Sx:a,b x).w=pair b (pr0 w) (prd1 w)) (Lx:a.Lu:b x.rfl)",
+          "guideSigma := La:U.Lb:a->U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lt:a.Ls:x=t.Pu:b x,Pv:b t,(trans b s u=v)->(pair b x u=pair b t v)) (Lu:b x.Lv:b x.Lq:u=v.ap (Lw:b x.pair b x w) q) y p"
+        ]
+      },
+      {
+        "title": "以恒等等价为起点对等价作归纳",
+        "why": "要对任意 e:A≃B 证明 C(B,e)，用 ua e 取出 A=B 的路径，对这条路径归纳。从恒等等价的答案得到 C(B,id2eqv(ua e))，再沿 id2eqv_ua e 把答案搬到 C(B,e)。",
+        "commands": [
+          "guideEquivInd := La:U.Lc:Pb:U,(a~=b)->U.Lh:c a (eqvrefl a).Lb:U.Le:a~=b.trans (c b) (id2eqv_ua e) (ind_eq a (Lt:U.Lp:a=t.c t (id2eqv p)) h b (ua e))"
+        ]
+      },
+      {
+        "title": "恒等函数的逆及其往返律只有一份",
+        "why": "一份数据是函数 g 和逐点路径 h(x):x=g(x)。中心取恒等函数及处处自反。先用函数外延把 h 拼成 p:id=g；对 p 作路径归纳把中心连到 (g,happly p)，再由 happly_fnext 补上与原来 h 的等式。",
+        "commands": [
+          "guideInvData := La:U.Lb:U.Lf:a->b.(Sg:b->a,Px:a,x=g(f x))X(Sh:b->a,Py:b,y=f(h y))",
+          "guideEndoLaw := La:U.Lg:a->a.Px:a,x=g x",
+          "guideIdBase := La:U.pair (guideEndoLaw a) (Lx:a.x) (happly (refl (Lx:a.x)))",
+          "guideIdHom := La:U.Lg:a->a.Lp:(Lx:a.x)=g.ind_eq (Lx:a.x) (Lt:a->a.Lr:(Lx:a.x)=t.guideIdBase a=pair (guideEndoLaw a) t (Lz:a.happly r z)) rfl g p",
+          "guideIdContract := La:U.ind_Prod (guideEndoLaw a) (Lw:(Sg:a->a,guideEndoLaw a g).guideIdBase a=w) (Lg:a->a.Lh:guideEndoLaw a g.(guideIdHom a g (fnext h))*(ap (Lt:guideEndoLaw a g.pair (guideEndoLaw a) g t) (happly_fnext h)))"
+        ]
+      },
+      {
+        "title": "比较一对逆数据的两个分量",
+        "why": "若 A、B 都是纯命题，两个数对 (x,y) 与 (x′,y′) 可以先把 x 换成 x′，然后把 y 换成 y′。对两个数对都做消去，分量会显式出现。",
+        "commands": [
+          "guideProdProp := La:U.Lb:U.Lh:isProp a.Lk:isProp b.ind_Prod (Lx:a.b) (Lw:a X b.Pq:a X b,w=q) (Lx:a.Ly:b.ind_Prod (Lx:a.b) (Lq:a X b.(x,y)=q) (Lu:a.Lv:b.(ap (Lt:a.(t,y)) (h x u))*(ap (Lt:b.(u,t)) (k y v))))",
+          "guideBiId := La:U.(Lh:isProp(Sg:a->a,guideEndoLaw a g).guideProdProp (Sg:a->a,guideEndoLaw a g) (Sg:a->a,guideEndoLaw a g) h h) (Lu:(Sg:a->a,guideEndoLaw a g).Lv:(Sg:a->a,guideEndoLaw a g).(inveq (guideIdContract a u))*(guideIdContract a v))",
+          "guideBiProp := La:U.Lb:U.Lf:a->b.Lu:guideInvData a b f.Lv:guideInvData a b f.guideEquivInd a (Lt:U.Le:a~=t.isProp (guideInvData a t (pr0 e))) (guideBiId a) b (pair (guideInvData a b) f u) u v"
+        ]
+      },
+      {
+        "title": "两个等价的正向函数相等，就能比较整个等价",
+        "why": "把 e、d 写成正向函数与逆数据组成的依赖数对。第一分量的路径 p 把 e 的逆数据运到 d 的正向函数上；此时两份逆数据属于同一个类型，可以用逆数据的命题性比较。",
+        "commands": [
+          "guideEqFromFun := La:U.Lb:U.Le:a~=b.Ld:a~=b.Lp:(pr0 e)=(pr0 d).(guideEta (a->b) (guideInvData a b) e)*(guideSigma (a->b) (guideInvData a b) (pr0 e) (pr0 d) p (prd1 e) (prd1 d) (guideBiProp a b (pr0 d) (trans (guideInvData a b) p (prd1 e)) (prd1 d)))*(inveq (guideEta (a->b) (guideInvData a b) d))"
+        ]
+      },
+      {
+        "title": "检验一个等价的正向函数",
+        "why": "e 的第一投影是从源类型到目标类型的函数。在一个已知输入 x 上求值，便能把函数之间的等式变成值之间的等式。",
+        "commands": [
+          "guideForward := La:U.Lb:U.Le:a~=b.pr0 e",
+          "guideLeft := La:U.Lb:U.Le:a~=b.pr0 (pr0 (prd1 e))",
+          "guideLeftLaw := La:U.Lb:U.Le:a~=b.prd1 (pr0 (prd1 e))",
+          "guideRight := La:U.Lb:U.Le:a~=b.pr0 (pr1 (prd1 e))",
+          "guideRightLaw := La:U.Lb:U.Le:a~=b.prd1 (pr1 (prd1 e))"
+        ]
+      },
+      {
+        "title": "三个布尔值里一定有两个相同",
+        "why": "先看头两个布尔值。若相同就已经找到一对；若不同，它们已经用尽 0b 和 1b，第三个值必与其中一个相同。嵌套分类写出三种结果：头两个、首尾、末两个相等。",
+        "commands": [
+          "guideInject := La:U.Lb:U.Le:a~=b.Lx:a.Ly:a.Lp:(guideForward a b e x)=(guideForward a b e y).(guideLeftLaw a b e x)*(ap (guideLeft a b e) p)*(inveq (guideLeftLaw a b e y))"
+        ]
+      },
+      {
+        "title": "把待比较的两条路径放到同一个纯命题里",
+        "why": "固定起点 x，给每个终点 y 安排一个比较类型 C(y)。在 C(x) 取 d，沿 p:x=y 传输 d 得 p 的编码。若解码能把起点处的 d 送回自反，路径归纳就说明解码编码得到原路径。C(y) 是命题时，p 和 q 的编码必然相等，解码即得 p=q。",
+        "commands": [
+          "guideCodeSet := La:U.Lx:a.Lc:a->U.Ldec:Py:a,c y->x=y.Lu:c x.Lh:dec x u=refl x.Lk:Py:a,isProp(c y).Ly:a.Lp:x=y.Lq:x=y.(inveq (ind_eq x (Lt:a.Ls:x=t.dec t (trans c s u)=s) h y p))*(ap (dec y) (k y (trans c p u) (trans c q u)))*(ind_eq x (Lt:a.Ls:x=t.dec t (trans c s u)=s) h y q)"
+        ]
+      },
+      {
+        "title": "证明同一格的比较类型中任意两个元素相等",
+        "why": "一格若是 True，它的两个值都能连到 true。若是 False，任何假定的值都能空消去。把比较结果究竟是 True 还是 False 的等式翻转，沿它把命题性运回原来的格子。",
+        "commands": [
+          "guideEmptyProp := Lx:False.Ly:False.ind_False (Lw:False.x=y) x"
+        ]
+      },
+      {
+        "title": "把截断消去到一个已知为命题的目标",
+        "why": "若 D 是纯命题，函数 f:A→D 可接受截断中的输入。[x] 处分支取 f x。还要说明沿任意截断路径传输后的结果等于另一端的结果；这两个值都在 D 里，命题性直接给出路径。",
+        "commands": [
+          "guideNegProp := La:U.Lf:not a.Lg:not a.fnext (Lx:a.ind_False (Lw:False.f x=g x) (f x))",
+          "guideAbsurd := La:U.Lz:False.ind_False (Lw:False.a) z"
+        ]
+      },
+      {
+        "title": "同侧比较原元素，异侧放入空类型",
+        "why": "从 inl x 到 inl y 的代码是 x=y，从 inr x 到 inr y 的代码也是对应分量相等。横跨左右两支的代码放 False。这样同侧的纯性来自 a 或 b 的集合性；异侧的纯性直接从空消去得到。",
+        "commands": [
+          "guideSumCode := La:U.Lb:U.ind_Sum (Lw:a+b.(a+b)->U) (Lx:a.ind_Sum (Lu:a+b.U) (Ly:a.x=y) (Ly:b.False)) (Lx:b.ind_Sum (Lu:a+b.U) (Ly:a.False) (Ly:b.x=y))",
+          "guideSumProp := La:U.Lb:U.Lh:isSet a.Lk:isSet b.ind_Sum (Lx:a+b.Py:a+b,isProp(guideSumCode a b x y)) (Lx:a.ind_Sum (Ly:a+b.isProp(guideSumCode a b (inl x) y)) (Ly:a.h x y) (Ly:b.guideEmptyProp)) (Lx:b.ind_Sum (Ly:a+b.isProp(guideSumCode a b (inr x) y)) (Ly:a.guideEmptyProp) (Ly:b.k x y))",
+          "guideSumDiag := La:U.Lb:U.ind_Sum (Lx:a+b.guideSumCode a b x x) (Lx:a.refl x) (Lx:b.refl x)"
+        ]
+      },
+      {
+        "title": "从同侧的分量相等恢复整项相等",
+        "why": "两边都在左侧，给 x=y 作用 inl；都在右侧就作用 inr。若在不同侧，收到的代码必为 False，从它可以消去到所需的整项等式。",
+        "commands": [
+          "guideSumDec := La:U.Lb:U.ind_Sum (Lx:a+b.Py:a+b,guideSumCode a b x y->x=y) (Lx:a.ind_Sum (Ly:a+b.guideSumCode a b (inl x) y->inl x=y) (Ly:a.Lp:x=y.ap (@inl @0 @0 a b) p) (Ly:b.Lz:False.guideAbsurd ((@inl @0 @0 a b x)=inr y) z)) (Lx:b.ind_Sum (Ly:a+b.guideSumCode a b (inr x) y->inr x=y) (Ly:a.Lz:False.guideAbsurd ((@inr @0 @0 a b x)=inl y) z) (Ly:b.Lp:x=y.ap (@inr @0 @0 a b) p))",
+          "guideSumDiagLaw := La:U.Lb:U.ind_Sum (Lx:a+b.guideSumDec a b x x (guideSumDiag a b x)=refl x) (Lx:a.rfl) (Lx:b.rfl)"
+        ]
+      },
+      {
+        "title": "有限类型中，同一对端点的两条路径可以互换",
+        "why": "Fin 0 是空类型。每个后继是在之前的有限类型右边再加 True；对 n 归纳，使用和类型保持集合性的证明。",
+        "commands": [
+          "permUnitProp := (ind_True (Lx:True.Py:True,x=y) (ind_True (Ly:True.true=y) rfl)) : (isProp(True))",
+          "guidePropPath := La:U.Lh:isProp a.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lz:a.Lr:x=z.r=(inveq (h x x))*(h x z)) (inveq (leftinveq (h x x))) y p",
+          "guideSet := La:U.Lh:isProp a.Lx:a.Ly:a.Lp:x=y.Lq:x=y.(guidePropPath a h x y p)*(inveq (guidePropPath a h x y q))",
+          "permSetSum := (La:U.Lb:U.Lh:isSet a.Lk:isSet b.Lx:a+b.guideCodeSet (a+b) x (guideSumCode a b x) (guideSumDec a b x) (guideSumDiag a b x) (guideSumDiagLaw a b x) (guideSumProp a b h k x)) : (Pa:U,Pb:U,isSet(a)->isSet(b)->isSet(a+b))",
+          "permFinSet := ind_nat (Ln:nat,isSet(Fin n)) (guideSet False guideEmptyProp) (Ln:nat.Lh:isSet(Fin n).permSetSum (Fin n) True h (guideSet True permUnitProp))"
+        ]
+      },
+      {
+        "title": "复合、反向和比较两个等价",
+        "why": "游戏把左逆和右逆分别记录。先用两条往返律说明左逆也满足右逆律，后面就能一直用同一个逆函数。两个等价的正向函数若逐点相等，用函数外延和逆数据的唯一性来比较整个等价。",
+        "commands": [
+          "permBoth := La:U.Lb:U.Le:a~=b.Ly:b.(guideRightLaw a b e y)*(ap (pr0 e) ((guideLeftLaw a b e (guideRight a b e y))*(ap (guideLeft a b e) (inveq(guideRightLaw a b e y)))))",
+          "permInv := La:U.Lb:U.Le:a~=b.bkIso b a (guideLeft a b e) (pr0 e) (permBoth a b e) (guideLeftLaw a b e)",
+          "permComp := La:U.Lb:U.Lc:U.Le:a~=b.Ld:b~=c.bkIso a c (Lx:a.pr0 d (pr0 e x)) (Lz:c.guideLeft a b e (guideLeft b c d z)) (Lx:a.(guideLeftLaw a b e x)*(ap (guideLeft a b e) (guideLeftLaw b c d (pr0 e x)))) (Lz:c.(permBoth b c d z)*(ap (pr0 d) (permBoth a b e (guideLeft b c d z))))",
+          "permExt := La:U.Lb:U.Le:a~=b.Ld:a~=b.Lh:(Px:a,pr0 e x=pr0 d x).guideEqFromFun a b e d (fnext h)",
+          "permL := (La:U.Lx:a.inl x) : Pa:U,a->a+True",
+          "permR := (La:U.Lt:True.inr t) : Pa:U,True->a+True"
+        ]
+      },
+      {
+        "title": "扩展一个已有排列，再交换最后两个位置",
+        "why": "对旧标签 inl x 执行任意给定的排列，最末的右标签保持不动。若连续加过两次末位，右标签与「左标签中的右标签」可直接互换；两次互换后逐标签检查即可。",
+        "commands": [
+          "permLiftFun := La:U.Lf:a->a.ind_Sum (Lw:a+True.a+True) (Lx:a.permL a (f x)) (permR a)",
+          "permLift := La:U.Le:a~=a.bkIso (a+True) (a+True) (permLiftFun a (pr0 e)) (permLiftFun a (guideLeft a a e)) (ind_Sum (Lw:a+True,w=permLiftFun a (guideLeft a a e) (permLiftFun a (pr0 e) w)) (Lx:a.ap (permL a) (guideLeftLaw a a e x)) (Lt:True.rfl)) (ind_Sum (Lw:a+True,w=permLiftFun a (pr0 e) (permLiftFun a (guideLeft a a e) w)) (Lx:a.ap (permL a) (permBoth a a e x)) (Lt:True.rfl))",
+          "permRotate := La:U.ind_Sum (Lw:((a+True)+True).((a+True)+True)) (ind_Sum (Lz:(a+True).((a+True)+True)) (Lx:a.permL (a+True) (permL a x)) (permR (a+True))) (Lt:True.permL (a+True) (permR a t))",
+          "permRotateTwice := La:U.ind_Sum (Lw:((a+True)+True),w=permRotate a (permRotate a w)) (ind_Sum (Lz:(a+True),permL (a+True) z=permRotate a (permRotate a (permL (a+True) z))) (Lx:a.rfl) (Lt:True.rfl)) (Lt:True.rfl)",
+          "permSwap := La:U.bkIso ((a+True)+True) ((a+True)+True) (permRotate a) (permRotate a) (permRotateTwice a) (permRotateTwice a)"
+        ]
+      },
+      {
+        "title": "为每个可能的末位像 j 选择一份坐标变换",
+        "why": "j 已是末位时选恒等。若 j 在旧集合内，先把新末位与旧末位互换，再把旧集合的已知排列扩展到整个集合上。记录 τ 执行后末位确实到达 j 的等式。",
+        "commands": [
+          "permStay := La:U.Lt:True.pair (Le:(a+True)~=(a+True),pr0 e (permR a true)=permR a t) (permId (a+True)) (ap (permR a) (permUnitProp true t))",
+          "permAdvanceMap := La:U.Le:(a+True)~=(a+True).permComp ((a+True)+True) ((a+True)+True) ((a+True)+True) (permSwap a) (permLift (a+True) e)",
+          "permAdvance := La:U.Lx:a+True.ind_Prod (Le:(a+True)~=(a+True),pr0 e (permR a true)=x) (Lw:(Se:(a+True)~=(a+True),pr0 e (permR a true)=x),Se:((a+True)+True)~=((a+True)+True),pr0 e (permR (a+True) true)=permL (a+True) x) (Le:(a+True)~=(a+True).Lh:pr0 e (permR a true)=x.pair (Ld:((a+True)+True)~=((a+True)+True),pr0 d (permR (a+True) true)=permL (a+True) x) (permAdvanceMap a e) (ap (permL (a+True)) h))",
+          "permChoose := ind_nat (Ln:nat,Pj:Fin(succ n),(Se:((Fin n)+True)~=((Fin n)+True),pr0 e (permR (Fin n) true)=j)) (ind_Sum (Lj:Fin 1,(Se:(False+True)~=(False+True),pr0 e (permR False true)=j)) (ind_False (Lx:False,(Se:(False+True)~=(False+True),pr0 e (permR False true)=(permL False x)))) (permStay False)) (Ln:nat.Lh:(Pj:Fin(succ n),(Se:((Fin n)+True)~=((Fin n)+True),pr0 e (permR (Fin n) true)=j)).ind_Sum (Lj:Fin(succ(succ n)),(Se:((Fin(succ n))+True)~=((Fin(succ n))+True),pr0 e (permR (Fin(succ n)) true)=j)) (Lx:Fin(succ n).permAdvance (Fin n) x (h x)) (permStay (Fin(succ n))))"
+        ]
+      },
+      {
+        "title": "把末位的像单独写出来",
+        "why": "先做一个通用引理。任意 x 都与「y=f x、原输入 x、证明 f x=y」携带相同的数据。丢掉 y 后再恢复时，对等式证据归纳即可。随后将 f 取作排列在末位的值。",
+        "commands": [
+          "permGraph := La:U.Lb:U.Lf:a->b.Ly:b,Sx:a,f x=y",
+          "permGraphIn := La:U.Lb:U.Lf:a->b.Lx:a.pair (permGraph a b f) (f x) (pair (Lt:a,f t=f x) x (refl(f x)))",
+          "permGraphOut := La:U.Lb:U.Lf:a->b.Lw:(Sy:b,permGraph a b f y).pr0 (prd1 w)",
+          "permGraphPath := La:U.Lb:U.Lf:a->b.Lx:a.ind_eq (f x) (Ly:b.Lp:f x=y,pair (permGraph a b f) y (pair (Lt:a,f t=y) x p)=permGraphIn a b f x) rfl",
+          "permGraphBack := La:U.Lb:U.Lf:a->b.ind_Prod (permGraph a b f) (Lw:(Sy:b,permGraph a b f y),w=permGraphIn a b f (permGraphOut a b f w)) (Ly:b.ind_Prod (Lx:a,f x=y) (Lu:permGraph a b f y,pair (permGraph a b f) y u=permGraphIn a b f (pr0 u)) (Lx:a.Lp:f x=y.permGraphPath a b f x y p))",
+          "permGraphEq := La:U.Lb:U.Lf:a->b.bkIso a (Sy:b,permGraph a b f y) (permGraphIn a b f) (permGraphOut a b f) (Lx:a.rfl) (permGraphBack a b f)",
+          "permPoint := La:U.(Lf:((a+True)~=(a+True)),pr0 f (permR a true))",
+          "permFixed := La:U.Lj:(a+True).permGraph ((a+True)~=(a+True)) (a+True) (permPoint a) j",
+          "permPointPaths := La:U.Lk:isSet (a+True).Lj:(a+True).Lu:permFixed a j.Lv:permFixed a j.Lp:(pr0 u)=(pr0 v).permPairPath ((a+True)~=(a+True)) (Le:((a+True)~=(a+True)),permPoint a e=j) u v p (k (permPoint a (pr0 v)) j (trans (Le:((a+True)~=(a+True)),permPoint a e=j) p (prd1 u)) (prd1 v))",
+          "permFixedExt := La:U.Lk:isSet (a+True).Lj:(a+True).Lu:permFixed a j.Lv:permFixed a j.Lh:(Px:(a+True),pr0(pr0 u) x=pr0(pr0 v) x).permPointPaths a k j u v (permExt (a+True) (a+True) (pr0 u)(pr0 v) h)"
+        ]
+      },
+      {
+        "title": "把一个指定的像换回末位",
+        "why": "固定 τ，知道 τ 把末位送到 j。先对原排列作 τ 的逆变换，末位便回到自身；反过来再作 τ。两个来回逐点等于原函数，末位相等的证明属于有限集合里的路径，因此也相等。",
+        "commands": [
+          "permToEnd := La:U.Lj:(a+True).Lt:permFixed a j.Lu:permFixed a j.pair (Le:((a+True)~=(a+True)),permPoint a e=(permR a true)) (permComp (a+True) (a+True) (a+True) (pr0 u) (permInv (a+True) (a+True) (pr0 t))) ((ap (guideLeft (a+True) (a+True) (pr0 t)) ((prd1 u)*(inveq(prd1 t))))*(inveq(guideLeftLaw (a+True) (a+True) (pr0 t) (permR a true))))",
+          "permFromEnd := La:U.Lj:(a+True).Lt:permFixed a j.Lu:permFixed a (permR a true).pair (Le:((a+True)~=(a+True)),permPoint a e=j) (permComp (a+True) (a+True) (a+True) (pr0 u) (pr0 t)) ((ap (pr0 (pr0 t)) (prd1 u))*(prd1 t))",
+          "permCenterEq := La:U.Lk:isSet (a+True).Lj:(a+True).Lt:permFixed a j.bkIso (permFixed a j) (permFixed a (permR a true)) (permToEnd a j t) (permFromEnd a j t) (Lu:permFixed a j.permFixedExt a k j u (permFromEnd a j t (permToEnd a j t u)) (Lx:(a+True).permBoth (a+True) (a+True) (pr0 t) (pr0 (pr0 u) x))) (Lu:permFixed a (permR a true).permFixedExt a k (permR a true) u (permToEnd a j t (permFromEnd a j t u)) (Lx:(a+True).guideLeftLaw (a+True) (a+True) (pr0 t) (pr0 (pr0 u) x)))"
+        ]
+      },
+      {
+        "title": "从保末位的双射中删掉末位",
+        "why": "旧输入 inl x 不会再被送去末位，否则由双射的单射性会推出 inl x 就是末位。把像的左标签剥掉，逆映射也同样限制。证明两个来回时把小集合元素先装回左标签，在大集合里用已有的逆律。",
+        "commands": [
+          "permApart := La:U.Lx:a.Lp:permL a x=permR a true.trans (ind_Sum (Lw:a+True.U) (Lx:a.True) (Lt:True.False)) p true",
+          "permTake := La:U.ind_Sum (Lw:(a+True),not(w=(permR a true))->a) (Lx:a.Lh:not(permL a x=(permR a true)).x) (Lt:True.Lh:not(permR a t=(permR a true)).ind_False (Lv:False.a) (h (ap (permR a) (permUnitProp t true))))",
+          "permTakePath := La:U.ind_Sum (Lw:(a+True),Ph:not(w=(permR a true)),permL a (permTake a w h)=w) (Lx:a.Lh:not(permL a x=(permR a true)).rfl) (Lt:True.Lh:not(permR a t=(permR a true)).ind_False (Lv:False,permL a (permTake a (permR a t) h)=permR a t) (h (ap (permR a) (permUnitProp t true))))",
+          "permInjectLeft := La:U.Lx:a.Ly:a.Lp:permL a x=permL a y.ap (ind_Sum (Lw:(a+True).a) (Lz:a.z) (Lt:True.x)) p",
+          "permRemains := La:U.Lu:(permFixed a (permR a true)).Lx:a.Lh:(pr0 (pr0 u)) (permL a x)=(permR a true).permApart a x (guideInject (a+True) (a+True) (pr0 u) (permL a x) (permR a true) (h*(inveq(prd1 u))))",
+          "permRead := La:U.Lu:(permFixed a (permR a true)).Lx:a.permTake a ((pr0 (pr0 u)) (permL a x)) (permRemains a u x)",
+          "permReadPath := La:U.Lu:(permFixed a (permR a true)).Lx:a.permTakePath a ((pr0 (pr0 u)) (permL a x)) (permRemains a u x)",
+          "permInvRemains := La:U.Lu:(permFixed a (permR a true)).Lx:a.Lh:(guideLeft (a+True) (a+True) (pr0 u)) (permL a x)=permR a true.permApart a x ((permBoth (a+True) (a+True) (pr0 u) (permL a x))*((ap (pr0 (pr0 u)) h)*(prd1 u)))",
+          "permReadInv := La:U.Lu:(permFixed a (permR a true)).Lx:a.permTake a ((guideLeft (a+True) (a+True) (pr0 u)) (permL a x)) (permInvRemains a u x)",
+          "permBackPath := La:U.Lu:(permFixed a (permR a true)).Lx:a.permTakePath a ((guideLeft (a+True) (a+True) (pr0 u)) (permL a x)) (permInvRemains a u x)",
+          "permInsideLaw := La:U.Lf:(a+True)->(a+True).Lg:(a+True)->(a+True).Lp:a->a.Lq:a->a.Lh:(Pz:(a+True),z=g(f z)).Lr:(Px:a,permL a (p x)=f (permL a x)).Ls:(Px:a,permL a (q x)=g (permL a x)).Lx:a.permInjectLeft a x (q(p x)) ((h (permL a x))*((ap g (inveq(r x)))*(inveq(s(p x)))))",
+          "permReadGF := La:U.Lu:(permFixed a (permR a true)).permInsideLaw a (pr0 (pr0 u)) (guideLeft (a+True) (a+True) (pr0 u)) (permRead a u) (permReadInv a u) (guideLeftLaw (a+True) (a+True) (pr0 u)) (permReadPath a u) (permBackPath a u)",
+          "permReadFG := La:U.Lu:(permFixed a (permR a true)).permInsideLaw a (guideLeft (a+True) (a+True) (pr0 u)) (pr0 (pr0 u)) (permReadInv a u) (permRead a u) (permBoth (a+True) (a+True) (pr0 u)) (permBackPath a u) (permReadPath a u)",
+          "permRestrict := La:U.Lu:(permFixed a (permR a true)).bkIso a a (permRead a u) (permReadInv a u) (permReadGF a u) (permReadFG a u)"
+        ]
+      },
+      {
+        "title": "把末位添回，比较剩下的排列",
+        "why": "反向扩展一个小排列时，旧输入跟随原排列，末位保持不动。检查删后再添时对输入分标签：旧元素用删去标签再装回的等式，末位用指定的固定点等式。",
+        "commands": [
+          "permExtend := La:U.Le:a~=a.pair (Ld:(a+True)~=(a+True),permPoint a d=(permR a true)) (permLift a e) (refl (permR a true))",
+          "permExtendBack := La:U.Lu:(permFixed a (permR a true)).ind_Sum (Lw:(a+True),(pr0 (pr0 u)) w=pr0 (pr0 (permExtend a (permRestrict a u))) w) (Lx:a.inveq(permReadPath a u x)) (ind_True (Lt:True,(pr0 (pr0 u)) (permR a t)=permR a t) (prd1 u))",
+          "permDeleteGF := La:U.Lk:isSet (a+True).Lu:(permFixed a (permR a true)).permFixedExt a k (permR a true) u (permExtend a (permRestrict a u)) (permExtendBack a u)",
+          "permDeleteFG := La:U.Le:a~=a.permExt a a e (permRestrict a (permExtend a e)) (Lx:a.rfl)",
+          "permDelete := La:U.Lk:isSet (a+True).bkIso (permFixed a (permR a true)) (a~=a) (permRestrict a) (permExtend a) (permDeleteGF a k) (permDeleteFG a)"
+        ]
+      },
+      {
+        "title": "把小排列的编号和末位的像组成数对",
+        "why": "编码得到的数据是 (j,p)，其中 p 的类型随 j 而变。逐个 j 把 p 编为同一个类型 T 的元素，便可组成 (编号,j)。解码时先读 j，再在正确的纤维中取逆。",
+        "commands": [
+          "permCollectIn := La:U.Lb:a->U.Lt:U.Lh:(Px:a,(b x)~=t).Lw:(Sx:a,b x).(pr0 (h (pr0 w)) (prd1 w),pr0 w)",
+          "permCollectOut := La:U.Lb:a->U.Lt:U.Lh:(Px:a,(b x)~=t).Lw:(t X a).pair b (pr1 w) (guideLeft (b(pr1 w)) t (h(pr1 w)) (pr0 w))",
+          "permCollectLeft := La:U.Lb:a->U.Lt:U.Lh:(Px:a,(b x)~=t).ind_Prod b (Lw:(Sx:a,b x),w=permCollectOut a b t h (permCollectIn a b t h w)) (Lx:a.Ly:b x.ap (Lz:b x.pair b x z) (guideLeftLaw (b x) t (h x) y))",
+          "permCollectRight := La:U.Lb:a->U.Lt:U.Lh:(Px:a,(b x)~=t).ind_Prod (Lz:t.a) (Lw:(t X a),w=permCollectIn a b t h (permCollectOut a b t h w)) (Ly:t.Lx:a.ap (Lz:t.(z,x)) (permBoth (b x) t (h x) y))",
+          "permCollect := La:U.Lb:a->U.Lt:U.Lh:(Px:a,(b x)~=t).bkIso (Sx:a,b x) (t X a) (permCollectIn a b t h) (permCollectOut a b t h) (permCollectLeft a b t h) (permCollectRight a b t h)"
+        ]
+      },
+      {
+        "title": "删去空的右标签",
+        "why": "inl x 的内容 x 已经给出了结果。遇到 inr e 时，e:False，用空消去就能给出目标类型的值。反向总取 inl。",
+        "commands": [
+          "bkSumZeroF := La:U.Lz:(a+False).(ind_Sum (Lw0:(a+False).a) (Lu1:a.u1) (Lv2:False.(ind_False (Lw4:False.a) v2)) z)",
+          "bkSumZeroG := La:U.Lz:a.(@inl _ _ a False z)",
+          "bkSumZeroS := La:U.Lz:(a+False).(ind_Sum (Lw0:(a+False).w0=(bkSumZeroG a) ((bkSumZeroF a) w0)) (Lu1:a.(refl (@inl _ _ a False u1))) (Lv2:False.(ind_False (Lw4:False.(@inr _ _ a False w4)=(bkSumZeroG a) ((bkSumZeroF a) (@inr _ _ a False w4))) v2)) z)",
+          "bkSumZeroT := La:U.Lz:a.(refl z)",
+          "bkSumZero := La:U.bkIso (a+False) a (bkSumZeroF a) (bkSumZeroG a) (bkSumZeroS a) (bkSumZeroT a)"
+        ]
+      },
+      {
+        "title": "把三个标签重分组",
+        "why": "将左、右左、右右三个入口，依次对应到左左、左右、右。正反函数都只改标签，装在里面的值保持原样。按这三类输入检验往返，各得自反等式。",
+        "commands": [
+          "bkSumAssocF := La:U.Lb:U.Lc:U.Lz:(a+(b+c)).(ind_Sum (Lw0:(a+(b+c)).((a+b)+c)) (Lu1:a.(@inl _ _ (a+b) c (@inl _ _ a b u1))) (Lv2:(b+c).(ind_Sum (Lw4:(b+c).((a+b)+c)) (Lu5:b.(@inl _ _ (a+b) c (@inr _ _ a b u5))) (Lv6:c.(@inr _ _ (a+b) c v6)) v2)) z)",
+          "bkSumAssocG := La:U.Lb:U.Lc:U.Lz:((a+b)+c).(ind_Sum (Lw0:((a+b)+c).(a+(b+c))) (Lu1:(a+b).(ind_Sum (Lw3:(a+b).(a+(b+c))) (Lu4:a.(@inl _ _ a (b+c) u4)) (Lv5:b.(@inr _ _ a (b+c) (@inl _ _ b c v5))) u1)) (Lv2:c.(@inr _ _ a (b+c) (@inr _ _ b c v2))) z)",
+          "bkSumAssocS := La:U.Lb:U.Lc:U.Lz:(a+(b+c)).(ind_Sum (Lw0:(a+(b+c)).w0=(bkSumAssocG a b c) ((bkSumAssocF a b c) w0)) (Lu1:a.(refl (@inl _ _ a (b+c) u1))) (Lv2:(b+c).(ind_Sum (Lw4:(b+c).(@inr _ _ a (b+c) w4)=(bkSumAssocG a b c) ((bkSumAssocF a b c) (@inr _ _ a (b+c) w4))) (Lu5:b.(refl (@inr _ _ a (b+c) (@inl _ _ b c u5)))) (Lv6:c.(refl (@inr _ _ a (b+c) (@inr _ _ b c v6)))) v2)) z)",
+          "bkSumAssocT := La:U.Lb:U.Lc:U.Lz:((a+b)+c).(ind_Sum (Lw0:((a+b)+c).w0=(bkSumAssocF a b c) ((bkSumAssocG a b c) w0)) (Lu1:(a+b).(ind_Sum (Lw3:(a+b).(@inl _ _ (a+b) c w3)=(bkSumAssocF a b c) ((bkSumAssocG a b c) (@inl _ _ (a+b) c w3))) (Lu4:a.(refl (@inl _ _ (a+b) c (@inl _ _ a b u4)))) (Lv5:b.(refl (@inl _ _ (a+b) c (@inr _ _ a b v5)))) u1)) (Lv2:c.(refl (@inr _ _ (a+b) c v2))) z)",
+          "bkSumAssoc := La:U.Lb:U.Lc:U.bkIso (a+(b+c)) ((a+b)+c) (bkSumAssocF a b c) (bkSumAssocG a b c) (bkSumAssocS a b c) (bkSumAssocT a b c)"
+        ]
+      },
+      {
+        "title": "按第二个加数归纳",
+        "why": "固定 x。零分支用右侧为空的和类型。到 succ k 时，先把 Fin x+(Fin k+True) 的括号移到左边，再把归纳假设给的类型路径作用到 t ↦ t+True。最后 id2eqv 把类型之间的路径变成可以使用的等价。",
+        "commands": [
+          "bkAddPath := Lx:nat.ind_nat (Ly:nat.(Fin x+Fin y)=Fin (add x y)) (ua (bkSumZero (Fin x))) (Lk:nat.Lp:(Fin x+Fin k)=Fin (add x k).compeq (ua (bkSumAssoc (Fin x) (Fin k) True)) (ap (Lt:U.t+True) p))",
+          "bkFinAdd := Lx:nat.Ly:nat.id2eqv (bkAddPath x y)"
+        ]
+      },
+      {
+        "title": "按第二项的左右标签分配",
+        "why": "去程保留第一项 x，第二项若带左标签就把整对送入左边，右标签也照此办理。回程检查外层标签，把标签塞回对的第二项。",
+        "commands": [
+          "bkSplit := La:U.Lb:U.Lc:U.Lz:aX(b+c).ind_Sum (Lt:b+c.(aXb)+(aXc)) (Ly:b.@inl _ _ (aXb) (aXc) (pr0 z,y)) (Lw:c.@inr _ _ (aXb) (aXc) (pr0 z,w)) (pr1 z)",
+          "bkJoin := La:U.Lb:U.Lc:U.ind_Sum (Ls:(aXb)+(aXc).aX(b+c)) (Lz:aXb.(pr0 z,@inl _ _ b c (pr1 z))) (Lz:aXc.(pr0 z,@inr _ _ b c (pr1 z)))"
+        ]
+      },
+      {
+        "title": "验算标签来回放了两次",
+        "why": "对 (x,t) 先拆这对，再按 t 的左右标签分别检验。反过来，从带标签的数对出发，先拆标签再拆数对。四个末端都落到自反等式。",
+        "commands": [
+          "bkSplitBack := La:U.Lb:U.Lc:U.ind_Prod (Lx:a.b+c) (Lz:aX(b+c).z=bkJoin a b c (bkSplit a b c z)) (Lx:a.ind_Sum (Lt:b+c.(x,t)=bkJoin a b c (bkSplit a b c (x,t))) (Ly:b.rfl) (Lw:c.rfl))",
+          "bkJoinBack := La:U.Lb:U.Lc:U.ind_Sum (Lz:(aXb)+(aXc).z=bkSplit a b c (bkJoin a b c z)) (ind_Prod (Lx:a.b) (Lz:aXb.(@inl _ _ (aXb) (aXc) z)=bkSplit a b c (bkJoin a b c (@inl _ _ (aXb) (aXc) z))) (Lx:a.Ly:b.rfl)) (ind_Prod (Lx:a.c) (Lz:aXc.(@inr _ _ (aXb) (aXc) z)=bkSplit a b c (bkJoin a b c (@inr _ _ (aXb) (aXc) z))) (Lx:a.Lw:c.rfl))",
+          "bkDist := La:U.Lb:U.Lc:U.bkIso (aX(b+c)) ((aXb)+(aXc)) (bkSplit a b c) (bkJoin a b c) (bkSplitBack a b c) (bkJoinBack a b c)",
+          "bkDist : Pa:U,Pb:U,Pc:U,(aX(b+c)) ~= (aXb+aXc)"
+        ]
+      },
+      {
+        "title": "为什么零列里没有数对",
+        "why": "若有 z:a×False，取出第二项就得到 False。反向函数收到的输入本来就在 False 中，空消去足以给出整对。",
+        "commands": [
+          "bkProdZeroF := La:U.Lz:(aXFalse).(ind_Prod (Lu1:a.False) (Lw0:(aXFalse).False) (Lu1:a.Lv2:False.(ind_False (Lw4:False.False) v2)) z)",
+          "bkProdZeroG := La:U.Lz:False.(ind_False (Lw0:False.(aXFalse)) z)",
+          "bkProdZeroS := La:U.Lz:(aXFalse).(ind_Prod (Lu1:a.False) (Lw0:(aXFalse).w0=(bkProdZeroG a) ((bkProdZeroF a) w0)) (Lu1:a.Lv2:False.(ind_False (Lw4:False.(u1,w4)=(bkProdZeroG a) ((bkProdZeroF a) (u1,w4))) v2)) z)",
+          "bkProdZeroT := La:U.Lz:False.(ind_False (Lw0:False.w0=(bkProdZeroF a) ((bkProdZeroG a) w0)) z)",
+          "bkProdZero := La:U.bkIso (aXFalse) False (bkProdZeroF a) (bkProdZeroG a) (bkProdZeroS a) (bkProdZeroT a)"
+        ]
+      },
+      {
+        "title": "擦去固定的一列",
+        "why": "把 (x,true) 编成 x，倒着再配上 true。检验来回时，将第二项 t:True 消去到 true，就能写自反路径。",
+        "commands": [
+          "bkProdTrueF := La:U.Lz:(aXTrue).(ind_Prod (Lu1:a.True) (Lw0:(aXTrue).a) (Lu1:a.Lv2:True.(ind_True (Lw4:True.a) u1 v2)) z)",
+          "bkProdTrueG := La:U.Lz:a.(z,true)",
+          "bkProdTrueS := La:U.Lz:(aXTrue).(ind_Prod (Lu1:a.True) (Lw0:(aXTrue).w0=(bkProdTrueG a) ((bkProdTrueF a) w0)) (Lu1:a.Lv2:True.(ind_True (Lw4:True.(u1,w4)=(bkProdTrueG a) ((bkProdTrueF a) (u1,w4))) (refl (u1,true)) v2)) z)",
+          "bkProdTrueT := La:U.Lz:a.(refl z)",
+          "bkProdTrue := La:U.bkIso (aXTrue) a (bkProdTrueF a) (bkProdTrueG a) (bkProdTrueS a) (bkProdTrueT a)"
+        ]
+      },
+      {
+        "title": "把新的一列放在旧列右边",
+        "why": "先用分配律拆开第二个标签，然后用归纳假设替换左边的旧块，用 a×True ≃ a 去掉右侧固定的 true。此时有限和的公式刚好接上 mul 的递推式。",
+        "commands": [
+          "bkMulStep := Lx:nat.Lk:nat.Lp:(Fin xXFin k)=Fin (mul x k).compeq (ua (bkDist (Fin x) (Fin k) True)) (compeq (ap (Lt:U.t+(Fin xXTrue)) p) (compeq (ap (Lt:U.Fin (mul x k)+t) (ua (bkProdTrue (Fin x)))) (bkAddPath (mul x k) x)))",
+          "bkMulPath := Lx:nat.ind_nat (Ly:nat.(Fin xXFin y)=Fin (mul x y)) (ua (bkProdZero (Fin x))) (bkMulStep x)",
+          "bkFinMul := Lx:nat.Ly:nat.id2eqv (bkMulPath x y)"
+        ]
+      },
+      {
+        "title": "完成阶乘递推",
+        "why": "固定 j 后，把末位移回、删掉，得到 n 元排列，再用归纳假设得到编号。末位像有 n+1 个选择，编号有 n! 个选择，乘法的有限集等价把二者组成 (n+1)! 的一个编号。",
+        "commands": [
+          "permJoinEq := (La:U.Lb:U.Lc:U.Le:a~=b.Ld:b~=c.id2eqv ((ua e)*(ua d))) : (Pa:U,Pb:U,Pc:U,(a~=b)->(b~=c)->(a~=c))",
+          "permCutSize := (Ln:nat.Lih:((Fin n)~=(Fin n))~=(Fin(factorial n)).permJoinEq (permFixed (Fin n) (permR (Fin n) true)) ((Fin n)~=(Fin n)) (Fin(factorial n)) (permDelete (Fin n) (permFinSet (succ n))) ih) : (Pn:nat,((Fin n~=Fin n)~=Fin(factorial n))->(permFixed (Fin n) (permR (Fin n) true) ~= Fin(factorial n)))",
+          "permMoveLast := (Ln:nat.Lj:Fin(succ n).permCenterEq (Fin n) (permFinSet (succ n)) j (permChoose n j)) : (Pn:nat,Pj:Fin(succ n),permFixed (Fin n) j ~= permFixed (Fin n) (permR (Fin n) true))",
+          "permFiber := (Ln:nat.Lih:((Fin n)~=(Fin n))~=(Fin(factorial n)).Lj:Fin(succ n).permJoinEq (permFixed (Fin n) j) (permFixed (Fin n) (permR (Fin n) true)) (Fin(factorial n)) (permMoveLast n j) (permCutSize n ih)) : (Pn:nat,((Fin n~=Fin n)~=Fin(factorial n))->Pj:Fin(succ n),permFixed (Fin n) j ~= Fin(factorial n))",
+          "permChoices := (Ln:nat.Lih:((Fin n)~=(Fin n))~=(Fin(factorial n)).permCollect (Fin(succ n)) (permFixed (Fin n)) (Fin(factorial n)) (permFiber n ih)) : (Pn:nat,((Fin n~=Fin n)~=Fin(factorial n))->((Sj:Fin(succ n),permFixed (Fin n) j) ~= (Fin(factorial n) X Fin(succ n))))",
+          "permStep := (Ln:nat.Lih:((Fin n)~=(Fin n))~=(Fin(factorial n)).permJoinEq ((Fin(succ n))~=(Fin(succ n))) (Sj:(Fin(succ n)),permFixed (Fin n) j) (Fin(factorial(succ n))) (permGraphEq ((Fin(succ n))~=(Fin(succ n))) (Fin(succ n)) (permPoint (Fin n))) (permJoinEq (Sj:(Fin(succ n)),permFixed (Fin n) j) ((Fin(factorial n)) X (Fin(succ n))) (Fin(factorial(succ n))) (permChoices n ih) (bkFinMul (factorial n) (succ n)))) : (Pn:nat,((Fin n~=Fin n)~=Fin(factorial n))->((Fin(succ n)~=Fin(succ n))~=Fin(factorial(succ n))))",
+          "ind_nat (Ln:nat,(Fin n ~= Fin n) ~= Fin(factorial n)) permZero permStep : Pn:nat,(Fin n ~= Fin n) ~= Fin(factorial n)"
+        ]
+      }
+    ],
+    "budget": 300000,
+    "note": "以下 133 行从 Fin 的定义开始。permDelete、permCutSize、permFiber、permChoices、permStep 包含较大的依赖类型。若工作台提示超时，把「每行最多等待」改为 60 秒再检查。"
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "1305": {
+    "tools": [
+      "type",
+      "ttsimplFn",
+      "ttBool",
+      "ttNat",
+      "ttEq",
+      "ttrfl",
+      "ttindeq",
+      "ttap",
+      "ttap2",
+      "ttProd",
+      "ttindProd",
+      "ttpr",
+      "ttSum",
+      "ttindSum",
+      "ttcompeq",
+      "ttinveq",
+      "tteqprop1",
+      "ttransC",
+      "ttranseq",
+      "ttS1",
+      "ttindS1",
+      "ttrecS1",
+      "ttaploop",
+      "ttS2",
+      "ttindS2",
+      "ttapd2",
+      "ttrans2",
+      "ttSus",
+      "ttfnext",
+      "tteqv",
+      "ttindTrue"
+    ],
+    "budget": 300000,
+    "sections": [
+      {
+        "title": "从依赖计算律读出普通函数对生成路径的作用",
+        "why": "要算函数 f 把一条经线送到哪里，需要 ap f。消去器给的是 apd f，它先把起点处的值沿经线传输。值所在的类型始终相同，所以这段传输可以用 transconst 表示。从等式两边消掉这段共同的路径，就能读出 ap f 的值。",
+        "commands": [
+          "guideCancelFront := La:U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lz:a.Ls:x=z.Pw:a,Pq:z=w,Pr:z=w,s*q=s*r->q=r) (Lw:a.Lq:x=w.Lr:x=w.Lh:q=r.h) y p",
+          "guideApdValue := La:U.Lb:U.Lf:a->b.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lz:a.Lq:x=z.apd f q=(transconst q (f x))*(ap f q)) rfl y p",
+          "guideComposite := La:U.Lb:U.Lc:U.Lf:a->b.Lg:b->c.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lt:a.Ls:x=t.ap (Lu:a.g(f u)) s=ap g (ap f s)) rfl y p",
+          "guideIdAp := La:U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lt:a.Ls:x=t.ap (Lu:a.u) s=s) rfl y p"
+        ]
+      },
+      {
+        "title": "悬挂上的函数由两个极点和每条经线的像决定",
+        "why": "先给北极的像 n、南极的像 s，再对每个 z 给一条 k(z):n=s。构造时使用常值族的悬挂消去。随后由 apd_merid 和公共前缀消去得到普通计算律：函数把第 z 条经线送到 k(z)。",
+        "commands": [
+          "guideRecSus := La:U.Lb:U.Ln:b.Ls:b.Lk:a->n=s.ind_Sus (Lz:Sus a.b) n s (Lz:a.(transconst (merid z) n)*(k z))",
+          "guideApSus := La:U.Lb:U.Ln:b.Ls:b.Lk:a->n=s.Lz:a.guideCancelFront b (trans (Lt:Sus a.b) (merid z) n) n (transconst (merid z) n) s (ap (guideRecSus a b n s k) (merid z)) (k z) ((inveq (guideApdValue (Sus a) b (guideRecSus a b n s k) (North a) (South a) (merid z)))*(@apd_merid @0 @0 a (Lt:Sus a.b) n s (Lw:a.(transconst (merid w) n)*(k w)) z))"
+        ]
+      },
+      {
+        "title": "圆周索引的一族经线怎样围出一个面",
+        "why": "设 f:S1→A。第 s 条经线从北极到南极，直接沿 s 变化得到的是经线之间的路径。先给每条经线接上第 base 条经线的逆，变成北极自环。基点处这段一去一回等于自反，再把整个环的端点搬到 refl 北极，就得到能交给球面消去器的二维环。",
+        "commands": [
+          "guideMerLoop := La:U.Lf:S1->a.Ls:S1.(merid(f s))*(inveq (merid(f base)))",
+          "guideMerSurface := La:U.Lf:S1->a.(inveq (rightinveq (merid(f base))))*(ap (guideMerLoop a f) loop)*(rightinveq (merid(f base)))"
+        ]
+      },
+      {
+        "title": "规定悬挂的经线怎样映到球面",
+        "why": "两个极点都送到 base2。第 s 条经线的像来自圆周递归 guideMerImage。它在 base 取 refl base2，沿 loop 的像为 surf。",
+        "commands": [
+          "guideMerImage := rec_S1 (refl base2) surf",
+          "guideRoundSuspension := guideRecSus S1 S2 base2 base2 guideMerImage"
+        ]
+      },
+      {
+        "title": "读出球面消去器对生成面的作用",
+        "why": "先比较常值族沿两条边的传输，再沿边之间的等式作归纳。把 apd2 的结果拆成普通的二维 ap 和一段公共校正。用同一段校正构造 ind_S2 的面分支，就能消去它，读出普通函数在 surf 上的值。",
+        "commands": [
+          "guideAssocQ1305 := La:U.Lx:a.Ly:a.Lz:a.Lw:a.Lp:x=y.ind_eq x (Lv:a.Lt:x=v.Pq:v=z,Pr:z=w,(t*q)*r=t*(q*r)) (Lq:x=z.Lr:z=w.rfl) y p",
+          "guideConstChange := La:U.Lb:U.Lx:a.Ly:a.Lm:x=y.Ln:x=y.Lr:m=n.Lz:b.ind_eq m (Lp:x=y.Ls:m=p.transconst m z=(trans2 (Lt:a.b) s z)*(transconst p z)) rfl n r",
+          "guideBetaChain := La:U.Lb:U.Lf:a->b.Lx:a.Ly:a.Lm:x=y.Ln:x=y.Lr:m=n.(guideApdValue a b f x y m)*(ap (Lp:x=y.(transconst m (f x))*(ap f p)) r)*(ap (Lh:(trans (Lt:a.b) m (f x))=(f x).h*(ap f n)) (guideConstChange a b x y m n r (f x)))*(guideAssocQ1305 b (trans (Lt:a.b) m (f x)) (trans (Lt:a.b) n (f x)) (f x) (f y) (trans2 (Lt:a.b) r (f x)) (transconst n (f x)) (ap f n))*(ap (Lh:(trans (Lt:a.b) n (f x))=(f y).(trans2 (Lt:a.b) r (f x))*h) (inveq (guideApdValue a b f x y n)))",
+          "guideBetaChainId := La:U.Lb:U.Lf:a->b.Lx:a.Ly:a.Lm:x=y.ind_eq x (Lz:a.Lp:x=z.apd2 f (refl p)=guideBetaChain a b f x z p p (refl p)) rfl y m",
+          "guideBetaChainLaw := La:U.Lb:U.Lf:a->b.Lx:a.Ly:a.Lm:x=y.Ln:x=y.Lr:m=n.ind_eq m (Lp:x=y.Ls:m=p.apd2 f s=guideBetaChain a b f x y m p s) (guideBetaChainId a b f x y m) n r",
+          "guideCancelBack := La:U.Lx:a.Ly:a.Lz:a.Lr:y=z.ind_eq y (Lt:a.Ls:y=t.Pp:x=y,Pq:x=y,p*s=q*s->p=q) (Lp:x=y.Lq:x=y.Lh:(p*(refl y))=(q*(refl y)).(inveq (rightrfl p))*h*(rightrfl q)) z r",
+          "guideGroupThree := La:U.Lx:a.Ly:a.Lz:a.Lw:a.Lv:a.Lp:x=y.Lq:y=z.Lr:z=w.Ls:w=v.(ap (Lh:x=w.h*s) (guideAssocQ1305 a x y z w p q r))*(guideAssocQ1305 a x y w v p (q*r) s)",
+          "guideBetaTail := La:U.Lb:U.Lx:a.Lr:(refl x)=(refl x).Lz:b.((ap (Lq:z=z.q*(refl z)) (guideConstChange a b x x (refl x) (refl x) r z))*(guideAssocQ1305 b z z z z (trans2 (Lt:a.b) r z) (refl z) (refl z)))*(refl ((trans2 (Lt:a.b) r z)*(refl z)))",
+          "guideBetaFactor := La:U.Lb:U.Lf:a->b.Lx:a.Lr:(refl x)=(refl x).(guideBetaChainLaw a b f x x (refl x) (refl x) r)*(guideGroupThree ((f x)=(f x)) (refl (f x)) (refl (f x)) (((trans2 (Lt:a.b) r (f x))*(refl (f x)))*(refl (f x))) ((trans2 (Lt:a.b) r (f x))*(refl (f x))) ((trans2 (Lt:a.b) r (f x))*(refl (f x))) (ap (Lp:x=x.ap f p) r) (ap (Lq:(f x)=(f x).q*(refl (f x))) (guideConstChange a b x x (refl x) (refl x) r (f x))) (guideAssocQ1305 b (f x) (f x) (f x) (f x) (trans2 (Lt:a.b) r (f x)) (refl (f x)) (refl (f x))) rfl)",
+          "guideRecTwoNew := La:U.Lb:a.Lu:(refl b)=(refl b).ind_S2 (Lz:S2.a) b (u*(guideBetaTail S2 a base2 surf b))",
+          "guideApplyBeta := La:U.Lf:S2->a.Lu:(refl (f base2))=(refl (f base2)).Lh:apd2 f surf=u*(guideBetaTail S2 a base2 surf (f base2)).guideCancelBack ((f base2)=(f base2)) (refl (f base2)) (refl (f base2)) ((trans2 (Lt:S2.a) surf (f base2))*(refl (f base2))) (guideBetaTail S2 a base2 surf (f base2)) (ap (Lp:base2=base2.ap f p) surf) u ((inveq (guideBetaFactor S2 a f base2 surf))*h)",
+          "guideApTwo := La:U.Lb:a.Lu:(refl b)=(refl b).guideApplyBeta a (guideRecTwoNew a b u) u (@apd_surf @0 (Lt:S2.a) b (u*(guideBetaTail S2 a base2 surf b)))"
+        ]
+      },
+      {
+        "title": "把经线围成的面送回 surf",
+        "why": "先用悬挂计算律替换两条经线的像。基点处还要比较两个把往返路径缩成自反的证明。它们相同，才能沿圆周 loop 用同伦自然性把悬挂的面送回 surf。",
+        "commands": [
+          "guideMapDiv := La:U.Lb:U.Lf:a->b.Lw:a.Ly:a.Lq:w=y.ind_eq w (Lv:a.Lr:w=v.Px:a,Pp:x=v,ap f (p*(inveq r))=(ap f p)*(inveq (ap f r))) (Lx:a.Lp:x=w.ind_eq x (Lz:a.Ls:x=z.ap f (s*(inveq (refl z)))=(ap f s)*(inveq (ap f (refl z)))) rfl w p) y q",
+          "guideMapDivBranch := La:U.Lb:U.Lf:a->b.Lx:a.Lw:a.Ly:a.Lp:x=y.Lq:w=y.Lm:(f x)=(f y).Ln:(f w)=(f y).Lu:(ap f p)=m.Lv:(ap f q)=n.(guideMapDiv a b f w y q x p)*(ap (Ls:(f x)=(f y).s*(inveq (ap f q))) u)*(ap (Ls:(f w)=(f y).m*(inveq s)) v)",
+          "guideMapDivBase := La:U.Lb:U.Lf:a->b.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lz:a.Ls:x=z.Pm:(f x)=(f z),Pu:(ap f s)=m,((guideMapDivBranch a b f x x z s s m m u u)*(rightinveq m))=(ap (Lq:x=x.ap f q) (rightinveq s))) (Lm:(f x)=(f x).Lu:(refl (f x))=m.ind_eq (refl (f x)) (Ln:(f x)=(f x).Lv:(refl (f x))=n,((guideMapDivBranch a b f x x x (refl x) (refl x) n n v v)*(rightinveq n))=(ap (Lq:x=x.ap f q) (rightinveq (refl x)))) rfl m u) y p",
+          "guideNaturalQ1305 := La:U.Lb:U.Lf:a->b.Lg:a->b.Lh:Px:a,f x=g x.Lx:a.Ly:a.Lp:x=y.ind_eq x (Lz:a.Ls:x=z,((ap f s)*(h z))=((h x)*(ap g s))) (inveq (rightrfl (h x))) y p",
+          "guideConjMap := La:U.Lb:U.Lf:a->b.Lx:a.Ly:a.Lh:x=y.Lp:x=x.ind_eq x (Lz:a.Lq:x=z.ap f ((inveq q)*p*q)=((inveq (ap f q))*(ap f p)*(ap f q))) ((ap (Lp:x=x.ap f p) (rightrfl p))*(inveq (rightrfl (ap f p)))) y h",
+          "guideConjSquare := La:U.Lx:a.Ly:a.Lh:x=y.Lp:x=x.Lq:y=y.ind_eq x (Lz:a.Lk:x=z.Pt:z=z,(p*k=k*t)->((inveq k)*p*k=t)) (Lt:x=x.Lu:(p*(refl x))=t.u) y h q",
+          "guideSurfaceCompare := La:U.Lf:S1->a.Lg:S1->a.Lh:Ps:S1,f s=g s.Lb:(f base)=(g base).Le:(h base)=b.ind_eq (h base) (Lk:(f base)=(g base).Lp:(h base)=k,(inveq k)*(ap f loop)*k=ap g loop) (guideConjSquare a (f base) (g base) (h base) (ap f loop) (ap g loop) (guideNaturalQ1305 S1 a f g h base base loop)) b e",
+          "guideRoundSphereNew := guideRecTwoNew (Sus S1) (North S1) (guideMerSurface S1 (Lz:S1.z))",
+          "guideBaseMer := merid base : (North S1)=(South S1)",
+          "guideMerNormalized := guideMerLoop S1 (Lz:S1.z)",
+          "guideMappedMer := Ls:S1.ap guideRoundSuspension (guideMerNormalized s)",
+          "guideMerBeta := guideApSus S1 S2 base2 base2 guideMerImage",
+          "guideMerHomotopy := Ls:S1.(guideMapDivBranch (Sus S1) S2 guideRoundSuspension (North S1) (North S1) (South S1) (merid s) guideBaseMer (guideMerImage s) (refl base2) (guideMerBeta s) (guideMerBeta base))*(rightrfl (guideMerImage s))",
+          "guideMerBaseAgreement := guideMapDivBase (Sus S1) S2 guideRoundSuspension (North S1) (South S1) guideBaseMer (refl base2) (guideMerBeta base)",
+          "guideMerBaseOutput := ap (Lp:(North S1)=(North S1).ap guideRoundSuspension p) (rightinveq guideBaseMer)",
+          "guideMerTransfer := guideSurfaceCompare (base2=base2) guideMappedMer guideMerImage guideMerHomotopy guideMerBaseOutput guideMerBaseAgreement",
+          "guideMerMapFirst := (guideConjMap ((North S1)=(North S1)) (base2=base2) (Lp:(North S1)=(North S1).ap guideRoundSuspension p) (guideMerNormalized base) (refl (North S1)) (rightinveq guideBaseMer) (ap guideMerNormalized loop))",
+          "guideMerMapChange := (ap (Lq:(guideMappedMer base)=(guideMappedMer base).(inveq guideMerBaseOutput)*q*guideMerBaseOutput) (inveq (guideComposite S1 ((North S1)=(North S1)) (base2=base2) guideMerNormalized (Lp:(North S1)=(North S1).ap guideRoundSuspension p) base base loop)))",
+          "guideMerDegenerate := @ap_loop @0 (base2=base2) (refl base2) surf",
+          "guideMerMapOne := guideMerMapFirst*guideMerMapChange",
+          "guideMerMapMid := guideMerMapOne*guideMerTransfer",
+          "guideMerMap := @compeq @0 ((refl base2)=(refl base2)) (@ap ((North S1)=(North S1)) (base2=base2) (refl (North S1)) (refl (North S1)) (Lp:(North S1)=(North S1).@ap (Sus S1) S2 (North S1) (North S1) guideRoundSuspension p) (guideMerSurface S1 (Lz:S1.z))) (ap guideMerImage loop) surf guideMerMapMid guideMerDegenerate"
+        ]
+      },
+      {
+        "title": "在球面上核对往返",
+        "why": "将复合对 surf 的作用拆成两次计算。第一次把 surf 变成经线围出的面，第二次把这个面送回 surf。等式族的二维传输由这两个像决定。它们相同，球面归纳便可从 base2 处的自反延伸到整个 S2。",
+        "commands": [
+          "guideRoundBack := Lz:S2.guideRoundSuspension (guideRoundSphereNew z)",
+          "guideApSurfaceF := guideApTwo (Sus S1) (North S1) (guideMerSurface S1 (Lz:S1.z))",
+          "guideBackPathMap := Lp:base2=base2.ap guideRoundBack p",
+          "guideNestedPathMap := Lp:base2=base2.ap guideRoundSuspension (ap guideRoundSphereNew p)",
+          "guideBackPathHom := guideComposite S2 (Sus S1) S2 guideRoundSphereNew guideRoundSuspension base2 base2",
+          "guideBackPathAp := (inveq (rightrfl (ap guideBackPathMap surf)))*(guideConjSquare (base2=base2) (refl base2) (refl base2) (guideBackPathHom (refl base2)) (ap guideBackPathMap surf) (ap guideNestedPathMap surf) (guideNaturalQ1305 (base2=base2) (base2=base2) guideBackPathMap guideNestedPathMap guideBackPathHom (refl base2) (refl base2) surf))",
+          "guideRoundBackAp := (guideComposite (base2=base2) ((North S1)=(North S1)) (base2=base2) (Lp:base2=base2.ap guideRoundSphereNew p) (Lp:(North S1)=(North S1).ap guideRoundSuspension p) (refl base2) (refl base2) surf)",
+          "guideSusToS2Path := Lp:(North S1)=(North S1).@ap (Sus S1) S2 (North S1) (North S1) guideRoundSuspension p",
+          "guideSusToS2Surface := Lr:(refl (North S1))=(refl (North S1)).@ap ((North S1)=(North S1)) (base2=base2) (refl (North S1)) (refl (North S1)) guideSusToS2Path r",
+          "guideBackSurfFirst := guideBackPathAp*guideRoundBackAp",
+          "guideBackSurfSecondPath := @ap ((refl (North S1))=(refl (North S1))) ((refl base2)=(refl base2)) (ap (ap guideRoundSphereNew) surf) (guideMerSurface S1 (Lz:S1.z)) guideSusToS2Surface guideApSurfaceF",
+          "guideBackSurfSecond := @compeq @0 ((refl base2)=(refl base2)) (ap guideBackPathMap surf) (guideSusToS2Surface (ap (ap guideRoundSphereNew) surf)) (guideSusToS2Surface (guideMerSurface S1 (Lz:S1.z))) guideBackSurfFirst guideBackSurfSecondPath",
+          "guideBackSurf := @compeq @0 ((refl base2)=(refl base2)) (ap guideBackPathMap surf) (guideSusToS2Surface (guideMerSurface S1 (Lz:S1.z))) surf guideBackSurfSecond guideMerMap",
+          "guideIdPathMap := Lp:base2=base2.ap (Lz:S2.z) p",
+          "guideIdPathHom := guideIdAp S2 base2 base2",
+          "guideIdSurf := (inveq (rightrfl (ap guideIdPathMap surf)))*(guideConjSquare (base2=base2) (refl base2) (refl base2) (guideIdPathHom (refl base2)) (ap guideIdPathMap surf) (ap (Lp:base2=base2.p) surf) (guideNaturalQ1305 (base2=base2) (base2=base2) guideIdPathMap (Lp:base2=base2.p) guideIdPathHom (refl base2) (refl base2) surf))*(guideIdAp (base2=base2) (refl base2) (refl base2) surf)",
+          "guideEqBand := La:U.Lb:U.Lf:a->b.Lg:a->b.Lx:a.Ly:a.Lh:(f x)=(g x).Lp:x=y.(inveq (ap f p))*h*(ap g p)",
+          "guideEqTransTwo := La:U.Lb:U.Lf:a->b.Lg:a->b.Lx:a.Ly:a.Lh:(f x)=(g x).Lm:x=y.Ln:x=y.Lr:m=n.ind_eq m (Lp:x=y.Ls:m=p,((trans2 (Lt:a.f t=g t) s h)*(transeq f g p h))=((transeq f g m h)*(ap (guideEqBand a b f g x y h) s))) (inveq (rightrfl (transeq f g m h))) n r",
+          "guideEqBandAp := La:U.Lb:U.Lf:a->b.Lg:a->b.Lx:a.Ly:a.Lh:(f x)=(g x).Lm:x=y.Ln:x=y.Lr:m=n.ind_eq m (Lp:x=y.Ls:m=p,ap (guideEqBand a b f g x y h) s=((ap (Lq:(f x)=(f y).(inveq q)*h*(ap g m)) (ap (Lp:x=y.ap f p) s))*(ap (Lq:(g x)=(g y).(inveq (ap f p))*h*q) (ap (Lp:x=y.ap g p) s)))) rfl n r",
+          "guideDoubleReflTail := La:U.Lx:a.Lq:x=x.(ap (Lp:x=x.p*q) (rightrfl (inveq q)))*(leftinveq q)",
+          "guideDoubleReflSplit := La:U.Lx:a.Lq:x=x.Lr:(refl x)=q.ind_eq (refl x) (Lp:x=x.Ls:(refl x)=p,((ap (Lt:x=x.(inveq t)*(refl x)*(refl x)) s)*(ap (Lt:x=x.(inveq p)*(refl x)*t) s))*(guideDoubleReflTail a x p)=refl (refl x)) rfl q r",
+          "guideDoubleRefl := La:U.Lx:a.Lr:(refl x)=(refl x).(inveq (rightrfl ((ap (Lt:x=x.(inveq t)*(refl x)*(refl x)) r)*(ap (Lt:x=x.(refl x)*(refl x)*t) r))))*(guideDoubleReflSplit a x (refl x) r)",
+          "guideRoundBand := guideEqBandAp S2 S2 guideRoundBack (Lz:S2.z) base2 base2 (refl base2) (refl base2) (refl base2) surf",
+          "guideEqDoubleRefl := La:U.Lx:a.Lr:(refl x)=(refl x).Ls:(refl x)=(refl x).Le:r=s.ind_eq s (Lt:(refl x)=(refl x).Lh:s=t,((ap (Lu:x=x.(inveq u)*(refl x)*(refl x)) t)*(ap (Lv:x=x.(refl x)*(refl x)*v) s))=rfl) (guideDoubleRefl a x s) r (inveq e)",
+          "guideRoundBandRewrite := guideBackSurf*(inveq guideIdSurf)",
+          "guideRoundBandReduce := guideEqDoubleRefl S2 base2 (ap guideBackPathMap surf) (ap guideIdPathMap surf) guideRoundBandRewrite",
+          "guideRoundBandZero := guideRoundBand*guideRoundBandReduce",
+          "guideRoundCoherence := (guideEqTransTwo S2 S2 guideRoundBack (Lz:S2.z) base2 base2 (refl base2) (refl base2) (refl base2) surf)*guideRoundBandZero",
+          "guideRoundHomotopy := ind_S2 (Lz:S2.guideRoundBack z=z) (refl base2) (inveq guideRoundCoherence)"
+        ]
+      },
+      {
+        "title": "在悬挂上核对往返",
+        "why": "北极分支取自反，南极分支取第 base 条经线。对任意 s，用圆周归纳把往返的经线像比作原经线后接基准经线的逆。接上南极分支后这对路径抵消，悬挂归纳所需的经线方块便闭合。",
+        "commands": [
+          "guideSquareTransport := La:U.Lx:a.Ly:a.Lu:a.Lv:a.Lp:x=y.Lq:u=v.Lh:x=u.Lk:y=v.ind_eq x (Lz:a.Lr:x=z.Pw:z=v,(r*w=h*q)->((inveq r)*h*q=w)) (Lw:x=v.Ls:w=h*q.inveq s) y p k",
+          "guideHomFromSquare := La:U.Lb:U.Lf:a->b.Lg:a->b.Lx:a.Ly:a.Lp:x=y.Lh:(f x)=(g x).Lk:(f y)=(g y).Ls:((ap f p)*k)=(h*(ap g p)).(transeq f g p h)*(guideSquareTransport b (f x) (f y) (g x) (g y) (ap f p) (ap g p) h k s)",
+          "guideRevConjSquare := La:U.Lx:a.Ly:a.Lh:x=y.Lp:y=y.Lq:x=x.ind_eq x (Lz:a.Lk:x=z.Pu:z=z,u=(inveq k)*q*k->u*(inveq k)=(inveq k)*q) (Lu:x=x.Le:u=q*(refl x).(ap (Ls:x=x.s*(refl x)) e)*(rightrfl (q*(refl x)))*(rightrfl q)) y h p",
+          "guideLiftedMer := Ls:S1.ap guideRoundSphereNew (guideMerImage s)",
+          "guideLiftPath := Lp:base2=base2.ap guideRoundSphereNew p",
+          "guideLiftedMerLoop := (guideComposite S1 (base2=base2) ((North S1)=(North S1)) guideMerImage guideLiftPath base base loop)*(ap (Lr:(refl base2)=(refl base2).ap guideLiftPath r) guideMerDegenerate)*guideApSurfaceF",
+          "guideNormalizeHom := ind_S1 (Ls:S1.guideLiftedMer s=guideMerNormalized s) (inveq (rightinveq guideBaseMer)) (guideHomFromSquare S1 ((North S1)=(North S1)) guideLiftedMer guideMerNormalized base base loop (inveq (rightinveq guideBaseMer)) (inveq (rightinveq guideBaseMer)) (guideRevConjSquare ((North S1)=(North S1)) (guideMerNormalized base) (refl (North S1)) (rightinveq guideBaseMer) (ap guideLiftedMer loop) (ap guideMerNormalized loop) guideLiftedMerLoop))",
+          "guideUnwind := La:U.Lx:a.Ly:a.Lz:a.Lq:z=y.ind_eq z (Lt:a.Ls:z=t.Pp:x=t,((p*(inveq s))*s)=p) (Lp:x=z.(rightrfl (p*(refl z)))*(rightrfl p)) y q",
+          "guideSuspendBack := Lz:Sus S1.guideRoundSphereNew (guideRoundSuspension z)",
+          "guideSuspendId := Lz:Sus S1.z",
+          "guideSuspendEdgeComposite := Ls:S1.(guideComposite (Sus S1) S2 (Sus S1) guideRoundSuspension guideRoundSphereNew (North S1) (South S1) (merid s))*(ap guideLiftPath (guideMerBeta s))",
+          "guideSuspendEdgePath := Ls:S1.(guideSuspendEdgeComposite s)*(guideNormalizeHom s)",
+          "guideSuspendSquare := Ls:S1.(ap (Lq:(North S1)=(North S1).q*guideBaseMer) (guideSuspendEdgePath s))*(guideUnwind (Sus S1) (North S1) (South S1) (North S1) guideBaseMer (merid s))*(inveq (guideIdAp (Sus S1) (North S1) (South S1) (merid s)))",
+          "guideSuspendHom := ind_Sus (Lz:Sus S1.guideSuspendBack z=z) (refl (North S1)) guideBaseMer (Ls:S1.guideHomFromSquare (Sus S1) (Sus S1) guideSuspendBack guideSuspendId (North S1) (South S1) (merid s) (refl (North S1)) guideBaseMer (guideSuspendSquare s))"
+        ]
+      },
+      {
+        "title": "组合两个往返同伦",
+        "why": "两份同伦给出往返结果到原点的路径。把它们分别取逆，再与两方向的函数一同交给等价类型的构造。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))",
+          "guideEqv S2 (Sus S1) guideRoundSphereNew guideRoundSuspension (Lx:S2.inveq (guideRoundHomotopy x)) (Lx:Sus S1.inveq (guideSuspendHom x)) : S2 ~= Sus S1"
+        ]
+      }
+    ]
+  }
+}

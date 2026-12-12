@@ -1,0 +1,117 @@
+﻿import { FSGui } from './fs/gui.js';
+import { Library } from './library/library.js';
+import { SavesParser } from './fs/savesparser.js';
+import { attachBracketHighlight, fitBracketOverlay } from './bracket-highlight.js';
+
+const byId = id => document.getElementById(id);
+
+export function createClassicGUI(creative) {
+    const panel = byId('panel-1');
+    return new FSGui(
+        byId('prop-list'), byId('deduct-list'), byId('meta-list'), byId('sysfn-list'),
+        byId('action-input'), byId('hint'), null, [...panel.querySelectorAll('[data-command]')],
+        creative, true
+    );
+}
+
+export function attachClassicEditor(gui, {favorites, changed, fsData, creative, onRuleUsed, inactiveSheets}) {
+    const panel = gui.propositionList.closest('#panel-1');
+    const events = new AbortController();
+    const listen = (node, type, callback, options = {}) =>
+        node.addEventListener(type, callback, {...options, signal: events.signal});
+    const notify = () => changed?.();
+    const brackets = attachBracketHighlight(gui.actionInput,{
+        overlayClass:'classic-bracket-colors',lineScoped:true,layout:fitBracketOverlay
+    });
+    // Commands, completions and sheet changes can set the textarea directly.
+    listen(gui.actionInput, 'keydown', brackets.refresh);
+    listen(panel, 'click', brackets.refresh);
+    const library = new Library(gui, favorites, () => {
+        if (favorites) {
+            favorites.clear();
+            for (const name of library.favorites) favorites.add(name);
+        }
+        notify();
+    }, inactiveSheets);
+
+    gui.cmd.deleteFromLibrary = name => library.deleteItems([name]);
+    gui.cmd.renameInLibrary = (name,title) => library.renameItem(library.tree.nodes.get(name),title);
+
+    const updateRules = gui.updateDeductionList.bind(gui);
+    gui.updateDeductionList = () => {
+        if (gui.skipRendering) return;
+        library.render();
+        if (!refreshing) notify();
+    };
+    const previousChange = gui.onStateChange;
+    gui.onStateChange = () => {
+        if (!refreshing) notify();
+    };
+
+    const clickAst = gui.cmd.onClickSubAst.bind(gui.cmd);
+    gui.cmd.onClickSubAst = (name, formula) => {
+        const isRule = gui.deductions.includes(name);
+        if (isRule && gui.cmd.cmdBuffer.length === 1 && ['del','rename'].includes(gui.cmd.cmdBuffer[0])) {
+            gui.cmd.cmdBuffer.push(name);
+            gui.cmd.execCmdBuffer();
+            return;
+        }
+        if (isRule && (!gui.cmd.cmdBuffer.length ||
+            (gui.cmd.cmdBuffer.length === 1 && gui.cmd.cmdBuffer[0] === 'd'))) {
+            gui.cmd.cmdBuffer = ['d', name];
+            gui.cmd.execCmdBuffer();
+            onRuleUsed?.();
+            return;
+        }
+        clickAst(name, formula);
+    };
+
+    const submit = key => gui.cmd.actionInputKeydown({key});
+    listen(byId('classic-execute'), 'click', () => submit('Enter'));
+    listen(byId('classic-cancel'), 'click', () => submit('Escape'));
+    listen(gui.actionInput, 'blur', notify);
+    listen(gui.actionInput, 'input', notify);
+
+    const permissionControls = [
+        ['hyp-btn', 'unlockedHyp'], ['macro-btns', 'unlockedMacro'],
+        ['dir-btn', 'unlockedFolder'], ['rename-btn', 'unlockedRename'],
+        ['sysrule-subpanel', 'unlockedSysRulePanel']
+    ];
+    let refreshing = false;
+    function refresh() {
+        refreshing = true;
+        try {
+            for (const [id, permission] of permissionControls) {
+                byId(id).classList.toggle('hide', !gui[permission]);
+            }
+            byId('metarule-subpanel').classList.toggle('hide', !gui.metarules.length);
+            const openTab = panel.querySelector('[data-shelf][aria-pressed=true]');
+            if (openTab?.classList.contains('hide')) panel.querySelector('[data-shelf=rules]').click();
+            gui.updateDeductionList();
+            gui.updateMetaRuleList(true);
+            gui.updateSysFnList();
+            gui.updatePropositionList(true);
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    gui.skipRendering = false;
+    refresh();
+    if (typeof Worker !== 'undefined' && gui.deductions.length >= 100) {
+        library.buildIndex(fsData || new SavesParser(creative).serialize(gui), creative);
+    }
+    return {
+        refresh,
+        dispose() {
+            events.abort();
+            brackets.dispose();
+            gui.proofFormulaObserver?.disconnect();
+            library.dispose();
+            gui.updateDeductionList = updateRules;
+            gui.onStateChange = previousChange;
+            gui.cmd.onClickSubAst = clickAst;
+            delete gui.cmd.deleteFromLibrary;
+        }
+    };
+}

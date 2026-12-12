@@ -1,0 +1,541 @@
+/* Browser integration test. Set PLAYWRIGHT_PACKAGE to a local Playwright package if necessary. */
+const {chromium}=require(process.env.PLAYWRIGHT_PACKAGE||'playwright');
+const {readFile,readdir}=require('node:fs/promises');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const http=require('node:http');
+const root=path.resolve(__dirname,'../..');
+(async()=>{
+    const server=http.createServer(async(req,res)=>{
+        const url=new URL(req.url,'http://localhost');
+        if(url.pathname==='/'){
+            res.setHeader('Content-Type','text/html');return res.end('<!doctype html><meta charset=utf-8><iframe src="/guided/workbench.html" width=980 height=720></iframe>');
+        }
+        const file=path.join(root,decodeURIComponent(url.pathname));
+        if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
+        try{
+            const data=await readFile(file);
+            res.setHeader('Content-Type',({'js':'text/javascript','mjs':'text/javascript','css':'text/css','html':'text/html','json':'application/json'}[path.extname(file).slice(1)]||'text/plain')+'; charset=utf-8');
+            res.end(data);
+        }catch{res.writeHead(404);res.end();}
+    });
+    await new Promise(done=>server.listen(0,'127.0.0.1',done));
+    let browser;
+    try{
+        browser=await chromium.launch({headless:true});
+        const page=await browser.newPage();
+        let promptAnswer='练习规则夹';
+        page.on('dialog',d=>d.accept(d.type()==='prompt'?promptAnswer:undefined));
+        page.on('pageerror',e=>console.error('Browser error',e.message));
+        await page.addInitScript(()=>{window.ready=false;window.addEventListener('message',e=>{if(e.data?.action==='ready')window.ready=true;});});
+        await page.goto('http://127.0.0.1:'+server.address().port);
+        await page.waitForFunction(()=>window.ready);
+        const rpc=(action,data={})=>page.evaluate(({action,data})=>new Promise((resolve,reject)=>{
+            const requestId=crypto.randomUUID();
+            const cb=e=>{if(e.data?.requestId===requestId){window.removeEventListener('message',cb);e.data.ok?resolve(e.data.value):reject(new Error(e.data.error));}};
+            window.addEventListener('message',cb);
+            document.querySelector('iframe').contentWindow.postMessage({source:'guided-book',requestId,action,...data},location.origin);
+        }),{action,data});
+        const frame=page.frames()[1];
+        const data=JSON.parse(await readFile(path.join(root,'guided/data/catalog.json'),'utf8'));
+        const at=line=>data.find(q=>q.sourceLine===line).id;
+        const {rewardFor,tollFor,tollsFor}=await import('../../guided/course/economy.mjs');
+        const {toolsFor}=await import('../fixtures/proof-fixture-tools.mjs');
+        const {requiredProofTools}=await import('../../guided/course/proof-unlocks.mjs');
+        const {LegacyCodec}=await import('../../guided/engine/legacy-codec.js');
+        const coin=rewardFor(data.find(q=>q.id==='aa'));
+        const macroToll=tollFor(data.find(q=>q.id==='.i'));
+        assert.equal(coin.amount,1);assert.equal(macroToll.cost,1);
+        const originalRoundTrip=async(code,inspect,exposeGame=false)=>{
+            const upstream=await browser.newPage();
+            try{
+                if(exposeGame)await upstream.route('**/js/game.js',async route=>{
+                    const response=await route.fetch(),body=await response.text();
+                    assert(body.includes('new Game;'));
+                    await route.fulfill({response,body:body.replace('new Game;','window.nativeGame=new Game;')});
+                });
+                await upstream.addInitScript(value=>localStorage.setItem('deductrium-save',value),code);
+                await upstream.goto('http://127.0.0.1:'+server.address().port+'/original/deductrium-main/index.html',{timeout:120000});
+                await upstream.waitForSelector('#loading.hide',{state:'attached',timeout:120000});
+                if(inspect)await inspect(upstream);
+                await upstream.locator('#progress-btn').click();
+                await upstream.locator('.progress-btns button').first().click();
+                return await upstream.locator('#progress-txtarea').inputValue();
+            }finally{await upstream.close();}
+        };
+        const table=frame,input=table.locator('#action-input');
+        const run=async(...commands)=>{
+            for(const command of commands){await input.fill(command);await table.locator('#classic-execute').click();}
+        };
+        const identity=(A='a')=>['d a1 '+A+' '+A+'>'+A,'d a1 '+A+' '+A,'d a2 '+A+' '+A+'>'+A+' '+A,'d mp 2 0','d mp 3 1'];
+        if(process.argv.includes('--library-maintenance')){
+            await rpc('select',{id:'aa'});
+            await run(...identity());assert(await rpc('check',{id:'aa'}));
+            await rpc('purchase',{gateId:macroToll.id});
+            await run('clear',...identity('$0'),'m RenameMe','RenameMe B');
+            const written=await rpc('snapshot');
+            written.current.global[0].push('renameD','mkdir','.prop');
+            await rpc('restore',{state:written});
+            const before=await rpc('snapshot');
+            assert(JSON.parse(before.current.fs)[4].RenameMe);
+            assert(JSON.parse(before.current.fs)[5].includes('.t'),'首次导入应补齐旧档中的定理包');
+            await table.getByRole('button',{name:'新建推理表'}).click();
+            const rule=name=>table.locator('#deduct-list .rule-row').filter({has:table.locator('.rule-name',{hasText:name})});
+            await table.locator('#rule-search').fill('RenameMe');
+            await table.locator('#organize').click();
+            await rule('RenameMe').click();
+            promptAnswer='RenamedLemma';
+            await page.keyboard.press('F2');
+            let saved=await rpc('snapshot');
+            assert(!JSON.parse(saved.current.fs)[4].RenameMe);
+            assert(JSON.parse(saved.current.fs)[4].RenamedLemma);
+            assert.equal(saved.current.hsTable.classic.sheets[0].rows.at(-1)[1][0],'RenamedLemma');
+            await table.locator('#organize').click();await table.locator('#rule-search').fill('RenamedLemma');
+            await table.getByRole('button',{name:'查看推导(entr)',exact:true}).click();
+            await rule('RenamedLemma').locator('.rule-name').click();
+            assert.match(await table.locator('#hint').innerText(),/RenamedLemma/);
+            await table.locator('#classic-cancel').click();
+            await table.locator('#classic-cancel').click();
+            await table.getByRole('button',{name:'展开推导(inln)',exact:true}).click();
+            await rule('RenamedLemma').locator('.rule-name').click();
+            assert((await rpc('draft')).proof.rows.length>=5);
+            await table.getByRole('button',{name:'新建文件夹(mkdir)',exact:true}).click();
+            await run('归档');
+            assert(JSON.parse((await rpc('snapshot')).current.fs)[5].some(name=>name.startsWith('< f >归档::')));
+            // A complete shelf is authoritative even after a legacy round trip.
+            // Old saves without the migration marker still get the original pack repair.
+            await run('del .t');
+            assert.match(await table.locator('#hint').innerText(),/依赖/);
+            await run('del .>FU');
+            assert(!JSON.parse((await rpc('snapshot')).current.fs)[5].includes('.>FU'),await table.locator('#hint').innerText());
+            await rpc('import',{code:await originalRoundTrip(await rpc('export'))});
+            saved=await rpc('snapshot');
+            assert(!JSON.parse(saved.current.fs)[5].includes('.>FU'));
+            assert(JSON.parse(saved.current.fs)[4].RenamedLemma);
+            assert.equal(saved.current.hsTable.classic.sheets[0].rows.at(-1)[1][0],'RenamedLemma');
+            console.log('PASS: cross-sheet rename, macro inspection and expansion, mkdir, intentional pack deletion and original save round trip');
+            return;
+        }
+        if(process.argv.includes('--sheets')||process.argv.includes('--hs2')){
+            await rpc('select',{id:'aa'});
+            assert.equal(await rpc('check',{id:'aa'}),false);
+            const mirror=table.locator('.classic-bracket-colors');
+            const expectPair=async expected=>{
+                const offsets=await mirror.locator('.tt-bracket-match').evaluateAll(spans=>spans.map(mark=>{
+                    const range=document.createRange();
+                    range.selectNodeContents(mark.parentElement);
+                    range.setEndBefore(mark);
+                    return range.toString().length;
+                }));
+                assert.deepEqual(offsets,expected);
+            };
+            await input.fill('d a1 ((B>C)) D\nd a1 (A>B) C');
+            await input.press('Control+Home');
+            for(let i=0;i<6;i++) await input.press('ArrowRight');
+            await expectPair([5,11]);
+            await input.press('ArrowRight');
+            await expectPair([6,10]);
+            await input.press('ArrowRight');
+            await expectPair([6,10]);
+            await input.press('Shift+ArrowRight');
+            await expectPair([]);
+            await input.press('End');
+            await expectPair([]);
+            await input.press('ArrowDown');
+            await input.press('Home');
+            for(let i=0;i<7;i++) await input.press('ArrowRight');
+            await expectPair([20,24]);
+            await input.fill('d a1 (A\nd a1 B)');
+            await expectPair([]);
+            await mirror.locator('.tt-bracket-unmatched').waitFor();
+            assert.equal(await mirror.locator('.tt-bracket-unmatched').textContent(),')','两条命令的括号不能跨行配对');
+            await input.press('Escape');
+            assert.equal(await mirror.textContent(),'','取消命令后清除旧高亮');
+            await input.fill(('d a1 (A>B) C\n').repeat(24));
+            await input.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+            await table.waitForFunction(()=>{
+                const field=document.querySelector('#action-input'),pre=field.previousElementSibling;
+                return field.scrollTop>0 && Math.abs(pre.scrollTop-field.scrollTop)<=1 && pre.clientWidth===field.clientWidth;
+            });
+            await run(identity().join('\n'));
+            assert.equal(await rpc('check',{id:'aa'}),true,await table.locator('#hint').innerText());
+            assert.equal((await rpc('status')).amount,1);
+            const tabs=frame.locator('#classic-sheets [role=tab]');
+            await frame.getByRole('button',{name:'复制表',exact:true}).click();
+            assert.equal(await tabs.count(),2);
+            assert(await rpc('check',{id:'aa'}));
+            await run('clear',...identity('A'));
+            assert.equal(await rpc('check',{id:'aa'}),false,'原题 a>a 区分变量 a 与 A');
+            await run('d mp 0 1');
+            assert.equal((await rpc('draft')).proof.rows.length,5,'错误 mp 不应添加证明行');
+            await tabs.first().click();
+            assert(await rpc('check',{id:'aa'}));
+            await frame.getByRole('button',{name:'改名',exact:true}).click();
+            await frame.getByLabel('推理表名称').fill('主证明');
+            await frame.getByLabel('推理表名称').press('Enter');
+            const saved=await rpc('snapshot');
+            await rpc('restore',{state:saved});
+            assert.deepEqual((await rpc('snapshot')).current.hsTable.classic,saved.current.hsTable.classic);
+            const legacy=await rpc('exportDetails');
+            assert.match(legacy.note,/5 行/);
+            const returned=await originalRoundTrip(legacy.text);
+            const native=JSON.parse(new LegacyCodec('survival').deserializeStr(returned).split('-(=)-')[2]);
+            assert.deepEqual(native[6],saved.current.hsTable.classic.sheets[0].rows);
+            await rpc('import',{code:returned});await rpc('select',{id:'aa'});
+            assert(await rpc('check',{id:'aa'}));assert.equal(await tabs.count(),2);
+            console.log('PASS: native proofs, case-sensitive goals, rejected mp, sheet copies, rename, reload, original game round trip');return;
+        }
+        const checkDiscountedHint=async()=>{
+            const {tolls}=await import('../../guided/course/economy.mjs');
+            const gate=tolls.find(item=>item.sourceLine===495);
+            assert.equal(gate.cost,200);assert.equal(gate.nativeCost,501);
+            const before=await rpc('snapshot'),fixture=structuredClone(before);
+            fixture.current.global[0].push('delgate','progL');
+            fixture.current.global[1]=2000;
+            await rpc('restore',{state:fixture});
+            const initialCode=await rpc('export');
+            const purchase=()=>rpc('purchase',{gateId:gate.id});
+            const inspect=(original,shouldPass)=>original.evaluate(async({hash,shouldPass})=>{
+                const {blockMap}=await import('./js/hy/maploader.js');
+                const tile=blockMap.get(hash),game=window.nativeGame;
+                const typeBefore=tile.type;
+                const passed=shouldPass&&game.hyperGui.world.onPassGate(tile.name??hash,tile,hash);
+                return {typeBefore,type:tile.type,passed,amount:game.deductriums,spent:game.consumed,gates:game.destructedGates};
+            },{hash:gate.hash,shouldPass});
+            await Promise.all([purchase(),purchase()]);
+            const encoded=await originalRoundTrip(await rpc('export'),async original=>{
+                assert.deepEqual(await inspect(original,false),{typeBefore:2,type:2,passed:false,amount:1800,spent:200,gates:fixture.current.global[3]});
+            },true);
+            let status=await rpc('import',{code:encoded});
+            assert(status.paidTolls.includes(gate.id));assert.equal(status.amount,1800);
+            assert.equal((await purchase()).spent,200);
+            const old=await originalRoundTrip(initialCode,async original=>{
+                assert.deepEqual(await inspect(original,true),{typeBefore:2,type:0,passed:true,amount:1499,spent:501,gates:fixture.current.global[3]+1});
+            },true);
+            status=await rpc('import',{code:old});
+            assert(status.paidTolls.includes(gate.id));assert.equal(status.amount,1499);
+            assert.equal((await purchase()).spent,501);
+            const previousDiscount=structuredClone(fixture);
+            previousDiscount.current.global[0].push('[set]book-hint:'+gate.sourceLine);
+            previousDiscount.current.global[1]=1990;
+            previousDiscount.current.global[2]=10;
+            await rpc('restore',{state:previousDiscount});
+            const previousCode=await originalRoundTrip(await rpc('export'),async original=>{
+                assert.deepEqual(await inspect(original,false),{typeBefore:2,type:2,passed:false,amount:1990,spent:10,gates:fixture.current.global[3]});
+            },true);
+            status=await rpc('import',{code:previousCode});
+            assert(status.paidTolls.includes(gate.id));
+            assert.equal((await purchase()).spent,10);
+            await rpc('restore',{state:before});
+            console.log('PASS: discounted hint survives original round trip, leaves native gate standing; original full-price purchase is recognized');
+        };
+        if(process.argv.includes('--multiplication')){
+            const folder=path.join(root,'saves'), fixture=(await readdir(folder)).find(name=>name.endsWith('.txt'));
+            const code=await readFile(path.join(folder,fixture),'utf8');
+            await require('./check-multiplication-hints.cjs')({rpc,frame,originalRoundTrip,data,initial:await rpc('snapshot'),code});
+            return;
+        }
+        if(process.argv.includes('--proof-inspector')){
+            await rpc('select',{id:'aa'});
+            await run(...identity());
+            assert(await rpc('check',{id:'aa'}));
+            await rpc('purchase',{gateId:macroToll.id});
+            await rpc('select',{id:'.i'});
+            await run('clear',...identity('$0'),'m IdentityLemma','IdentityLemma B');
+            assert(await rpc('check',{id:'.i'}));
+            const written=await rpc('draft');
+            await run('entr IdentityLemma');
+            await table.locator('#classic-cancel').click();
+            await rpc('resumeDraft',{draft:written});
+            assert.deepEqual((await rpc('draft')).proof,written.proof);
+            assert(JSON.parse((await rpc('snapshot')).current.fs)[4].IdentityLemma[2].length);
+            const exportCode=(await rpc('exportDetails')).text;
+            const returned=await originalRoundTrip(exportCode,async original=>{
+                assert.match(await original.locator('#deduct-list').textContent(),/IdentityLemma/);
+                await original.locator('#action-input').evaluate(input=>{
+                    for(const v of ['IdentityLemma','c']){
+                        input.value=v;input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+                    }
+                });
+            });
+            const exported=JSON.parse(new LegacyCodec('survival').deserializeStr(returned).split('-(=)-')[2]);
+            assert(exported[4].IdentityLemma[2].length);
+            assert.equal(exported[6].at(-1)[1][0],'IdentityLemma');
+            console.log('PASS: rule inspection, recording and question draft in the default proof table');
+            return;
+        }
+        await checkDiscountedHint();
+        if(process.argv.includes('--discounts'))return;
+        const purchase=gateId=>rpc('purchase',{gateId});
+        await assert.rejects(purchase(macroToll.id));
+        const initial=await rpc('snapshot');
+        await rpc('select',{id:at(763),preview:true});
+        await rpc('select',{id:'aa',tools:['.zfc','mct','ttua']});
+        const browsed=await rpc('snapshot');
+        assert.deepEqual(browsed.current.global,initial.current.global);
+        assert.equal(browsed.current.fs,initial.current.fs);
+        assert.equal(await table.locator('.rule-name').count(),3);
+        assert.equal(await rpc('check',{id:'aa'}),false);
+        await run(...identity());
+        const workspace=await rpc('snapshot');
+        const alreadyCollected=structuredClone(workspace);
+        alreadyCollected.current.global[0].push(coin.id);
+        alreadyCollected.current.global[1]=40;
+        await rpc('restore',{state:alreadyCollected});
+        assert.equal(await rpc('check',{id:'aa'}),true);
+        assert.equal((await rpc('status')).amount,40,'a collected native reward cannot pay for a second time');
+        await rpc('restore',{state:workspace});
+        assert.equal(await rpc('check',{id:'aa'}),true,JSON.stringify(JSON.parse(workspace.current.fs).at(-1))+' '+await table.locator('#hint').textContent());
+        let earning=await rpc('status');
+        assert(earning.achievements.includes('我推出我')&&earning.achievements.includes('吃素啦'));
+        assert.equal(earning.amount,1);assert.equal(earning.spent,0);
+        assert(earning.claimedRewards.includes(coin.id));
+        assert.equal(await rpc('check',{id:'aa'}),true);
+        assert.equal((await rpc('status')).amount,1);
+        const earned=await rpc('snapshot');
+        assert(!earned.current.global[0].includes('macro'),'first proof earns the fee, not the recording tool');
+        const encoded=await originalRoundTrip(await rpc('export'),async original=>{
+            assert.equal(await original.locator('.achievement .achieved[data-tr="我推出我"]').count(),1);
+            const types=await original.evaluate(async({coin,gate})=>{
+                const {blockMap,nameMap}=await import('./js/hy/maploader.js');
+                const block=id=>blockMap.get(id)||blockMap.get(nameMap.get(id));
+                return [block(coin).type,block(gate).type];
+            },{coin:coin.id,gate:macroToll.id});
+            assert.deepEqual(types,[0,2],'native reward was collected and unpaid gate is intact');
+        });
+        earning=await rpc('import',{code:encoded});
+        assert(earning.passed.includes('aa'));
+        assert(!earning.paidTolls.includes(macroToll.id));
+        assert(!earning.waivedTolls.includes(macroToll.id));
+        await assert.rejects(rpc('select',{id:'.i'}));
+        await rpc('select',{id:'.i',preview:true});
+        await assert.rejects(rpc('check',{id:'.i'}));
+        const gateCount=(await rpc('snapshot')).current.global[3];
+        await Promise.all([purchase(macroToll.id),purchase(macroToll.id)]);
+        const paid=await rpc('snapshot');
+        assert(paid.current.global[0].includes('macro'));
+        assert.equal(paid.current.global[1],0);assert.equal(paid.current.global[2],1);
+        assert.equal(paid.current.global[3],gateCount+1);
+        assert.equal(paid.current.global[0].filter(id=>id===macroToll.id).length,1);
+        const uncollected=structuredClone(paid);
+        uncollected.current.global[0]=uncollected.current.global[0].filter(id=>id!=='macro');
+        await rpc('restore',{state:uncollected});
+        assert(!(await rpc('status')).tools.includes('macro'));
+        const collected=await purchase(macroToll.id);
+        assert.equal(collected.spent,1);
+        assert.deepEqual(collected.newTools.map(tool=>tool.id),['macro']);
+        assert.equal((await purchase(macroToll.id)).newTools.length,0);
+        const returnCode=await originalRoundTrip(await rpc('export'),async original=>{
+            assert.equal(await original.locator('#deductrium-consumed').textContent(),'1µg');
+            const {id}=macroToll;
+            assert.equal(await original.evaluate(async id=>{
+                const {blockMap,nameMap}=await import('./js/hy/maploader.js');
+                return (blockMap.get(id)||blockMap.get(nameMap.get(id))).type;
+            },id),0,'paid gate is now a road in the original');
+        });
+        const paidAgain=await rpc('import',{code:returnCode});
+        assert(paidAgain.achievements.includes('第一次消费'));
+        assert(paidAgain.paidTolls.includes(macroToll.id));
+        assert.equal(paidAgain.amount,0);assert.equal(paidAgain.spent,1);
+        const funded=structuredClone(paid);
+        funded.current.global[1]=20;
+        await rpc('restore',{state:funded});
+        await assert.rejects(purchase('mct2mdt'));
+        assert.equal((await rpc('status')).amount,20);
+        // Payments made in a separate proof workspace survive the return trip.
+        const other=['否定门','mct2mdt'];
+        funded.current.global[0].push('mct',...requiredProofTools(data.find(q=>q.sourceLine===790)));
+        funded.current.global[1]=22;
+        await rpc('restore',{state:funded});
+        const beforeLocked=(await rpc('snapshot')).current.fs;
+        await run('d ca3 a b');
+        assert.equal((await rpc('snapshot')).current.fs,beforeLocked,'未解锁的公理不能生成新证明行');
+        await rpc('select',{id:at(790)});
+        for(const id of other)await purchase(id);
+        await rpc('select',{id:'aa'});
+        const allGates=await rpc('status');
+        assert.equal(allGates.amount,0);assert.equal(allGates.spent,23);
+        assert(JSON.parse((await rpc('snapshot')).current.fs)[5].includes('a3'));
+        for(const id of other)assert(allGates.paidTolls.includes(id),'payment vanished after leaving lab '+id);
+        const creative=structuredClone(workspace);
+        creative.current.mode='creative';
+        await rpc('restore',{state:creative});
+        await rpc('select',{id:'.i'});
+        assert.equal((await rpc('status')).spent,0);
+        // The paired workspaces for replaying later proofs own their required
+        // tools before selection, just as they would in a progressed save.
+        const prepared=structuredClone(paid);
+        const later=data.filter(q=>['ttrue',':=Fin'].includes(q.id)||[854,910,1410,790].includes(q.sourceLine));
+        const grants=['hyp','ttI','ttua',...later.flatMap(q=>[...toolsFor(q),...requiredProofTools(q),...tollsFor(q).map(gate=>gate.id)])];
+        prepared.current.global[0]=[...new Set([...prepared.current.global[0],...grants])];
+        await rpc('restore',{state:prepared});
+        await require('./compare-native-gates.cjs')({frame,rpc,originalRoundTrip});
+        await rpc('restore',{state:prepared});
+        console.log('PASS: first reward, insufficient funds, prerequisite, duplicate purchase, native reward/toll round trips');
+        await rpc('select',{id:'ttrue'});
+        const add=frame.locator('#add-btn');
+        await add.click();
+        const term=frame.locator('#inhabit-list :is(.type-source,input)').last();await term.fill('true');await term.press('Enter');
+        assert.equal(await rpc('check',{id:'ttrue'}),true);
+        await rpc('select',{id:'.i'});
+        await run('clear');
+        await run(...identity('$0'),'m IdentityLemma');
+        assert.equal(await rpc('check',{id:'.i'}),true);
+        await run('IdentityLemma A');
+        const recorded=await rpc('draft');
+        await run('clear');
+        await rpc('resumeDraft',{draft:recorded});
+        assert.ok(recorded.proof.rows.length>0);
+        assert.deepEqual((await rpc('draft')).proof,recorded.proof);
+        assert.equal(await rpc('check',{id:'.i'}),true);
+        await rpc('select',{id:':=Fin'});
+        await frame.locator('#add-btn').click();
+        let row=frame.locator('#inhabit-list :is(.type-source,input)').last();
+        await row.fill('Fin := ind_nat (Lx:nat.U) False (Ln:nat.La:U.a+True)');await row.press('Enter');
+        assert.equal(await rpc('check',{id:':=Fin'}),true);
+        await rpc('select',{id:at(854)});
+        await frame.locator('#copygate button').click();
+        const tac=frame.locator('#tactic-input');
+        await tac.fill('exact (true)');await tac.press('End');
+        assert.deepEqual(await frame.locator('.type-tactic-surface .tt-bracket-match').allTextContents(),['(',')']);
+        await tac.fill('intro a');await tac.press('Enter');
+        const tacticDraft=await rpc('snapshot');
+        assert.equal(tacticDraft.current.ttDraft.steps.length,1);
+        await rpc('restore',{state:tacticDraft});
+        await frame.waitForFunction(()=>document.getElementById('tactic-state').textContent.includes('intro a'));
+        await frame.locator('#tactic-clear').click();
+        await rpc('select',{id:at(910)});
+        await frame.locator('#copygate button').click();
+        const submitTactic=async command=>{
+            await tac.fill(command);
+            await tac.press('Enter');
+        };
+        const goals=frame.locator('#tactic-state > div');
+        const error=frame.locator('#tactic-errmsg');
+        const proofTerm=frame.locator('#tactic-hint');
+        const recommendations=frame.locator('#tactic-autofill button');
+        await submitTactic('case');
+        const twoGoals=await goals.allTextContents();
+        assert.equal(twoGoals.length,2);
+        const beforeFailure=await proofTerm.textContent();
+        const suggested=await recommendations.allTextContents();
+        assert.ok(suggested.includes('exact 0'));
+        await submitTactic('case'); // The current goal is nat. case takes a goal before checking its shape.
+        assert.ok(await error.textContent());
+        assert.deepEqual(await goals.allTextContents(),twoGoals);
+        assert.equal(await proofTerm.textContent(),beforeFailure);
+        assert.deepEqual(await recommendations.allTextContents(),suggested);
+        assert.deepEqual((await rpc('snapshot')).current.ttDraft.steps,['case']);
+        await frame.locator('#tactic-autofill').getByRole('button',{name:'exact 0',exact:true}).click();
+        assert.equal(await goals.count(),1);
+        await frame.locator('#tactic-remove').click();
+        assert.deepEqual(await goals.allTextContents(),twoGoals);
+        const productDraft=await rpc('snapshot');
+        assert.deepEqual(productDraft.current.ttDraft.steps,['case']);
+        await rpc('restore',{state:productDraft});
+        await frame.waitForFunction(()=>document.querySelectorAll('#tactic-state > div').length===2);
+        assert.deepEqual(await goals.allTextContents(),twoGoals);
+        await submitTactic('exact true');
+        assert.ok(await error.textContent());
+        assert.deepEqual((await rpc('snapshot')).current.ttDraft.steps,['case']);
+        await submitTactic('qed');
+        assert.ok(await error.textContent());
+        assert.deepEqual(await goals.allTextContents(),twoGoals);
+        assert.equal(await rpc('check',{id:at(910)}),false);
+        await submitTactic('exact 0');
+        await submitTactic('exact (succ 0)');
+        await submitTactic('qed');
+        assert.equal(await rpc('check',{id:at(910)}),true);
+        console.log('PASS: a failed tactic keeps both goals, recommendations and the replayable proof');
+        console.log('PASS: recorded macro, per-question draft, computation puzzle and tactic restore');
+        console.log('PASS: a>a via Hilbert axioms, True by type checking, original save codes');
+        await rpc('select',{id:at(1410)});
+        const route=frame.locator('#workspace-context select');
+        assert.equal(await route.isVisible(),true);
+        await route.selectOption('ua');
+        assert.equal((await rpc('snapshot')).zone,'extensionality:ua');
+        await frame.locator('#add-btn').click();
+        const forbidden=frame.locator('#inhabit-list :is(.type-source,input)').last();
+        await forbidden.fill('fnext');await forbidden.press('Enter');
+        assert.equal(await forbidden.evaluate(el=>el.parentElement.classList.contains('error')),true);
+        await rpc('select',{id:at(790)});
+        assert.ok((await rpc('snapshot')).current.fs.includes('apn5x'));
+        const experimentalSave=await rpc('export');
+        await rpc('import',{code:experimentalSave});
+        assert.equal((await rpc('snapshot')).current.fs.includes('apn5x'),false);
+        const sections=new LegacyCodec('survival').deserializeStr(await rpc('export')).split('-(=)-');
+        assert.ok(JSON.parse(sections[2])[4].apn5x,'Original experiment export restores its actual workspace');
+        const earlierSections=[...sections],earlierRules=JSON.parse(sections[2]);
+        earlierRules.splice(2,2);
+        earlierSections[2]=JSON.stringify(earlierRules);
+        await rpc('import',{code:new LegacyCodec('survival').serializeStr(earlierSections.join('-(=)-'))});
+        assert.equal((await rpc('snapshot')).current.fs.includes('apn5x'),false);
+        await rpc('select',{id:at(790)});
+        assert.ok((await rpc('snapshot')).current.fs.includes('apn5x'));
+        await rpc('select',{id:'aa'});
+        assert.equal((await rpc('snapshot')).current.fs.includes('apn5x'),false);
+        await rpc('restore',{state:workspace});
+        assert.equal(await rpc('check',{id:'aa'}),true);
+        const pick=name=>table.getByRole('checkbox',{name:'选择 '+name,exact:true}).check();
+        await table.locator('#organize').click();
+        await pick('a1');await pick('mp');await table.locator('#bulk-actions').click();await table.locator('#favorite').click();
+        await table.locator('#pinned').click();
+        assert.equal(await table.locator('.rule-name').count(),2);
+        await table.locator('#pinned').click();
+        await pick('a1');await pick('mp');await table.locator('#bulk-actions').click();await table.locator('#move').click();
+        await table.locator('#organize').click();
+        const group=table.locator('.rule-row[data-name="练习规则夹"] .folder');
+        assert.match(await group.textContent(),/\(2\)/);
+        await group.click();
+        assert.equal(await table.locator('.rule-name').count(),1);
+        await group.click();
+        assert.equal(await table.locator('.rule-name').count(),3,JSON.stringify([await group.textContent(),JSON.parse((await rpc('snapshot')).current.fs)[5],await table.locator('#pages').innerText()]));
+        await table.locator('#organize').click();
+        await table.locator('.rule-row[data-name="练习规则夹"]').dblclick();
+        await pick('a1');await pick('mp');await table.locator('#bulk-actions').click();await table.locator('#destination').selectOption('root');
+        await table.locator('#move').click();await table.locator('#organize').click();
+        assert.match(await group.textContent(),/\(0\)/);
+        const organized=await rpc('snapshot');
+        await rpc('restore',{state:organized});
+        assert.deepEqual((await rpc('snapshot')).current.favorites.sort(),['a1','mp']);
+        console.log('PASS: route isolation, favorite filters, multi-select folder moves and collapse');
+        const folder=path.join(root,'saves');
+        const fixture=(await readdir(folder)).find(x=>x.endsWith('.txt'));
+        const code=await readFile(path.join(folder,fixture),'utf8');
+        const status=await rpc('import',{code});
+        assert.equal(status.achievements.length,57);
+        assert.equal(status.rules,844);
+        assert.equal(status.typeLines,211);
+        assert.equal(status.passed.length,284);
+        assert.equal(status.amount,164909);assert.equal(status.spent,21097);
+        assert(status.paidTolls.includes('beforePair'));
+        assert(status.paidTolls.includes('mct2mdt')||status.waivedTolls.includes('mct2mdt'));
+        assert.equal((await purchase('beforePair')).spent,21097);
+        const searchTimes=await table.locator('body').evaluate(()=>{
+            const input=document.getElementById('rule-search');
+            return ['mp','a1','等','mp',''].map(query=>{
+                const t=performance.now();input.value=query;input.dispatchEvent(new Event('input'));
+                return Math.round(performance.now()-t);
+            });
+        });
+        console.log('Rule library search and clear (ms)',searchTimes);
+        assert.ok(Math.max(...searchTimes)<150);
+        const sample=await rpc('snapshot');
+        try{await rpc('import',{code:'invalid'});assert.fail('accepted invalid save');}catch(e){assert.match(e.message,/存档/);}
+        const after=await rpc('snapshot');
+        assert.deepEqual(after.current.global,sample.current.global);
+        assert.equal(after.current.tt,sample.current.tt);
+        const legacy=await rpc('export');
+        const reencoded=await originalRoundTrip(legacy,async original=>{
+            assert.equal(await original.locator('#inhabit-list .wrapper input').count(),211);
+            const names=await original.locator('.achievement .achieved').evaluateAll(cells=>cells.map(cell=>cell.getAttribute('data-tr')));
+            assert.deepEqual(names.sort(),[...status.achievements].sort());
+        });
+        const reloaded=await rpc('import',{code:reencoded});
+        assert.deepEqual(new Set(reloaded.achievements),new Set(status.achievements));
+        assert.equal(reloaded.passed.length,284);assert.equal(reloaded.amount,164909);assert.equal(reloaded.spent,21097);
+        console.log('PASS: isolated wrong axiom, draft restore, 284/844/211 fixture, original browser round trip');
+        await require('./check-multiplication-hints.cjs')({rpc,frame,originalRoundTrip,data,initial,code});
+    }finally{await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
+

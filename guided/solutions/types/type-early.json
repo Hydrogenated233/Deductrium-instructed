@@ -1,0 +1,5558 @@
+{
+  "803": {
+    "insight": "U 里放的是类型。true 是 True 的一个值，True 本身才是 U 的一个值。",
+    "hints": [
+      "把 true、True、U 排成一列，每个都属于右边那一项。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "给宇宙一个值",
+        "why": "U 里放的是类型。true 是 True 的一个值，True 本身才是 U 的一个值。",
+        "commands": [
+          "(True) : (U)"
+        ]
+      }
+    ]
+  },
+  "805": {
+    "insight": "从 U 开始往上一层一层数。U1 的类型是 U2，因此要交 U1。",
+    "hints": [
+      "如果交 U2，检查器还会往上数一层，得到 U3。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "更高一层的宇宙",
+        "why": "从 U 开始往上一层一层数。U1 的类型是 U2，因此要交 U1。",
+        "commands": [
+          "(U1) : (U2)"
+        ]
+      }
+    ]
+  },
+  "807": {
+    "insight": "题目让你对任意类型 a，把「无法否定 a」变成 a 的一个值。假设 h:¬¬a 只能接收一条 a→False 的函数，无法直接从 h 取出一个 a。",
+    "hints": [
+      "试着想象 a 未知，也不知道 a 是否有值。对 Bool 分类的办法在这里没有可分类的输入。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindBool",
+      "ttBool",
+      "ttrfl",
+      "ttSum",
+      "ttindeq",
+      "ttap2",
+      "ttpr",
+      "ttua",
+      "ttcompeq",
+      "ttinveq",
+      "ttap",
+      "tteqv",
+      "ttindSum",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideFlip",
+        "why": "交换两个布尔值。翻转两次会回到原值，但单次翻转不会固定任何一个值。",
+        "commands": [
+          "guideFlip := ind_Bool (Lb:Bool.Bool) 1b 0b"
+        ]
+      },
+      {
+        "title": "guideFlipEqv",
+        "why": "把翻转本身当作逆函数。对 0b、1b 分别化简，证明两次翻转回到起点。",
+        "commands": [
+          "guideFlipEqv := guideEqv Bool Bool guideFlip guideFlip (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl) (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl)"
+        ]
+      },
+      {
+        "title": "guideFamily",
+        "why": "把输入类型 t 送到和类型 t+(not t)。这样 d 对每个类型作的选择就能沿类型间的路径传输。",
+        "commands": [
+          "guideFamily := Lt:U.t+(not t)"
+        ]
+      },
+      {
+        "title": "guideLeftQ807",
+        "why": "把 x:t 放进左标签。写明右边的类型 not t，检查器才能识别完整的和类型。",
+        "commands": [
+          "guideLeftQ807 := (Lt:U.Lx:t.inl x) : Pt:U,t->guideFamily t"
+        ]
+      },
+      {
+        "title": "guideCarryLeft",
+        "why": "传输 inl x 时标签仍在左边，标签里装的值沿着 p 传输。对 p 作路径归纳，只剩 p=rfl。",
+        "commands": [
+          "guideCarryLeft := La:U.Lb:U.Lp:a=b.Lx:a.ind_eq a (Lb:U.Lp:a=b,trans guideFamily p (guideLeftQ807 a x)=guideLeftQ807 b (trans (Lt:U.t) p x)) rfl b p"
+        ]
+      },
+      {
+        "title": "guideTransportQ807",
+        "why": "沿 p:a=b 传输 x，与把路径换成等价后对 x 运行正向函数，会得到同一个值。用路径归纳比较。",
+        "commands": [
+          "guideTransportQ807 := La:U.Lb:U.Lp:a=b.ind_eq a (Lb:U.Lp:a=b,Px:a,pr0(id2eqv p) x=trans (Lt:U.t) p x) (Lx:a.rfl) b p"
+        ]
+      },
+      {
+        "title": "guideFlipAction",
+        "why": "沿 ua guideFlipEqv 传输布尔值 x 就是翻转 x。用 id2eqv_ua 把路径还原成原来的翻转等价。",
+        "commands": [
+          "guideFlipAction := Lx:Bool.(inveq(guideTransportQ807 Bool Bool (ua guideFlipEqv) x))*(ap (Le:Bool~=Bool,pr0 e x) (id2eqv_ua guideFlipEqv))"
+        ]
+      },
+      {
+        "title": "guideSelect",
+        "why": "给左右标签一个 Bool 型输出，专门让左标签中的 x 原样出现。这让下一步能从两个左标签相等读出内部值相等。",
+        "commands": [
+          "guideSelect := ind_Sum (Lw:guideFamily Bool.Bool) (Lx:Bool.x) (Ln:not Bool.0b)"
+        ]
+      },
+      {
+        "title": "guideNatural",
+        "why": "若 d Bool=inl x，对依赖函数 d 沿布尔翻转取 apd。用左标签的传输公式，再取 guideSelect，得到传输后的 x 等于 x。",
+        "commands": [
+          "guideNatural := Ld:(Pt:U,guideFamily t).Lx:Bool.Lh:d Bool=guideLeftQ807 Bool x.ap guideSelect ((inveq (guideCarryLeft Bool Bool (ua guideFlipEqv) x))*((ap (trans guideFamily (ua guideFlipEqv)) (inveq h))*((apd d (ua guideFlipEqv))*h)))"
+        ]
+      },
+      {
+        "title": "guideNoFixed",
+        "why": "0b 会翻到 1b，1b 会翻到 0b。按 x 分类，把假设的相等用于传输 true，两个分支都产生 False。",
+        "commands": [
+          "guideNoFixed := ind_Bool (Lx:Bool,guideFlip x=x->False) (Lh:1b=0b.trans (ind_Bool (Lx:Bool.U) False True) h true) (Lh:0b=1b.trans (ind_Bool (Lx:Bool.U) True False) h true)"
+        ]
+      },
+      {
+        "title": "guideReject",
+        "why": "沿布尔翻转，任意针对所有类型的选择函数都会选出一个等于自身翻转的布尔值。用 guideNoFixed 排除这一可能。",
+        "commands": [
+          "guideReject := Ld:(Pt:U,guideFamily t).ind_Sum (Lw:guideFamily Bool,d Bool=w->False) (Lx:Bool.Lh:d Bool=guideLeftQ807 Bool x.guideNoFixed x ((inveq(guideFlipAction x))*(guideNatural d x h))) (Ln:not Bool.Lh:d Bool=inr n.n 0b) (d Bool) rfl"
+        ]
+      },
+      {
+        "title": "能对所有类型消去双重否定吗",
+        "why": "题目让你对任意类型 a，把「无法否定 a」变成 a 的一个值。假设 h:¬¬a 只能接收一条 a→False 的函数，无法直接从 h 取出一个 a。",
+        "commands": [
+          "(Ld:(Pa:U,not(not a)->a).guideReject (La:U.d (a+(not a)) (Ln:not(a+(not a)).n(inr (Lx:a.n(inl x)))))) : (not (Pa:U,(not(not a))->a))"
+        ]
+      }
+    ],
+    "refutation": true,
+    "note": "这种针对所有类型的双重否定消去与泛等公理矛盾。 假设有这种函数。¬¬Bool 有证据，例如收到 Bool→False 后，把它作用到 0b。在函数外延下，¬¬Bool 是命题，证据彼此相等。假设的函数会据此统一选出一个布尔值。沿布尔翻转的泛等路径移动后，输入证据仍相等，输出却必须变成自己的翻转。两个布尔值都不满足这个条件。"
+  },
+  "808": {
+    "insight": "先读内层：refl true 是从 true 到 true 的一条路径。外层 eq 比较的是两份同样的路径。",
+    "hints": [
+      "对路径也能用自反性。交给 refl 的参数应是 refl true。"
+    ],
+    "tools": [
+      "type",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "路径本身的自反性",
+        "why": "先读内层：refl true 是从 true 到 true 的一条路径。外层 eq 比较的是两份同样的路径。",
+        "commands": [
+          "(refl (refl true)) : (eq (refl true) (refl true))"
+        ]
+      }
+    ]
+  },
+  "809": {
+    "insight": "左支要提供 a 的一个值；右支要提供把每个 a 都送入 False 的函数。只知道 a 是一个类型，哪一份材料都没有。",
+    "hints": [
+      "把 a 换成 Bool 当然可以选左支，但同一段代码还要处理 False 和所有未知的类型。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttnotFn",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindBool",
+      "ttBool",
+      "ttrfl",
+      "ttindeq",
+      "ttap2",
+      "ttpr",
+      "ttua",
+      "ttcompeq",
+      "ttinveq",
+      "ttap",
+      "tteqv",
+      "ttindSum",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideFlip",
+        "why": "交换两个布尔值。翻转两次会回到原值，但单次翻转不会固定任何一个值。",
+        "commands": [
+          "guideFlip := ind_Bool (Lb:Bool.Bool) 1b 0b"
+        ]
+      },
+      {
+        "title": "guideFlipEqv",
+        "why": "把翻转本身当作逆函数。对 0b、1b 分别化简，证明两次翻转回到起点。",
+        "commands": [
+          "guideFlipEqv := guideEqv Bool Bool guideFlip guideFlip (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl) (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl)"
+        ]
+      },
+      {
+        "title": "guideFamily",
+        "why": "把输入类型 t 送到和类型 t+(not t)。这样 d 对每个类型作的选择就能沿类型间的路径传输。",
+        "commands": [
+          "guideFamily := Lt:U.t+(not t)"
+        ]
+      },
+      {
+        "title": "guideLeftQ807",
+        "why": "把 x:t 放进左标签。写明右边的类型 not t，检查器才能识别完整的和类型。",
+        "commands": [
+          "guideLeftQ807 := (Lt:U.Lx:t.inl x) : Pt:U,t->guideFamily t"
+        ]
+      },
+      {
+        "title": "guideCarryLeft",
+        "why": "传输 inl x 时标签仍在左边，标签里装的值沿着 p 传输。对 p 作路径归纳，只剩 p=rfl。",
+        "commands": [
+          "guideCarryLeft := La:U.Lb:U.Lp:a=b.Lx:a.ind_eq a (Lb:U.Lp:a=b,trans guideFamily p (guideLeftQ807 a x)=guideLeftQ807 b (trans (Lt:U.t) p x)) rfl b p"
+        ]
+      },
+      {
+        "title": "guideTransportQ807",
+        "why": "沿 p:a=b 传输 x，与把路径换成等价后对 x 运行正向函数，会得到同一个值。用路径归纳比较。",
+        "commands": [
+          "guideTransportQ807 := La:U.Lb:U.Lp:a=b.ind_eq a (Lb:U.Lp:a=b,Px:a,pr0(id2eqv p) x=trans (Lt:U.t) p x) (Lx:a.rfl) b p"
+        ]
+      },
+      {
+        "title": "guideFlipAction",
+        "why": "沿 ua guideFlipEqv 传输布尔值 x 就是翻转 x。用 id2eqv_ua 把路径还原成原来的翻转等价。",
+        "commands": [
+          "guideFlipAction := Lx:Bool.(inveq(guideTransportQ807 Bool Bool (ua guideFlipEqv) x))*(ap (Le:Bool~=Bool,pr0 e x) (id2eqv_ua guideFlipEqv))"
+        ]
+      },
+      {
+        "title": "guideSelect",
+        "why": "给左右标签一个 Bool 型输出，专门让左标签中的 x 原样出现。这让下一步能从两个左标签相等读出内部值相等。",
+        "commands": [
+          "guideSelect := ind_Sum (Lw:guideFamily Bool.Bool) (Lx:Bool.x) (Ln:not Bool.0b)"
+        ]
+      },
+      {
+        "title": "guideNatural",
+        "why": "若 d Bool=inl x，对依赖函数 d 沿布尔翻转取 apd。用左标签的传输公式，再取 guideSelect，得到传输后的 x 等于 x。",
+        "commands": [
+          "guideNatural := Ld:(Pt:U,guideFamily t).Lx:Bool.Lh:d Bool=guideLeftQ807 Bool x.ap guideSelect ((inveq (guideCarryLeft Bool Bool (ua guideFlipEqv) x))*((ap (trans guideFamily (ua guideFlipEqv)) (inveq h))*((apd d (ua guideFlipEqv))*h)))"
+        ]
+      },
+      {
+        "title": "guideNoFixed",
+        "why": "0b 会翻到 1b，1b 会翻到 0b。按 x 分类，把假设的相等用于传输 true，两个分支都产生 False。",
+        "commands": [
+          "guideNoFixed := ind_Bool (Lx:Bool,guideFlip x=x->False) (Lh:1b=0b.trans (ind_Bool (Lx:Bool.U) False True) h true) (Lh:0b=1b.trans (ind_Bool (Lx:Bool.U) True False) h true)"
+        ]
+      },
+      {
+        "title": "能为每个类型决定排中吗",
+        "why": "左支要提供 a 的一个值；右支要提供把每个 a 都送入 False 的函数。只知道 a 是一个类型，哪一份材料都没有。",
+        "commands": [
+          "(Ld:(Pt:U,guideFamily t).ind_Sum (Lw:guideFamily Bool,d Bool=w->False) (Lx:Bool.Lh:d Bool=guideLeftQ807 Bool x.guideNoFixed x ((inveq(guideFlipAction x))*(guideNatural d x h))) (Ln:not Bool.Lh:d Bool=inr n.n 0b) (d Bool) rfl) : (not (Pa:U, a + (not a)))"
+        ]
+      }
+    ],
+    "refutation": true,
+    "note": "对所有类型作这种选择与泛等公理矛盾。 取 a=Bool。右支 Bool→False 被 0b 排除，左支则必须给出一个具体布尔值。沿翻转布尔值的自等价移动，统一的选择就要求这个值等于自己的翻转。后面会学到的 LEM 给出的是 [[a]] 与其否定的二选一。即便得到 [[Bool]]，也还没有选出哪个布尔值。"
+  },
+  "810": {
+    "insight": "要交一个 False 的值。空类型的消去原理能从 False 推出别的结论，调用前就得先有一个 False 的值。",
+    "hints": [
+      "从空工作区尝试：这里连可供分类的假设都没有。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttnotFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "空类型的挑战",
+        "why": "要交一个 False 的值。空类型的消去原理能从 False 推出别的结论，调用前就得先有一个 False 的值。",
+        "commands": [
+          "(Lx:False.x) : (not (False))"
+        ]
+      }
+    ],
+    "refutation": true,
+    "note": "空上下文中的 False 没有证据。 False 是空类型，没有构造子。若上下文已有 p:False，当然可以交出 p，也可以用空类型消去得到任意目标。本题没有给出这样的 p。构造 False→False 的恒等函数不会给出一个 False 的值。"
+  },
+  "811": {
+    "insight": "类型名 True 和唯一构造子 true 拼得很像。交 true，得到的类型正是题目里的 True。",
+    "hints": [
+      "交 True 会得到 U，这比题目要的高了一层。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "单点类型",
+        "why": "类型名 True 和唯一构造子 true 拼得很像。交 true，得到的类型正是题目里的 True。",
+        "commands": [
+          "(true) : (True)"
+        ]
+      }
+    ]
+  },
+  "821": {
+    "insight": "这里要交一个函数。把收到的 x:True 原样交回去，返回类型已经是 True。",
+    "hints": [
+      "比较 true 和 Lx:True.x 的类型，后者才接收题目给出的参数。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从一个真证据返回真",
+        "why": "这里要交一个函数。把收到的 x:True 原样交回去，返回类型已经是 True。",
+        "commands": [
+          "(L x:True.x) : (Px:True,True)"
+        ]
+      }
+    ]
+  },
+  "822": {
+    "insight": "定义从 False 到 False 的函数无需先找一个 False。只要写出「若收到 x:False，我返回 x」。",
+    "hints": [
+      "输入若不存在，函数永远不会遇到必须凭空制造 False 的情形。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "空域上的恒等函数",
+        "why": "定义从 False 到 False 的函数无需先找一个 False。只要写出「若收到 x:False，我返回 x」。",
+        "commands": [
+          "(Lx:False.x) : (Px:False,False)"
+        ]
+      }
+    ]
+  },
+  "823": {
+    "insight": "函数输入的是一个类型 a。把 a 原样返回，a 的类型正好就是 U。",
+    "hints": [
+      "对照上一道的恒等函数：这次输入和输出都是类型。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "类型也能作为输入",
+        "why": "函数输入的是一个类型 a。把 a 原样返回，a 的类型正好就是 U。",
+        "commands": [
+          "(La:U.a) : (Pa:U,U)"
+        ]
+      }
+    ]
+  },
+  "826": {
+    "insight": "x 的类型要写成前面刚收到的 a。即使对 a 的内部一无所知，也可以把 x 原样返回。",
+    "hints": [
+      "输入有两层：先接收 a:U，再接收 x:a。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "多态恒等函数",
+        "why": "x 的类型要写成前面刚收到的 a。即使对 a 的内部一无所知，也可以把 x 原样返回。",
+        "commands": [
+          "(La:U.Lx:a.x) : (Pa:U,Px:a,a)"
+        ]
+      }
+    ]
+  },
+  "828": {
+    "insight": "y:False 会让人想用空消去，但目标 True 已经由 x:True 满足。",
+    "hints": [
+      "仍须接收 y，否则函数少一个参数。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "在矛盾假设下返回真",
+        "why": "y:False 会让人想用空消去，但目标 True 已经由 x:True 满足。",
+        "commands": [
+          "(L x:True. L y: False.x) : (Px:True,Py:False,True)"
+        ]
+      }
+    ]
+  },
+  "829": {
+    "insight": "最后要给 a，手里有 x:a 和 y:b。类型 a 与 b 都由别人指定，不能把 y 强行当成 a。",
+    "hints": [
+      "接完两个类型和两个值，返回 x。"
+    ],
+    "tools": [
+      "type"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "返回两个输入中的第一个",
+        "why": "最后要给 a，手里有 x:a 和 y:b。类型 a 与 b 都由别人指定，不能把 y 强行当成 a。",
+        "commands": [
+          "(L a:U. L b:U. L x:a. L y:b.x) : (Pa:U,Pb:U,Px:a,Py:b,a)"
+        ]
+      }
+    ]
+  },
+  "838": {
+    "insight": "类型参数 c 在结果里没有出现。照常接收 c，然后比较两个值参数：只有 x 的类型是 a。",
+    "hints": [
+      "把三个类型换成 nat、Bool、True，检查同一个投影能否工作。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "略去未使用的类型参数",
+        "why": "类型参数 c 在结果里没有出现。照常接收 c，然后比较两个值参数：只有 x 的类型是 a。",
+        "commands": [
+          "(L a:U. L b:U. L c:U. L x:a. L y:b.x) : (Pa:U,Pb:U,Pc:U,a->b->a)"
+        ]
+      }
+    ]
+  },
+  "849": {
+    "insight": "想得到 c，只有 f:a→b→c 能生产 c。f x 还缺一个 b，恰好 g x:b。",
+    "hints": [
+      "同一份 x 可以用两次。把 g x 填进 f x 的第二个参数。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "一项输入供两处使用",
+        "why": "想得到 c，只有 f:a→b→c 能生产 c。f x 还缺一个 b，恰好 g x:b。",
+        "commands": [
+          "(L a:U. L b:U. L c:U. L x: a->b->c. L y: a->b. L z: a. x z (y z)) : (Pa:U,Pb:U,Pc:U,(a->b->c)->(a->b)->(a->c))"
+        ]
+      }
+    ]
+  },
+  "854": {
+    "insight": "写 ¬¬a 时已经有 x:a。若有人给出 n:a→False，那么 n x 就是双重否定函数应该返回的 False。",
+    "hints": [
+      "先列出最后两个变量的类型，再决定是 x n 还是 n x。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "引入双重否定",
+        "why": "写 ¬¬a 时已经有 x:a。若有人给出 n:a→False，那么 n x 就是双重否定函数应该返回的 False。",
+        "commands": [
+          "(L a:U. L x: a. L y:not a. y x) : (Pa:U,a->(not (not a)))"
+        ]
+      }
+    ]
+  },
+  "855": {
+    "insight": "你有 f:a→b 和 n:b→False。要驳倒一个假设的 a，可以先把 a 送到 b，再交给 n。",
+    "hints": [
+      "对 x:a，完整的矛盾是 n (f x)。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "逆否的函数形式",
+        "why": "你有 f:a→b 和 n:b→False。要驳倒一个假设的 a，可以先把 a 送到 b，再交给 n。",
+        "commands": [
+          "(L a:U. L b:U. L x:a->b. L y: not b. L z:a. y (x z)) : (Pa:U,Pb:U,(a->b)->((not b)->(not a)))"
+        ]
+      }
+    ]
+  },
+  "857": {
+    "insight": "h:¬¬¬a 期待一个 ¬¬a。先接收 x:a，再用 x 临时造出 h 缺的参数。",
+    "hints": [
+      "对任意 n:¬a，函数 Ln:¬a.n x 给出 ¬¬a；把这个函数交给 h。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "删掉两层否定",
+        "why": "h:¬¬¬a 期待一个 ¬¬a。先接收 x:a，再用 x 临时造出 h 缺的参数。",
+        "commands": [
+          "(λa:U.(λh:(((a→False)→False)→False).(λh':a.h (λh'':(a→False).h'' h')))):(Πa:U,((not (not (not a)))→(not a)))"
+        ]
+      }
+    ]
+  },
+  "862": {
+    "insight": "eq true true 比较同一个值出现的两次。自反路径的参数就是 true。",
+    "hints": [
+      "检查 refl true 的两端是否都是题面里的 true。"
+    ],
+    "tools": [
+      "type",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "真的标准证据与自身相等",
+        "why": "eq true true 比较同一个值出现的两次。自反路径的参数就是 true。",
+        "commands": [
+          "(refl true) : (eq true true)"
+        ]
+      }
+    ]
+  },
+  "867": {
+    "insight": "False 没有值，但 False 自身是一个类型，可以作为路径的端点。",
+    "hints": [
+      "要对 False 这个类型取 refl，无需构造 False 的元素。"
+    ],
+    "tools": [
+      "type",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "空类型与自身相等",
+        "why": "False 没有值，但 False 自身是一个类型，可以作为路径的端点。",
+        "commands": [
+          "(refl False) : (eq False False)"
+        ]
+      }
+    ]
+  },
+  "872": {
+    "insight": "展开 not False 只做一件事：把定义换成 False→False。两端归约后相同。",
+    "hints": [
+      "这里比较的是两个函数类型，refl 的参数应是这个函数类型。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttnotFn",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "否定的定义相等",
+        "why": "展开 not False 只做一件事：把定义换成 False→False。两端归约后相同。",
+        "commands": [
+          "(refl (not False)) : (eq (False->False) (not False))"
+        ]
+      }
+    ]
+  },
+  "875": {
+    "insight": "数码 1 是 succ 0 的记号。检查器归约后看到的是同一个自然数。",
+    "hints": [
+      "refl 1 的左端也可以写成 succ 0。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttNat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "后继与数字记号",
+        "why": "数码 1 是 succ 0 的记号。检查器归约后看到的是同一个自然数。",
+        "commands": [
+          "(refl 1) : (eq (succ 0) 1)"
+        ]
+      }
+    ]
+  },
+  "878": {
+    "insight": "0b 的后缀 b 表明端点是布尔值；自然数 0 的自反证据不能替代。",
+    "hints": [
+      "给 refl 的参数应是 0b。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttBool"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "布尔零的自反路径",
+        "why": "0b 的后缀 b 表明端点是布尔值；自然数 0 的自反证据不能替代。",
+        "commands": [
+          "(refl 0b) : (eq 0b 0b)"
+        ]
+      }
+    ]
+  },
+  "907": {
+    "insight": "变量 x:True 不会自动计算成 true，所以 rfl 直接面对 x=true 会卡住。按 True 的构造子分类，唯一分支的目标才变成 true=true。",
+    "hints": [
+      "给 ind_True 的返回类型族写成 Lu:True.eq u true。这样进入 true 分支时目标也会随 u 改写。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindTrue"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "True 的每个值",
+        "why": "变量 x:True 不会自动计算成 true，所以 rfl 直接面对 x=true 会卡住。按 True 的构造子分类，唯一分支的目标才变成 true=true。",
+        "commands": [
+          "(ind_True (L t:True. eq t true) (refl true)) : (Px:True,eq x true)"
+        ]
+      }
+    ]
+  },
+  "910": {
+    "insight": "目标只要求一对自然数，对两项没有大小或相异要求。选两个零已经足够。",
+    "hints": [
+      "逗号组成一对值；乘号 X 出现在这对值的类型里。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttNat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "给出一对自然数",
+        "why": "目标只要求一对自然数，对两项没有大小或相异要求。选两个零已经足够。",
+        "commands": [
+          "((0,0)) : (nat X nat)"
+        ]
+      }
+    ]
+  },
+  "911": {
+    "insight": "¬(True×False) 要把一对值送入 False。如果有人真给了 z:True×False，z 的第二个分量就是 False 的证据。",
+    "hints": [
+      "用 ind_Prod 拆开输入对。分支会收到 u:True 与 v:False，直接交 v 即可。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttProd",
+      "ttpr"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "排除含 False 的积",
+        "why": "¬(True×False) 要把一对值送入 False。如果有人真给了 z:True×False，z 的第二个分量就是 False 的证据。",
+        "commands": [
+          "(Lx:(True X False).pr1 x) : (not (True X False))"
+        ]
+      }
+    ]
+  },
+  "918": {
+    "insight": "先选 Σ 的第一分量 x，第二分量要证明的等式取决于 x。取 x=1 后，接下来只需证明 1=1。",
+    "hints": [
+      "pair 的类型族要写出「对每个 x，证明 x=1」，再交 1 和 refl 1。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttNat",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "给存在命题找见证",
+        "why": "先选 Σ 的第一分量 x，第二分量要证明的等式取决于 x。取 x=1 后，接下来只需证明 1=1。",
+        "commands": [
+          "(pair (Lx:nat.eq x 1) 1 (refl 1)) : (Sx:nat,eq x 1)"
+        ]
+      }
+    ]
+  },
+  "925": {
+    "insight": "True 在左边。把 true 装进左标签，便得到 True+False；无需为右标签找值。",
+    "hints": [
+      "从目标类型检查 inl true。"
+    ],
+    "tools": [
+      "type",
+      "ttSum"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "用左标签交付真",
+        "why": "True 在左边。把 true 装进左标签，便得到 True+False；无需为右标签找值。",
+        "commands": [
+          "(inl true) : (True + False)"
+        ]
+      }
+    ]
+  },
+  "926": {
+    "insight": "这次 True 换到了右边，证据仍是 true，外面的标签要换成 inr。",
+    "hints": [
+      "若误用 inl，工作台会要求你提供 False。"
+    ],
+    "tools": [
+      "type",
+      "ttSum"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "用右标签交付真",
+        "why": "这次 True 换到了右边，证据仍是 true，外面的标签要换成 inr。",
+        "commands": [
+          "(inr true) : (False + True)"
+        ]
+      }
+    ]
+  },
+  "929": {
+    "insight": "对变量 b 直接选左标签，相当于声称所有 b 都等于 0b。应先看 b 是哪一个布尔值，再决定标签。",
+    "hints": [
+      "给 ind_Bool 的目标写成 (b=0b)+(b=1b)。0b 支交 inl(refl 0b)，1b 支交 inr(refl 1b)。"
+    ],
+    "tools": [
+      "type",
+      "ttBool",
+      "ttSum",
+      "ttEq",
+      "ttindBool"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "布尔值的二选一",
+        "why": "对变量 b 直接选左标签，相当于声称所有 b 都等于 0b。应先看 b 是哪一个布尔值，再决定标签。",
+        "commands": [
+          "(ind_Bool (Lx:Bool,(eq x 0b)+(eq x 1b)) (inl (refl 0b)) (inr (refl 1b))) : (Px:Bool,(eq x 0b)+(eq x 1b))"
+        ]
+      }
+    ]
+  },
+  "934": {
+    "insight": "本题正是要造出第一投影。把 z 拆成 x:a、y:b，在这个分支直接返回 x。",
+    "hints": [
+      "ind_Prod 先要知道第二分量的类型族，再要知道拆开后返回什么；普通积中这两个答案分别恒为 b 和 a。"
+    ],
+    "tools": [
+      "type",
+      "ttindProd",
+      "ttProd",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "积的第一投影",
+        "why": "本题正是要造出第一投影。把 z 拆成 x:a、y:b，在这个分支直接返回 x。",
+        "commands": [
+          "(L a:U. L b:U. ind_Prod (L x:a.b) (L x:(a X b).a) L x:a. Ly:b. x) : (Pa:U,Pb:U,aXb -> a)"
+        ]
+      }
+    ]
+  },
+  "937": {
+    "insight": "f 每次接收一个参数，题目却给一整对 z。先算 f (pr0 z)，得到的函数还在等 b，再把 pr1 z 填进去。",
+    "hints": [
+      "用具体的 z=(x,y) 检查，结果应化为 f x y。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttsimplFn",
+      "ttpr"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "把逐个输入的函数改为接收一对",
+        "why": "f 每次接收一个参数，题目却给一整对 z。先算 f (pr0 z)，得到的函数还在等 b，再把 pr1 z 填进去。",
+        "commands": [
+          "(La:U.Lb:U.Lc:U.Lf:a->b->c.Lz:a X b.f (pr0 z) (pr1 z)) : (Pa:U,Pb:U,Pc:U,(a->b->c)->((aXb)->c))"
+        ]
+      }
+    ]
+  },
+  "939": {
+    "insight": "f 这次只接收一整对。先分别接 x:a 与 y:b，再组装 (x,y) 交给 f。",
+    "hints": [
+      "f x y 会把 f 错当成接受两个参数的函数。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "把接收一对的函数改为逐个输入",
+        "why": "f 这次只接收一整对。先分别接 x:a 与 y:b，再组装 (x,y) 交给 f。",
+        "commands": [
+          "(L a:U. L b:U. L c:U. L x:((a X b)->c). L y:a. L z:b. x (y, z)) : (Pa:U,Pb:U,Pc:U,((aXb)->c)->(a->b->c))"
+        ]
+      }
+    ]
+  },
+  "941": {
+    "insight": "对变量 z，(pr0 z,pr1 z) 不一定直接归约为 z。对 z 作积消去，把 z 换成明确的 (x,y)。",
+    "hints": [
+      "分支中的目标成为 (x,y)=(x,y)，此时才用 rfl。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttEq",
+      "ttpr",
+      "ttindProd",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "用投影重建原对",
+        "why": "对变量 z，(pr0 z,pr1 z) 不一定直接归约为 z。对 z 作积消去，把 z 换成明确的 (x,y)。",
+        "commands": [
+          "(λa:U.(λb:U.(λx:(a×b).ind_Prod (λx':a.b) (λx:(a×b).eq x ((pr0 x),(pr1 x))) (λx0:a.(λx1:b.rfl)) x))):(Πa:U,(Πb:U,(Πx:(a×b),eq x ((pr0 x),(pr1 x)))))"
+        ]
+      }
+    ]
+  },
+  "943": {
+    "insight": "要返回的是一对函数。第一份函数收到 u:x 后取 pr0 (f u)，第二份也能独立收到 u 并取 pr1 (f u)。",
+    "hints": [
+      "若先固定了一个 u 再返回两个分量，得到的只是 a×b，少了两个函数。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttsimplFn",
+      "ttpr"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "将一个返回积的函数拆开",
+        "why": "要返回的是一对函数。第一份函数收到 u:x 后取 pr0 (f u)，第二份也能独立收到 u 并取 pr1 (f u)。",
+        "commands": [
+          "(Lx:U.La:U.Lb:U.Lf:x->(a X b).((Ly:x.pr0(f y)),(Ly:x.pr1(f y)))) : (Px:U,Pa:U,Pb:U,(x->aXb)->(x->a)X(x->b))"
+        ]
+      }
+    ]
+  },
+  "945": {
+    "insight": "输入中的 x:a 和 y:b 都能保留，改变的是放进结果的顺序。",
+    "hints": [
+      "在积消去的分支里返回 (y,x)，检查第一个分量的类型为 b。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttindProd",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "交换一对的次序",
+        "why": "输入中的 x:a 和 y:b 都能保留，改变的是放进结果的顺序。",
+        "commands": [
+          "(L a:U. L b:U. ind_Prod (L x:a.b) (L x:(a X b).(b X a)) L x:a. Ly:b. (y,x)) : (Pa:U,Pb:U,(aXb)->(bXa))"
+        ]
+      }
+    ]
+  },
+  "947": {
+    "insight": "pr0 读第一个分量，所以 pr0 (1,2) 会计算成 1。",
+    "hints": [
+      "等式两侧归约后都为 1，交 refl 1。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttpr",
+      "ttProd",
+      "ttNat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "求第一投影",
+        "why": "pr0 读第一个分量，所以 pr0 (1,2) 会计算成 1。",
+        "commands": [
+          "(refl 1) : (eq (pr0 (1,2)) 1)"
+        ]
+      }
+    ]
+  },
+  "948": {
+    "insight": "pr1 读第二个分量，所以 pr1 (3,4) 会计算成 4。",
+    "hints": [
+      "把 rfl 的端点标成 4，可以检查自己有没有数错分量。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttpr",
+      "ttProd",
+      "ttNat",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "求第二投影",
+        "why": "pr1 读第二个分量，所以 pr1 (3,4) 会计算成 4。",
+        "commands": [
+          "rfl:(eq (pr1 (3,4)) 4)"
+        ]
+      }
+    ]
+  },
+  "952": {
+    "insight": "和类型的一份值只携带一侧的证据。遇到 inl x:a+b 时，输出 b+a 中的右标签 inr x。",
+    "hints": [
+      "另一个分支收到 y:b，对应的输出是 inl y。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttindSum",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "交换和类型的标签",
+        "why": "和类型的一份值只携带一侧的证据。遇到 inl x:a+b 时，输出 b+a 中的右标签 inr x。",
+        "commands": [
+          "(λa:U.(λb:U.(λh:(a+b).ind_Sum (λh:(a+b).(b+a)) (λhl:a.inr hl) (λhr:b.inl hr) h))):(Πa:U,(Πb:U,((a+b)→(b+a))))"
+        ]
+      }
+    ]
+  },
+  "954": {
+    "insight": "先拆最外层。输入若是 inr z，说明 z:c，直接输出 inr(inr z)；只有 inl 分支还需要再拆 a+b。",
+    "hints": [
+      "把剩下两片叶写在纸上：a 对应 inl x，b 对应 inr(inl y)。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttindSum",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "重新结合三个标签",
+        "why": "先拆最外层。输入若是 inr z，说明 z:c，直接输出 inr(inr z)；只有 inl 分支还需要再拆 a+b。",
+        "commands": [
+          "(λa:U.(λb:U.(λc:U.(λh:((a+b)+c).ind_Sum (λh:((a+b)+c).(a+(b+c))) (λhl:(a+b).ind_Sum (λhl:(a+b).(a+(b+c))) (λhll:a.inl hll) (λhlr:b.inr (inl hlr)) hl) (λhr:c.inr (inr hr)) h)))):(Πa:U,(Πb:U,(Πc:U,(((a+b)+c)→(a+(b+c))))))"
+        ]
+      }
+    ]
+  },
+  "956": {
+    "insight": "不知道手里的标签是哪一侧，没法提前决定调用 f:a→c 还是 g:b→c。对和作消去，并让两个分支都返回 c。",
+    "hints": [
+      "inl x 分支计算 f x，inr y 分支计算 g y。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttsimplFn",
+      "ttindSum"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从分类证据得到共同结果",
+        "why": "不知道手里的标签是哪一侧，没法提前决定调用 f:a→c 还是 g:b→c。对和作消去，并让两个分支都返回 c。",
+        "commands": [
+          "(λa:U.(λb:U.(λc:U.(λh:(a→c).(λh':(b→c).(λh'':(a+b).ind_Sum (λh'':(a+b).c) (λh''l:a.h h''l) (λh''r:b.h' h''r) h'')))))):(Πa:U,(Πb:U,(Πc:U,((a→c)→((b→c)→((a+b)→c))))))"
+        ]
+      }
+    ]
+  },
+  "961": {
+    "insight": "假设 u:a+b，另有 (na,nb):¬a×¬b。矛盾来自标签携带的证据和同一侧的否定函数。",
+    "hints": [
+      "若 u=inl x，取 na x；若 u=inr y，取 nb y。别在一开始就试图猜 u 的标签。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttnotFn",
+      "ttProd",
+      "ttindSum",
+      "ttsimplFn",
+      "ttindProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "和的证据排除两侧都假",
+        "why": "假设 u:a+b，另有 (na,nb):¬a×¬b。矛盾来自标签携带的证据和同一侧的否定函数。",
+        "commands": [
+          "(λa:U.(λb:U.(λh:(a+b).ind_Sum (λh:(a+b).(((a→False)×(b→False))→False)) (λhl:a.(λh:((a→False)×(b→False)).ind_Prod (λx:(a→False).(b→False)) (λh:((a→False)×(b→False)).False) (λh0:(a→False).(λh1:(b→False).h0 hl)) h)) (λhr:b.(λh:((a→False)×(b→False)).ind_Prod (λx:(a→False).(b→False)) (λh:((a→False)×(b→False)).False) (λh0:(a→False).(λh1:(b→False).h1 hr)) h)) h))):(Πa:U,(Πb:U,((a+b)→(not ((not a)×(not b))))))"
+        ]
+      }
+    ]
+  },
+  "964": {
+    "insight": "路径 p:a=b 能改变目标的类型。先考虑 p 是自反路径的情况：此时只需给一个 a→a 的函数。",
+    "hints": [
+      "让路径消去的目标随终点 y 变化为 a→y，在 y=a 的分支交恒等函数。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindeq",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "沿宇宙中的相等改变类型",
+        "why": "路径 p:a=b 能改变目标的类型。先考虑 p 是自反路径的情况：此时只需给一个 a→a 的函数。",
+        "commands": [
+          "(L a:U. L b:U. ind_eq a (L y:U. L x:(eq a y). a->y) (L x:a.x) b) : (Pa:U,Pb:U,(eq a b)->(a->b))"
+        ]
+      }
+    ]
+  },
+  "965": {
+    "insight": "若 True=False，就能把真值 true 沿这条路径送到 False。矛盾在类型被换掉之后出现。",
+    "hints": [
+      "对 True=False 的假设作路径归纳，或等学到传输后，选择类型族 Lt:U.t 把 true 搬到 False。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttEq",
+      "ttindeq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "True 与 False 不相等",
+        "why": "若 True=False，就能把真值 true 沿这条路径送到 False。矛盾在类型被换掉之后出现。",
+        "commands": [
+          "(λh:eq True False.ind_eq True (λFalse':U.(λh:eq True False'.False')) true False h):(not (eq True False))"
+        ]
+      }
+    ]
+  },
+  "968": {
+    "insight": "对 p:x=y 作路径归纳时，终点 y 应留作变量。把目标写成 y=x；在自反分支才能同时把 y 换成 x。",
+    "hints": [
+      "自反分支要证 x=x，交 refl x。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindeq",
+      "ttrfl",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "倒转一般路径",
+        "why": "对 p:x=y 作路径归纳时，终点 y 应留作变量。把目标写成 y=x；在自反分支才能同时把 y 换成 x。",
+        "commands": [
+          "(λa:U.(λx:a.(λy:a.(λh:eq x y.ind_eq x (λy':a.(λh:eq x y'.eq y' x)) rfl y h)))):(Πa:U,(Πx:a,(Πy:a,((eq x y)→(eq y x)))))"
+        ]
+      }
+    ]
+  },
+  "977": {
+    "insight": "你有 p:x=y，再有 q:y=z。按 p 归纳时，q 的起点也依赖 y，要把 q 连同结论放进返回类型族。",
+    "hints": [
+      "当 p 是 refl x，手里剩 q:x=z，正好就是结果。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindeq",
+      "ttsimplFn",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "连接两条一般路径",
+        "why": "你有 p:x=y，再有 q:y=z。按 p 归纳时，q 的起点也依赖 y，要把 q 连同结论放进返回类型族。",
+        "commands": [
+          "(λa:U.(λx:a.(λy:a.(λz:a.(λh:eq x y.ind_eq x (λy':a.(λh:eq x y'.((eq y' z)→(eq x z)))) (λh:eq x z.ind_eq x (λz':a.(λh:eq x z'.eq x z')) rfl z h) y h))))):(Πa:U,(Πx:a,(Πy:a,(Πz:a,((eq x y)→((eq y z)→(eq x z)))))))"
+        ]
+      }
+    ]
+  },
+  "984": {
+    "insight": "假设 k 否认 a+¬a。先试左标签：若 x:a，则 k(inl x) 给出 False。于是你已经造出一个 ¬a。",
+    "hints": [
+      "把刚造出的函数 Lx:a.k(inl x) 放进右标签再交给 k。两个分支用的是同一个 k。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttSum",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "双重否定的排中",
+        "why": "假设 k 否认 a+¬a。先试左标签：若 x:a，则 k(inl x) 给出 False。于是你已经造出一个 ¬a。",
+        "commands": [
+          "(λa:U.(λh:((a+(a→False))→False).h (inr (λh':a.h (inl h'))))):(Πa:U,not (not (a+(not a))))"
+        ]
+      }
+    ]
+  },
+  "985": {
+    "insight": "h 否认「存在 x 使 c x」。若固定 x 后有人给 p:c x，(x,p) 就正好违反 h。",
+    "hints": [
+      "否定的是整对存在证据，不能只把 x 交给 h。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttProd",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从否定存在得到逐点否定",
+        "why": "h 否认「存在 x 使 c x」。若固定 x 后有人给 p:c x，(x,p) 就正好违反 h。",
+        "commands": [
+          "(λa:U.(λc:(a→U).(λh:((Σx:a,c x)→False).(λx:a.(λh':c x.h (pair (λx:a.c x) x h')))))):(Πa:U,(Πc:(a→U),((not (Σx:a,c x))→(Πx:a,not (c x)))))"
+        ]
+      }
+    ]
+  },
+  "986": {
+    "insight": "h 的类型是对每个 x 都给一个 ¬c x。先从 z:Σx,c x 取 x=pr0 z，再取 p=prd1 z。",
+    "hints": [
+      "h (pr0 z) 的参数类型是 c (pr0 z)，与 prd1 z 精确匹配。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttProd",
+      "ttsimplFn",
+      "ttpr"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从逐点否定排除存在",
+        "why": "h 的类型是对每个 x 都给一个 ¬c x。先从 z:Σx,c x 取 x=pr0 z，再取 p=prd1 z。",
+        "commands": [
+          "(La:U.Lc:a->U.Lh:(Px:a,not(c x)).Lz:(Sx:a,c x).h (pr0 z) (prd1 z)) : (Pa:U,Pc:a->U,(Px:a,not(c x))->(not Sx:a,c x))"
+        ]
+      }
+    ]
+  },
+  "987": {
+    "insight": "反对一个「每点都不成立」的函数，只需一个反例。存在对 z 已经同时装着反例的位置 x 和证据 p。",
+    "hints": [
+      "假设 h:Πx,¬c x。让 h (pr0 z) 接收 prd1 z，得到 False。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttnotFn",
+      "ttsimplFn",
+      "ttpr"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "用一个满足条件的对象反驳全称否定",
+        "why": "反对一个「每点都不成立」的函数，只需一个反例。存在对 z 已经同时装着反例的位置 x 和证据 p。",
+        "commands": [
+          "(La:U.Lc:a->U.Lz:(Sx:a,c x).Lh:(Px:a,not(c x)).h (pr0 z) (prd1 z)) : (Pa:U,Pc:a->U,(Sx:a,c x)->(not Px:a,not(c x)))"
+        ]
+      }
+    ]
+  },
+  "988": {
+    "insight": "双重否定消去假设 h 可以用于任何类型。把 h 的类型参数选为整个 a+¬a，接下来只需刚证过的 ¬¬(a+¬a)。",
+    "hints": [
+      "若 k 拒绝两种标签，Lx:a.k(inl x) 可装进右标签，再次交给 k。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttSum",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "由双重否定消去导出排中",
+        "why": "双重否定消去假设 h 可以用于任何类型。把 h 的类型参数选为整个 a+¬a，接下来只需刚证过的 ¬¬(a+¬a)。",
+        "commands": [
+          "(Lh:(Pa:U,not(not a)->a).La:U.h (a+not a) (Lk:not(a+not a).k (inr (Lx:a.k (inl x))))) : ((Pa:U,(not(not a))->a)->(Pa:U,a+(not a)))"
+        ]
+      }
+    ]
+  },
+  "989": {
+    "insight": "对排中假设给出的 a+¬a 分类。左边已经有 a；右边的 n:¬a 与手中的 k:¬¬a 合成 k n:False。",
+    "hints": [
+      "右支的目标仍是 a，用空消去从 k n 得出 a。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttnotFn",
+      "ttindSum",
+      "ttindFalse",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "由排中导出双重否定消去",
+        "why": "对排中假设给出的 a+¬a 分类。左边已经有 a；右边的 n:¬a 与手中的 k:¬¬a 合成 k n:False。",
+        "commands": [
+          "(Lh:(Pa:U,a+not a).La:U.Lk:not(not a).ind_Sum (Lz:a+not a.a) (Lx:a.x) (Ln:not a.ind_False (Lf:False.a) (k n)) (h a)) : ((Pa:U,a+(not a))->(Pa:U,(not(not a))->a))"
+        ]
+      }
+    ]
+  },
+  "990": {
+    "insight": "右分支只有 n:¬a，但手里的 p:(a→b)→a 能产生 a。构造 p 缺的函数：给 x:a，n x 已经矛盾，空消去就能返回 b。",
+    "hints": [
+      "左分支直接返回 a 的证据，不需要调用 p。"
+    ],
+    "tools": [
+      "type",
+      "ttSum",
+      "ttnotFn",
+      "ttsimplFn",
+      "ttindSum",
+      "ttindFalse"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "有排中条件的 Peirce 律",
+        "why": "右分支只有 n:¬a，但手里的 p:(a→b)→a 能产生 a。构造 p 缺的函数：给 x:a，n x 已经矛盾，空消去就能返回 b。",
+        "commands": [
+          "(Lh:(Pa:U,a+not a).La:U.Lb:U.Lp:(a->b)->a.ind_Sum (Lz:a+not a.a) (Lx:a.x) (Ln:not a.p (Lx:a.ind_False (Lf:False.b) (n x))) (h a)) : ((Pa:U,a+(not a))->(Pa:U,Pb:U,((a->b)->a)->a))"
+        ]
+      }
+    ]
+  },
+  "993": {
+    "insight": "要否定一个对所有类型都作选择的函数。把同一个候选函数放到 Bool 上，再沿布尔翻转的泛等路径传输，检查所选布尔值能不能保持不变。",
+    "hints": [
+      "Bool 有元素，所以候选函数在 Bool 上不能选择 ¬Bool。左标签里的布尔值却必须同时等于自己的翻转。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttSum",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindBool",
+      "ttBool",
+      "ttrfl",
+      "ttindeq",
+      "ttap2",
+      "ttpr",
+      "ttua",
+      "ttcompeq",
+      "ttinveq",
+      "ttap",
+      "tteqv",
+      "ttindSum",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideFlip",
+        "why": "交换两个布尔值。翻转两次会回到原值，但单次翻转不会固定任何一个值。",
+        "commands": [
+          "guideFlip := ind_Bool (Lb:Bool.Bool) 1b 0b"
+        ]
+      },
+      {
+        "title": "guideFlipEqv",
+        "why": "把翻转本身当作逆函数。对 0b、1b 分别化简，证明两次翻转回到起点。",
+        "commands": [
+          "guideFlipEqv := guideEqv Bool Bool guideFlip guideFlip (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl) (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl)"
+        ]
+      },
+      {
+        "title": "guideFamily",
+        "why": "把输入类型 t 送到和类型 t+(not t)。这样 d 对每个类型作的选择就能沿类型间的路径传输。",
+        "commands": [
+          "guideFamily := Lt:U.t+(not t)"
+        ]
+      },
+      {
+        "title": "guideLeftQ807",
+        "why": "把 x:t 放进左标签。写明右边的类型 not t，检查器才能识别完整的和类型。",
+        "commands": [
+          "guideLeftQ807 := (Lt:U.Lx:t.inl x) : Pt:U,t->guideFamily t"
+        ]
+      },
+      {
+        "title": "guideCarryLeft",
+        "why": "传输 inl x 时标签仍在左边，标签里装的值沿着 p 传输。对 p 作路径归纳，只剩 p=rfl。",
+        "commands": [
+          "guideCarryLeft := La:U.Lb:U.Lp:a=b.Lx:a.ind_eq a (Lb:U.Lp:a=b,trans guideFamily p (guideLeftQ807 a x)=guideLeftQ807 b (trans (Lt:U.t) p x)) rfl b p"
+        ]
+      },
+      {
+        "title": "guideTransportQ807",
+        "why": "沿 p:a=b 传输 x，与把路径换成等价后对 x 运行正向函数，会得到同一个值。用路径归纳比较。",
+        "commands": [
+          "guideTransportQ807 := La:U.Lb:U.Lp:a=b.ind_eq a (Lb:U.Lp:a=b,Px:a,pr0(id2eqv p) x=trans (Lt:U.t) p x) (Lx:a.rfl) b p"
+        ]
+      },
+      {
+        "title": "guideFlipAction",
+        "why": "沿 ua guideFlipEqv 传输布尔值 x 就是翻转 x。用 id2eqv_ua 把路径还原成原来的翻转等价。",
+        "commands": [
+          "guideFlipAction := Lx:Bool.(inveq(guideTransportQ807 Bool Bool (ua guideFlipEqv) x))*(ap (Le:Bool~=Bool,pr0 e x) (id2eqv_ua guideFlipEqv))"
+        ]
+      },
+      {
+        "title": "guideSelect",
+        "why": "给左右标签一个 Bool 型输出，专门让左标签中的 x 原样出现。这让下一步能从两个左标签相等读出内部值相等。",
+        "commands": [
+          "guideSelect := ind_Sum (Lw:guideFamily Bool.Bool) (Lx:Bool.x) (Ln:not Bool.0b)"
+        ]
+      },
+      {
+        "title": "guideNatural",
+        "why": "若 d Bool=inl x，对依赖函数 d 沿布尔翻转取 apd。用左标签的传输公式，再取 guideSelect，得到传输后的 x 等于 x。",
+        "commands": [
+          "guideNatural := Ld:(Pt:U,guideFamily t).Lx:Bool.Lh:d Bool=guideLeftQ807 Bool x.ap guideSelect ((inveq (guideCarryLeft Bool Bool (ua guideFlipEqv) x))*((ap (trans guideFamily (ua guideFlipEqv)) (inveq h))*((apd d (ua guideFlipEqv))*h)))"
+        ]
+      },
+      {
+        "title": "guideNoFixed",
+        "why": "0b 会翻到 1b，1b 会翻到 0b。按 x 分类，把假设的相等用于传输 true，两个分支都产生 False。",
+        "commands": [
+          "guideNoFixed := ind_Bool (Lx:Bool,guideFlip x=x->False) (Lh:1b=0b.trans (ind_Bool (Lx:Bool.U) False True) h true) (Lh:0b=1b.trans (ind_Bool (Lx:Bool.U) True False) h true)"
+        ]
+      },
+      {
+        "title": "反驳无限制的排中选择",
+        "why": "要否定一个对所有类型都作选择的函数。把同一个候选函数放到 Bool 上，再沿布尔翻转的泛等路径传输，检查所选布尔值能不能保持不变。",
+        "commands": [
+          "(Ld:(Pt:U,guideFamily t).ind_Sum (Lw:guideFamily Bool,d Bool=w->False) (Lx:Bool.Lh:d Bool=guideLeftQ807 Bool x.guideNoFixed x ((inveq(guideFlipAction x))*(guideNatural d x h))) (Ln:not Bool.Lh:d Bool=inr n.n 0b) (d Bool) rfl) : (not Pa:U,a+(not a))"
+        ]
+      }
+    ]
+  },
+  "997": {
+    "insight": "ind_False 只需知道你想从 False 推出什么。它没有分支参数，因为 False 没有构造子。",
+    "hints": [
+      "对每个 a 选择恒为 a 的类型族，得到 False→a。"
+    ],
+    "tools": [
+      "type",
+      "ttindFalse",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从空证据推出任意类型",
+        "why": "ind_False 只需知道你想从 False 推出什么。它没有分支参数，因为 False 没有构造子。",
+        "commands": [
+          "(La:U.ind_False (Lx:False.a)) : (Pa:U,False->a)"
+        ]
+      }
+    ]
+  },
+  "999": {
+    "insight": "0b=1b 平时没有证据，但题目给了一个 False 输入。空消去的结果类型可以直接取 0b=1b。",
+    "hints": [
+      "要交的是从 False 出发的函数，并非无条件的布尔等式。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttBool",
+      "ttindFalse",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从空证据推出布尔矛盾",
+        "why": "0b=1b 平时没有证据，但题目给了一个 False 输入。空消去的结果类型可以直接取 0b=1b。",
+        "commands": [
+          "(ind_False (L f:False. (eq 0b 1b))) : (False->(eq 0b 1b))"
+        ]
+      }
+    ]
+  },
+  "1008": {
+    "insight": "分 b=0b 和 b=1b。前一支里，假设 n:¬(0b=0b) 会否认 refl 0b；后一支里目标已是 1b=1b。",
+    "hints": [
+      "让 ind_Bool 的类型族保留整段 ¬(b=0b)→b=1b，别把假设 n 固定在分支外。"
+    ],
+    "tools": [
+      "type",
+      "ttBool",
+      "ttnotFn",
+      "ttEq",
+      "ttindBool",
+      "ttsimplFn",
+      "ttindFalse"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "排除一个布尔分支",
+        "why": "分 b=0b 和 b=1b。前一支里，假设 n:¬(0b=0b) 会否认 refl 0b；后一支里目标已是 1b=1b。",
+        "commands": [
+          "((ind_Bool L x:Bool.(((eq x 0b)->False)->eq x 1b)) (L x0:((eq 0b 0b)->False). ((ind_False (L f:False. (eq 0b 1b))) (x0 (refl 0b)))) (L x1: (eq 1b 0b->False).refl 1b)) : (Px:Bool,(not (eq x 0b))->(eq x 1b))"
+        ]
+      }
+    ]
+  },
+  "1020": {
+    "insight": "ind_nat 的最后一个参数是 0，会直接返回零分支里的 0b。后继分支里的 1b 不会运行。",
+    "hints": [
+      "先把整个左端算成一个布尔值，再给出这个布尔值的自反路径。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindnat",
+      "ttNat",
+      "ttBool"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "归纳器的零分支",
+        "why": "ind_nat 的最后一个参数是 0，会直接返回零分支里的 0b。后继分支里的 1b 不会运行。",
+        "commands": [
+          "(refl 0b) : (eq (ind_nat (Lx:nat.Bool) 0b (Lx:nat.Ly:Bool.1b) 0) 0b)"
+        ]
+      }
+    ]
+  },
+  "1021": {
+    "insight": "输入 1 是 succ 0，所以这次会进入后继分支。分支收到前一次的答案 0b，但函数体直接返回 1b。",
+    "hints": [
+      "观察 Ly:Bool.1b：y 在函数体里没有出现。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindnat",
+      "ttNat",
+      "ttBool"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "计算归纳器在一处的值",
+        "why": "输入 1 是 succ 0，所以这次会进入后继分支。分支收到前一次的答案 0b，但函数体直接返回 1b。",
+        "commands": [
+          "(refl 1b) : (eq (ind_nat (Lx:nat.Bool) 0b (Lx:nat.Ly:Bool.1b) 1) 1b)"
+        ]
+      }
+    ]
+  },
+  "1022": {
+    "insight": "输入 2 时后继分支又执行一次。上一步的 1b 传给 y 后被丢弃；结果仍是 1b。",
+    "hints": [
+      "不用从头证明 2 的性质，归约等式左侧即可。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindnat",
+      "ttNat",
+      "ttBool"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "计算归纳器在二处的值",
+        "why": "输入 2 时后继分支又执行一次。上一步的 1b 传给 y 后被丢弃；结果仍是 1b。",
+        "commands": [
+          "(refl 1b) : (eq (ind_nat (Lx:nat.Bool) 0b (Lx:nat.Ly:Bool.1b) 2) 1b)"
+        ]
+      }
+    ]
+  },
+  "1023": {
+    "insight": "输入 3 与输入 1 都以 succ 开头，而后继分支根本不读递归结果。左端因此计算为 1b。",
+    "hints": [
+      "想想若把 Ly:Bool.1b 改成 Ly:Bool.y，同一个 rfl 还能不能用。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttindnat",
+      "ttNat",
+      "ttBool"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "观察三次后继后的输出",
+        "why": "输入 3 与输入 1 都以 succ 开头，而后继分支根本不读递归结果。左端因此计算为 1b。",
+        "commands": [
+          "(refl 1b) : (eq (ind_nat (Lx:nat.Bool) 0b (Lx:nat.Ly:Bool.1b) 3) 1b)"
+        ]
+      }
+    ]
+  },
+  "1026": {
+    "insight": "这次要在一份证据里同时给出函数 f、f 在 0 的表现和 f 在每个后继上的表现。先选 f，使后两个要求按定义就成立。",
+    "hints": [
+      "用 ind_nat 定义 f：零分支给 0b，后继分支忽略前一次的值，给 1b。于是 f(succ n) 即使 n 未知也会归约。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttNat",
+      "ttBool",
+      "ttEq",
+      "ttsimplFn",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "用递归构造分类函数",
+        "why": "这次要在一份证据里同时给出函数 f、f 在 0 的表现和 f 在每个后继上的表现。先选 f，使后两个要求按定义就成立。",
+        "commands": [
+          "(pair (Lf: (nat->Bool).(eq (f 0) 0b)×(Πn:nat,eq (f (succ n)) 1b)) (ind_nat (Lx:nat.Bool) 0b (Lx:nat.Ly:Bool.1b)) (refl 0b, Ln:nat. refl 1b)) : (Sf:nat->Bool,(eq (f 0) 0b) X(Pn:nat,eq (f (succ n)) 1b))"
+        ]
+      }
+    ]
+  },
+  "1030": {
+    "insight": "先展开 add 1 1 看它算到哪个数。两边都是具体数，不需要加法交换律。",
+    "hints": [
+      "一轮后继计算得到 succ 1，即 2。可直接交 refl 2。"
+    ],
+    "tools": [
+      "type",
+      "ttEq",
+      "ttadd",
+      "ttNat",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "计算一加一",
+        "why": "先展开 add 1 1 看它算到哪个数。两边都是具体数，不需要加法交换律。",
+        "commands": [
+          "(refl 2) : (eq (add 1 1) 2)"
+        ]
+      }
+    ]
+  },
+  "1031": {
+    "insight": "what 0b 要是一个类型，what 1b 却必须是能吃下 True 的函数。这解释了为什么单纯写「Bool 的两支都返回 True」过不了。",
+    "hints": [
+      "先用一次布尔消去指定两种返回类型 U 和 U→U。再填 0b 支的 True 与 1b 支的类型恒等函数。"
+    ],
+    "tools": [
+      "type",
+      "ttBool",
+      "ttindBool",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "定义 what",
+        "why": "what 0b 要是一个类型，what 1b 却必须是能吃下 True 的函数。这解释了为什么单纯写「Bool 的两支都返回 True」过不了。",
+        "commands": [
+          "what := ind_Bool (ind_Bool (Lb:Bool.U1) U (U->U)) True (La:U.a)"
+        ]
+      }
+    ]
+  },
+  "1034": {
+    "insight": "double 按输入的构造子递归。即使不知道 x 是多少，double (succ x) 已经可以展开成两个 succ 套着 double x。",
+    "hints": [
+      "固定 x 后试 refl；这里不需要另证加法对后继的性质。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEq",
+      "ttdbl",
+      "ttindnat",
+      "ttProd",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "翻倍的后继计算",
+        "why": "double 按输入的构造子递归。即使不知道 x 是多少，double (succ x) 已经可以展开成两个 succ 套着 double x。",
+        "commands": [
+          "(λx:nat.ind_nat (λx:nat.eq (succ (succ (ind_nat (λx:nat.nat) 0 (λy:nat.(λz:nat.succ (succ z))) x))) (succ (succ (ind_nat (λx:nat.nat) 0 (λy:nat.(λz:nat.succ (succ z))) x)))) rfl (λx:nat.(λx_:eq (succ (succ (ind_nat (λx':nat.nat) 0 (λy:nat.(λz:nat.succ (succ z))) x))) (succ (succ (ind_nat (λx':nat.nat) 0 (λy:nat.(λz:nat.succ (succ z))) x))).rfl)) x):(Πx:nat,eq (double (succ x)) (succ (succ (double x))))"
+        ]
+      }
+    ]
+  },
+  "1035": {
+    "insight": "add 对第二个参数递归。第二个参数写成 0 时，零分支立即返回第一个参数 x。",
+    "hints": [
+      "比较 add x 0 与下一题的 add 0 x：只有前一式把 0 放在计算器正要检查的位置。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEq",
+      "ttadd",
+      "ttindnat",
+      "ttProd",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "右侧加零",
+        "why": "add 对第二个参数递归。第二个参数写成 0 时，零分支立即返回第一个参数 x。",
+        "commands": [
+          "(λx:nat.ind_nat (λx:nat.eq (add x 0) x) rfl (λx:nat.(λx_:eq x x.rfl)) x):(Πx:nat,eq (add x 0) x)"
+        ]
+      }
+    ]
+  },
+  "1038": {
+    "insight": "add 0 x 卡住，是因为递归函数在等 x 的构造子。对 x 归纳：从 add 0 k=k 推到两个后继相等。",
+    "hints": [
+      "后继分支的目标是 succ(add 0 k)=succ k。用归纳假设在 succ 里面换掉 add 0 k。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEq",
+      "ttadd",
+      "ttindnat",
+      "ttProd",
+      "ttrfl",
+      "ttindeq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "左侧加零",
+        "why": "add 0 x 卡住，是因为递归函数在等 x 的构造子。对 x 归纳：从 add 0 k=k 推到两个后继相等。",
+        "commands": [
+          "(λx:nat.ind_nat (λx:nat.eq (add 0 x) x) rfl (λx:nat.(λx_:eq (add 0 x) x.ind_nat (λx:nat.eq (succ (add 0 x)) (succ x)) rfl (λx:nat.(λx_':eq (succ (add 0 x)) (succ x).ind_eq (succ (add 0 x)) (λy:nat.(λx_':eq (succ (add 0 x)) y.eq (succ (succ (add 0 x))) (succ y))) rfl (succ x) x_')) x)) x):(Πx:nat,eq (add 0 x) x)"
+        ]
+      }
+    ]
+  },
+  "1039": {
+    "insight": "后继分支已拿到前一个自然数 k。定义前驱时该返回 k，若返回递归结果 r，函数就会一直返回 0。",
+    "hints": [
+      "检查你造出的函数 f 在 f(succ n) 的化简：应当直接变成 n。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttNat",
+      "ttEq",
+      "ttsimplFn",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "构造自然数的前驱",
+        "why": "后继分支已拿到前一个自然数 k。定义前驱时该返回 k，若返回递归结果 r，函数就会一直返回 0。",
+        "commands": [
+          "(pair (Lf: (nat->nat).(eq (f 0) 0)×(Πn:nat,eq (f (succ n)) n)) (ind_nat (Lx:nat.nat) 0 (Lx:nat.Ly:nat.x)) (refl 0, Ln:nat. refl n)) : (Sf:nat->nat,(eq (f 0) 0) X(Pn:nat,eq (f(succ n)) n))"
+        ]
+      }
+    ]
+  },
+  "1042": {
+    "insight": "ftr n 自己是一个类型。归纳的累积量 T 因此也要放在 U 中。",
+    "hints": [
+      "从 True 起步，每加一层，把 T 换成 True→T。这样 ftr 2 就是 True→True→True。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttindnat",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "定义随数字增长的函数类型",
+        "why": "ftr n 自己是一个类型。归纳的累积量 T 因此也要放在 U 中。",
+        "commands": [
+          "ftr := ind_nat (Ln:nat.U) True (Ln:nat.La:U.True->a)"
+        ]
+      }
+    ]
+  },
+  "1044": {
+    "insight": "ftreq 的输入类型随层数增加。若 x:ftr(succ n)，x 先要接收一个 a:True，x a 才是上一层检查函数能处理的 ftr n。",
+    "hints": [
+      "后继分支交出命题 Πa:True, r (x a)，其中 r:ftr n→U。把 x 直接送进 r 会差一层箭头。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEq",
+      "ttindnat",
+      "ttsimplFn",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "ftr",
+        "why": "定义还要喂多少个 true。ftr 0 直接是 True，每增加一层，就在已有类型前加一个 True 输入。",
+        "commands": [
+          "ftr := ind_nat (Ln:nat.U) True (Ln:nat.La:U.True->a)"
+        ]
+      },
+      {
+        "title": "定义依赖的检验类型 ftreq",
+        "why": "ftreq 的输入类型随层数增加。若 x:ftr(succ n)，x 先要接收一个 a:True，x a 才是上一层检查函数能处理的 ftr n。",
+        "commands": [
+          "ftreq := ind_nat (Ln:nat,(ftr n)->U) (Lx:True,eq x true) (Ln:nat.Lr:(ftr n)->U.Lx:ftr (succ n).Pa:True,r (x a))"
+        ]
+      }
+    ]
+  },
+  "1046": {
+    "insight": "ftreq 定义了「要检查的性质」，这次要为每个 y:ftr n 提供证据。后继层的 y 是函数；先任取 a:True，再对 y a 应用归纳假设。",
+    "hints": [
+      "零层要证每个 y:True 都等于 true，用 True 的消去处理；变量 y 自身不会直接归约。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttindnat",
+      "ttsimplFn",
+      "ttEq",
+      "ttProd",
+      "ttindTrue",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "ftr",
+        "why": "定义还要喂多少个 true。ftr 0 直接是 True，每增加一层，就在已有类型前加一个 True 输入。",
+        "commands": [
+          "ftr := ind_nat (Ln:nat.U) True (Ln:nat.La:U.True->a)"
+        ]
+      },
+      {
+        "title": "ftreq",
+        "why": "零层只比较输入与 true。每多一层，先把函数作用在 true，再把结果交给上一层的比较。",
+        "commands": [
+          "ftreq := ind_nat (Ln:nat,(ftr n)->U) (Lx:True,eq x true) (Ln:nat.Lr:(ftr n)->U.Lx:ftr (succ n).Pa:True,r (x a))"
+        ]
+      },
+      {
+        "title": "所有迭代函数都通过检验",
+        "why": "ftreq 定义了「要检查的性质」，这次要为每个 y:ftr n 提供证据。后继层的 y 是函数；先任取 a:True，再对 y a 应用归纳假设。",
+        "commands": [
+          "(ind_nat (Lx:nat. Py:(ftr x). (ftreq x y)) (Lx:True. ind_True (Lx:True. eq x true) rfl x) Lx:nat. La:(Py:ftr x. ftreq x y). (Lz:True->(ftr x). Lb:True. a (z b))) : (Px:nat,Py:ftr x,ftreq x y)"
+        ]
+      }
+    ]
+  },
+  "1058": {
+    "insight": "Even 是按索引区分的证据族。even0 本身已有类型 Even 0，不必再给 0 当参数。",
+    "hints": [
+      "对照 even0 与 evenss 的类型：后者需要已有的偶数证据。"
+    ],
+    "tools": [
+      "type",
+      "ttEven",
+      "ttNat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "零是偶数",
+        "why": "Even 是按索引区分的证据族。even0 本身已有类型 Even 0，不必再给 0 当参数。",
+        "commands": [
+          "(even0) : (Even 0)"
+        ]
+      }
+    ]
+  },
+  "1059": {
+    "insight": "evenss 的数字参数是已有偶数的值，不是你想得到的值。要做 Even 4，最外层的参数应为 2。",
+    "hints": [
+      "先由 even0 造 Even 2，再对 Even 2 用 evenss。"
+    ],
+    "tools": [
+      "type",
+      "ttEven",
+      "ttNat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "给 4 的偶数证据",
+        "why": "evenss 的数字参数是已有偶数的值，不是你想得到的值。要做 Even 4，最外层的参数应为 2。",
+        "commands": [
+          "(evenss 2 (evenss 0 even0)) : (Even 4)"
+        ]
+      }
+    ]
+  },
+  "1060": {
+    "insight": "对 x 归纳时，归纳假设刚好是 Even(double x)。目标中 double(succ x) 展开后比 double x 多两个后继。",
+    "hints": [
+      "因此只需给归纳假设套一次 evenss；零分支直接取 even0。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEven",
+      "ttdbl",
+      "ttindnat",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "任意数的双倍为偶数",
+        "why": "对 x 归纳时，归纳假设刚好是 Even(double x)。目标中 double(succ x) 展开后比 double x 多两个后继。",
+        "commands": [
+          "(ind_nat (Lx:nat. Even (double x)) (even0) (Lx:nat. evenss (double x))) : (Px:nat, Even (double x))"
+        ]
+      }
+    ]
+  },
+  "1061": {
+    "insight": "仅凭「1 是奇数」不会得到函数 Even 1→False。让消去 Even 的结果类型随索引变：在索引 1 返回 False，在能由 even0 或 evenss 构造的索引返回 True。",
+    "hints": [
+      "even0 的索引为 0，evenss 的索引至少为 2，两支都能交 true；把所得函数用在索引 1，输出才变成 False。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttEven",
+      "ttNat",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideNoOne",
+        "why": "按 Even 的构造归纳，构造子只产生 0 或比已有下标大 2 的下标。选一个在 1 处取 False、其余位置取 True 的族，得到 1 不可能为偶数。",
+        "commands": [
+          "guideNoOne := ind_Even (Ln:nat.Le:Even n, ind_nat (Ln:nat.U) True (Lk:nat.Lr:U.ind_nat (Lk:nat.U) False (Lj:nat.Lr:U.True) k) n) true (Ln:nat.Le:Even n.Lh:_.true)"
+        ]
+      },
+      {
+        "title": "一没有偶数证据",
+        "why": "仅凭「1 是奇数」不会得到函数 Even 1→False。让消去 Even 的结果类型随索引变：在索引 1 返回 False，在能由 even0 或 evenss 构造的索引返回 True。",
+        "commands": [
+          "(Le:Even 1.guideNoOne 1 e) : (not (Even 1))"
+        ]
+      }
+    ]
+  },
+  "1062": {
+    "insight": "若有 Even 11，从最后一次加二倒退五次就会得到 Even 1。需要先证「偶数退两步仍是偶数」。",
+    "hints": [
+      "对 Even 的证据归纳。evenss k e 的上一份证据正是 e:Even k；零分支中 pred(pred 0)=0。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttEven",
+      "ttNat",
+      "ttindnat",
+      "ttpred"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideNoOne",
+        "why": "按 Even 的构造归纳，构造子只产生 0 或比已有下标大 2 的下标。选一个在 1 处取 False、其余位置取 True 的族，得到 1 不可能为偶数。",
+        "commands": [
+          "guideNoOne := ind_Even (Ln:nat.Le:Even n, ind_nat (Ln:nat.U) True (Lk:nat.Lr:U.ind_nat (Lk:nat.U) False (Lj:nat.Lr:U.True) k) n) true (Ln:nat.Le:Even n.Lh:_.true)"
+        ]
+      },
+      {
+        "title": "guideStrip",
+        "why": "从 Even n 退回 Even(pred(pred n))。若证据由 evenss 构造，直接取内部已有的偶数证据。",
+        "commands": [
+          "guideStrip := ind_Even (Ln:nat.Le:Even n.Even (pred(pred n))) even0 (Ln:nat.Le:Even n.Lh:Even(pred(pred n)).e)"
+        ]
+      },
+      {
+        "title": "排除十一为偶数",
+        "why": "若有 Even 11，从最后一次加二倒退五次就会得到 Even 1。需要先证「偶数退两步仍是偶数」。",
+        "commands": [
+          "(Le:Even 11.guideNoOne 1 (guideStrip 3 (guideStrip 5 (guideStrip 7 (guideStrip 9 (guideStrip 11 e)))))) : (not (Even 11))"
+        ]
+      }
+    ]
+  },
+  "1063": {
+    "insight": "对 111 展开一百多层自然数归纳会掩盖要点。可以先做通用的减二引理，再把 Even 111 连续降到 Even 1。",
+    "hints": [
+      "每次调用减二引理都核对索引：111、109，最后是 3、1。最后一次产生的是 Even 1，还要用 Even 1→False 收尾。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttEven",
+      "ttNat",
+      "ttindnat",
+      "ttpred"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideNoOne",
+        "why": "按 Even 的构造归纳，构造子只产生 0 或比已有下标大 2 的下标。选一个在 1 处取 False、其余位置取 True 的族，得到 1 不可能为偶数。",
+        "commands": [
+          "guideNoOne := ind_Even (Ln:nat.Le:Even n, ind_nat (Ln:nat.U) True (Lk:nat.Lr:U.ind_nat (Lk:nat.U) False (Lj:nat.Lr:U.True) k) n) true (Ln:nat.Le:Even n.Lh:_.true)"
+        ]
+      },
+      {
+        "title": "guideStrip",
+        "why": "从 Even n 退回 Even(pred(pred n))。若证据由 evenss 构造，直接取内部已有的偶数证据。",
+        "commands": [
+          "guideStrip := ind_Even (Ln:nat.Le:Even n.Even (pred(pred n))) even0 (Ln:nat.Le:Even n.Lh:Even(pred(pred n)).e)"
+        ]
+      },
+      {
+        "title": "复用引理排除一百一十一",
+        "why": "对 111 展开一百多层自然数归纳会掩盖要点。可以先做通用的减二引理，再把 Even 111 连续降到 Even 1。",
+        "commands": [
+          "(Le:Even 111.guideNoOne 1 (guideStrip 3 (guideStrip 5 (guideStrip 7 (guideStrip 9 (guideStrip 11 (guideStrip 13 (guideStrip 15 (guideStrip 17 (guideStrip 19 (guideStrip 21 (guideStrip 23 (guideStrip 25 (guideStrip 27 (guideStrip 29 (guideStrip 31 (guideStrip 33 (guideStrip 35 (guideStrip 37 (guideStrip 39 (guideStrip 41 (guideStrip 43 (guideStrip 45 (guideStrip 47 (guideStrip 49 (guideStrip 51 (guideStrip 53 (guideStrip 55 (guideStrip 57 (guideStrip 59 (guideStrip 61 (guideStrip 63 (guideStrip 65 (guideStrip 67 (guideStrip 69 (guideStrip 71 (guideStrip 73 (guideStrip 75 (guideStrip 77 (guideStrip 79 (guideStrip 81 (guideStrip 83 (guideStrip 85 (guideStrip 87 (guideStrip 89 (guideStrip 91 (guideStrip 93 (guideStrip 95 (guideStrip 97 (guideStrip 99 (guideStrip 101 (guideStrip 103 (guideStrip 105 (guideStrip 107 (guideStrip 109 (guideStrip 111 e)))))))))))))))))))))))))))))))))))))))))))))))))))))))) : (not (Even 111))"
+        ]
+      }
+    ]
+  },
+  "1064": {
+    "insight": "想拿到偶数证据的上一层，就拆 Even n 的证据，而不是只把数 n 拆成零或后继。",
+    "hints": [
+      "遇到 evenss k e，索引 n 就是 succ(succ k)，此时 e 的类型正好是 Even(pred(pred n))。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEven",
+      "ttpred",
+      "ttsimplFn",
+      "ttProd",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "保留前驱两次后的偶性",
+        "why": "想拿到偶数证据的上一层，就拆 Even n 的证据，而不是只把数 n 拆成零或后继。",
+        "commands": [
+          "(ind_Even (Ln:nat.Le:Even n.Even (pred(pred n))) even0 (Ln:nat.Le:Even n.Lh:Even(pred(pred n)).e)) : (Px:nat, Even x -> Even (pred (pred x)))"
+        ]
+      }
+    ]
+  },
+  "1067": {
+    "insight": "每拆掉一次 evenss，半数应当少 1。归纳结果要同时保存半数 y 以及 double y=n 的路径，后继分支才有材料改写。",
+    "hints": [
+      "若上一步给了 (y,p)，这一步选 succ y 为见证。把 p 放进「连取两次后继」的函数里，得到新路径。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEven",
+      "ttProd",
+      "ttEq",
+      "ttdbl",
+      "ttrfl",
+      "ttpr",
+      "ttap",
+      "ttsimplFn",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从偶数恢复一半",
+        "why": "每拆掉一次 evenss，半数应当少 1。归纳结果要同时保存半数 y 以及 double y=n 的路径，后继分支才有材料改写。",
+        "commands": [
+          "(ind_Even (Ln:nat.Le:Even n,Sy:nat,eq (double y) n) (pair (Ly:nat.eq(double y) 0) 0 rfl) (Ln:nat.Le:Even n.Lr:(Sy:nat,eq(double y) n).pair (Ly:nat.eq(double y)(succ(succ n))) (succ(pr0 r)) (ap (Lt:nat.succ(succ t)) (prd1 r)))) : (Px:nat,Even x->Sy:nat,eq (double y) x)"
+        ]
+      }
+    ]
+  },
+  "1068": {
+    "insight": "add x y 对 y 递归，所以对第二份偶数证据做归纳最省力。当 y=0 时，手里的 Even x 已可直接交。",
+    "hints": [
+      "若 y 从 k 增至 k+2，add x y 也增加 2；对前一份结果调用 evenss。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEven",
+      "ttadd",
+      "ttProd",
+      "ttsimplFn",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "偶数相加",
+        "why": "add x y 对 y 递归，所以对第二份偶数证据做归纳最省力。当 y=0 时，手里的 Even x 已可直接交。",
+        "commands": [
+          "(Lx:nat.Ly:nat.Lu:Even x.Lv:Even y.ind_Even (Ly:nat.Lv:Even y.Even(add x y)) u (Lk:nat.Le:Even k.Lr:Even(add x k).evenss (add x k) r) y v) : (Px:nat,Py:nat,Even x->Even y->Even (add x y))"
+        ]
+      }
+    ]
+  },
+  "1069": {
+    "insight": "要排除相邻两个数同时是偶数。归纳到 k+1 时，若两者都偶，就从 Even(k+2) 剥掉最后一个 evenss，得到 Even k。",
+    "hints": [
+      "现在手里同时有 Even k 和 Even(k+1)，正好与前一层的归纳假设冲突。零层单独排除 Even 1。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEven",
+      "ttnotFn",
+      "ttpred",
+      "ttindnat",
+      "ttsimplFn",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideStrip",
+        "why": "从 Even n 退回 Even(pred(pred n))。若证据由 evenss 构造，直接取内部已有的偶数证据。",
+        "commands": [
+          "guideStrip := ind_Even (Ln:nat.Le:Even n.Even (pred(pred n))) even0 (Ln:nat.Le:Even n.Lh:Even(pred(pred n)).e)"
+        ]
+      },
+      {
+        "title": "guideNoOne",
+        "why": "按 Even 的构造归纳，构造子只产生 0 或比已有下标大 2 的下标。选一个在 1 处取 False、其余位置取 True 的族，得到 1 不可能为偶数。",
+        "commands": [
+          "guideNoOne := ind_Even (Ln:nat.Le:Even n, ind_nat (Ln:nat.U) True (Lk:nat.Lr:U.ind_nat (Lk:nat.U) False (Lj:nat.Lr:U.True) k) n) true (Ln:nat.Le:Even n.Lh:_.true)"
+        ]
+      },
+      {
+        "title": "guideOdd",
+        "why": "两个相邻自然数不能都是偶数。零分支用 Even 1 不可能，递推时把假想的第二份偶数证据退两步。",
+        "commands": [
+          "guideOdd := ind_nat (Ln:nat,Even n->not(Even(succ n))) (Le:Even 0.guideNoOne 1) (Ln:nat.Lih:(Even n->not(Even(succ n))).Le:Even(succ n).Lf:Even(succ(succ n)).ih (guideStrip (succ(succ n)) f) e)"
+        ]
+      },
+      {
+        "title": "相邻两数不能同为偶数",
+        "why": "要排除相邻两个数同时是偶数。归纳到 k+1 时，若两者都偶，就从 Even(k+2) 剥掉最后一个 evenss，得到 Even k。",
+        "commands": [
+          "(guideOdd) : (Px:nat,Even x->not (Even (succ x)))"
+        ]
+      }
+    ]
+  },
+  "1070": {
+    "insight": "¬Even n 不能自动变成 Even(succ n)；你还需要一份二选一。先归纳证明 Even n + Even(succ n)。",
+    "hints": [
+      "从 n 走到 n+1：若已有 Even n，就用 evenss 得 Even(n+2)；若已有 Even(n+1)，直接保留。最后用题给的否定排掉左支。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttnotFn",
+      "ttEven",
+      "ttindnat",
+      "ttSum",
+      "ttindSum",
+      "ttindFalse",
+      "ttsimplFn",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideParity",
+        "why": "同时追踪 n 与 n+1。已有 Even n 就用 evenss 得到 Even(n+2)，已有 Even(n+1) 可直接留给下一步。",
+        "commands": [
+          "guideParity := ind_nat (Ln:nat,(Even n)+(Even(succ n))) (inl even0) (Ln:nat.Lh:Even n+Even(succ n).ind_Sum (Lz:Even n+Even(succ n),Even(succ n)+Even(succ(succ n))) (Le:Even n.inr(evenss n e)) (Le:Even(succ n).inl e) h)"
+        ]
+      },
+      {
+        "title": "非偶数的后继是偶数",
+        "why": "¬Even n 不能自动变成 Even(succ n)；你还需要一份二选一。先归纳证明 Even n + Even(succ n)。",
+        "commands": [
+          "(Ln:nat.Lh:not(Even n).ind_Sum (Lu:Even n+Even(succ n),Even(succ n)) (Le:Even n.ind_False (Lv:False.Even(succ n)) (h e)) (Le:Even(succ n).e) (guideParity n)) : (Px:nat,not (Even x)->Even (succ x))"
+        ]
+      }
+    ]
+  },
+  "1071": {
+    "insight": "Even(succ(succ n)) 的构造来自前一份 Even n。先证通用的「退两步」引理，就不用在依赖索引上硬拆出零和后继的等式。",
+    "hints": [
+      "令退两步引理的索引为 succ(succ n)；两个 pred 会依次计算掉。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEven",
+      "ttpred",
+      "ttsimplFn",
+      "ttProd",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideStrip",
+        "why": "从 Even n 退回 Even(pred(pred n))。若证据由 evenss 构造，直接取内部已有的偶数证据。",
+        "commands": [
+          "guideStrip := ind_Even (Ln:nat.Le:Even n.Even (pred(pred n))) even0 (Ln:nat.Le:Even n.Lh:Even(pred(pred n)).e)"
+        ]
+      },
+      {
+        "title": "消去偶数的两个后继",
+        "why": "Even(succ(succ n)) 的构造来自前一份 Even n。先证通用的「退两步」引理，就不用在依赖索引上硬拆出零和后继的等式。",
+        "commands": [
+          "(Ln:nat.guideStrip (succ(succ n))) : (Px:nat,Even (succ (succ x))-> Even x)"
+        ]
+      }
+    ]
+  },
+  "1072": {
+    "insight": "已知 x、y 都不是偶数，先求出 Even(succ x) 和 Even(succ y)。把这两个偶数相加，结果比 add x y 多二，再减二。",
+    "hints": [
+      "注意 add 只对第二个参数直接化简。把第一个参数的 succ 提出去，需要另证 add(succ x)y=succ(add x y)。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttnotFn",
+      "ttEven",
+      "ttadd",
+      "ttindnat",
+      "ttSum",
+      "ttindSum",
+      "ttindFalse",
+      "ttpred",
+      "ttProd",
+      "ttsimplEq",
+      "ttrfl",
+      "ttap",
+      "ttap2",
+      "ttsimplFn",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideParity",
+        "why": "同时追踪 n 与 n+1。已有 Even n 就用 evenss 得到 Even(n+2)，已有 Even(n+1) 可直接留给下一步。",
+        "commands": [
+          "guideParity := ind_nat (Ln:nat,(Even n)+(Even(succ n))) (inl even0) (Ln:nat.Lh:Even n+Even(succ n).ind_Sum (Lz:Even n+Even(succ n),Even(succ n)+Even(succ(succ n))) (Le:Even n.inr(evenss n e)) (Le:Even(succ n).inl e) h)"
+        ]
+      },
+      {
+        "title": "guideNext",
+        "why": "已知 n 不是偶数，拆开相邻两个数至少一个为偶数的证据。左边与假设矛盾，因此 n+1 为偶数。",
+        "commands": [
+          "guideNext := Ln:nat.Lh:not(Even n).ind_Sum (Lu:Even n+Even(succ n),Even(succ n)) (Le:Even n.ind_False (Lv:False.Even(succ n)) (h e)) (Le:Even(succ n).e) (guideParity n)"
+        ]
+      },
+      {
+        "title": "guideStrip",
+        "why": "从 Even n 退回 Even(pred(pred n))。若证据由 evenss 构造，直接取内部已有的偶数证据。",
+        "commands": [
+          "guideStrip := ind_Even (Ln:nat.Le:Even n.Even (pred(pred n))) even0 (Ln:nat.Le:Even n.Lh:Even(pred(pred n)).e)"
+        ]
+      },
+      {
+        "title": "guidePlus",
+        "why": "对第二个加数的偶数证据归纳。遇到 evenss 时，和也增加两步，对较小的和用 evenss。",
+        "commands": [
+          "guidePlus := Lx:nat.Ly:nat.Lu:Even x.Lv:Even y.ind_Even (Ly:nat.Lv:Even y.Even(add x y)) u (Lk:nat.Le:Even k.Lr:Even(add x k).evenss (add x k) r) y v"
+        ]
+      },
+      {
+        "title": "guideSuccAdd",
+        "why": "加法按第二个参数递归。沿 y 归纳，证明在第一个参数上多取一次 succ 也能提到整个和的外面。",
+        "commands": [
+          "guideSuccAdd := Lx:nat.ind_nat (Ly:nat,add(succ x) y=succ(add x y)) rfl (Ly:nat.Lp:add(succ x) y=succ(add x y).ap succ p)"
+        ]
+      },
+      {
+        "title": "两个奇数相加为偶",
+        "why": "已知 x、y 都不是偶数，先求出 Even(succ x) 和 Even(succ y)。把这两个偶数相加，结果比 add x y 多二，再减二。",
+        "commands": [
+          "(Lx:nat.Ly:nat.Lm:not(Even x).Ln:not(Even y).guideStrip (succ(succ(add x y))) (trans Even (ap succ (guideSuccAdd x y)) (guidePlus (succ x) (succ y) (guideNext x m) (guideNext y n)))) : (Px:nat,Py:nat,not (Even x)->not (Even y)->Even (add x y))"
+        ]
+      }
+    ]
+  },
+  "1075": {
+    "insight": "由 Even n 找到一半 y，再由 double y=n 运回 Even n，只完成了两个方向。符号 ≃ 还要求说明两次变换怎样把原证据送回来。",
+    "hints": [
+      "从 evenss 开始检查往返：取半后多一个 succ，重建时也恰好多一个 evenss。对另一侧的 (y,p)，比较第二分量前要先识别半数 y。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "tteqv",
+      "ttEven",
+      "ttProd",
+      "ttEq",
+      "ttdbl",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttindnat",
+      "ttpr",
+      "ttap",
+      "ttrfl",
+      "ttap2",
+      "ttindeq",
+      "ttcompeq",
+      "ttindProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "stepTwo",
+        "why": "把取两次后继写成一个函数，方便用 ap 同时在等式两边加 2。",
+        "commands": [
+          "stepTwo := Lx:nat.succ (succ x)"
+        ]
+      },
+      {
+        "title": "guideEvenD",
+        "why": "从半数 y 直接造 Even(double y)。y=0 时用 even0，y 增一时用 evenss。",
+        "commands": [
+          "guideEvenD := ind_nat (Ly:nat,Even(double y)) even0 (Ly:nat.Le:Even(double y).evenss (double y) e)"
+        ]
+      },
+      {
+        "title": "guideSuccWitness",
+        "why": "若半数为 y 且 double y=x，那么 x+2 的半数为 succ y。把原等式两边都加 2，就得到新的等式证据。",
+        "commands": [
+          "guideSuccWitness := Lx:nat.Lw:(Sy:nat,double y=x).pair (Lz:nat,double z=stepTwo x) (succ (pr0 w)) (@ap nat nat (double (pr0 w)) x stepTwo (prd1 w))"
+        ]
+      },
+      {
+        "title": "guideHalf",
+        "why": "对偶数证据归纳，返回半数连同等式。even0 返回半数 0，evenss 分支用 guideSuccWitness 更新半数。",
+        "commands": [
+          "guideHalf := ind_Even (Lx:nat.Le:Even x,(Sy:nat,double y=x)) (pair (Ly:nat,double y=0) 0 rfl) (Lx:nat.Le:Even x.guideSuccWitness x)"
+        ]
+      },
+      {
+        "title": "guideEvenBack",
+        "why": "从半数见证 (y,p) 回到 Even x。先造 Even(double y)，再沿 p:double y=x 传输。",
+        "commands": [
+          "guideEvenBack := Lx:nat.Lw:(Sy:nat,double y=x).trans Even (prd1 w) (guideEvenD (pr0 w))"
+        ]
+      },
+      {
+        "title": "guideEvenNatural",
+        "why": "沿 p:a=b 传输之后再取 evenss，与先取 evenss 再沿「等式两端都加 2」传输相同。对 p 作路径归纳。",
+        "commands": [
+          "guideEvenNatural := La:nat.Lb:nat.Lp:a=b.Le:Even a.ind_eq a (Lb:nat.Lp:a=b,evenss b (trans Even p e)=trans Even (ap stepTwo p) (evenss a e)) rfl b p"
+        ]
+      },
+      {
+        "title": "guideEvenGF",
+        "why": "把偶数证据拆成半数再组装回来。对原证据归纳，evenss 分支用 guideEvenNatural 接好两个次序。",
+        "commands": [
+          "guideEvenGF := ind_Even (Lx:nat.Le:Even x,e=guideEvenBack x (guideHalf x e)) rfl (Lx:nat.Le:Even x.Lh:e=guideEvenBack x (guideHalf x e).(ap (evenss x) h)*(guideEvenNatural (double (pr0 (guideHalf x e))) x (prd1 (guideHalf x e)) (guideEvenD (pr0 (guideHalf x e)))))"
+        ]
+      },
+      {
+        "title": "guideHalfStep",
+        "why": "单列 guideHalf 处理 evenss 的计算公式。这样后面举出明确的 k 和 e 时，可以直接用等式改写。",
+        "commands": [
+          "guideHalfStep := (Lk:nat.Le:Even k.rfl) : Pk:nat,Pe:Even k,guideSuccWitness k (guideHalf k e)=guideHalf (stepTwo k) (evenss k e)"
+        ]
+      },
+      {
+        "title": "guideHalfDouble",
+        "why": "对 y 归纳。把由 double y 构造的偶数证据换回半数，会得到 y 连同自反等式。后继分支用 guideHalfStep。",
+        "commands": [
+          "guideHalfDouble := ind_nat (Ly:nat,pair (Lz:nat,double z=double y) y (refl(double y))=guideHalf (double y) (guideEvenD y)) rfl (Ly:nat.Lh:pair (Lz:nat,double z=double y) y (refl(double y))=guideHalf (double y) (guideEvenD y).(@ap (Sz:nat,double z=double y) (Sz:nat,double z=stepTwo(double y)) (pair (Lz:nat,double z=double y) y (refl(double y))) (guideHalf (double y) (guideEvenD y)) (guideSuccWitness (double y)) h)*(guideHalfStep (double y) (guideEvenD y)))"
+        ]
+      },
+      {
+        "title": "guideWitnessPath",
+        "why": "把自反情形推广到任意 p:double y=x。对 p 作路径归纳，基例正是 guideHalfDouble。",
+        "commands": [
+          "guideWitnessPath := Ly:nat.ind_eq (double y) (Lx:nat.Lp:double y=x,pair (Lz:nat,double z=x) y p=guideHalf x (trans Even p (guideEvenD y))) (guideHalfDouble y)"
+        ]
+      },
+      {
+        "title": "偶数与一半的等价",
+        "why": "由 Even n 找到一半 y，再由 double y=n 运回 Even n，只完成了两个方向。符号 ≃ 还要求说明两次变换怎样把原证据送回来。",
+        "commands": [
+          "(Lx:nat.guideEqv (Even x) (Sy:nat,double y=x) (guideHalf x) (guideEvenBack x) (guideEvenGF x) (ind_Prod (Ly:nat,double y=x) (Lw:(Sy:nat,double y=x),w=guideHalf x (guideEvenBack x w)) (Ly:nat.Lp:double y=x.guideWitnessPath y x p))) : (Px:nat,Even x ~=Sy:nat,eq (double y) x)"
+        ]
+      }
+    ]
+  },
+  "1077": {
+    "insight": "一般的 Even n 证据可能是 even0，也可能是 evenss。要证明「索引恰为 0 时证据就是 even0」，消去的目标必须记录索引。",
+    "hints": [
+      "选一个随 n 变化的性质：n=0 处要求 e=even0，后继处只要求 True。两个构造子分支分别只剩 rfl 和 true。"
+    ],
+    "tools": [
+      "type",
+      "ttEven",
+      "ttNat",
+      "ttEq",
+      "ttindnat",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttrfl",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "零的偶数证据唯一",
+        "why": "一般的 Even n 证据可能是 even0，也可能是 evenss。要证明「索引恰为 0 时证据就是 even0」，消去的目标必须记录索引。",
+        "commands": [
+          "(ind_Even (Ln:nat.Le:Even n,ind_nat (Ln:nat,Even n->U) (Lf:Even 0,f=even0) (Lk:nat.Lr:Even k->U.Lf:Even(succ k).True) n e) rfl (Lk:nat.Le:Even k.Lr:(ind_nat (Ln:nat,Even n->U) (Lf:Even 0,f=even0) (Lj:nat.Lr:Even j->U.Lf:Even(succ j).True) k e).true) 0) : (Px:Even 0, eq x even0)"
+        ]
+      }
+    ]
+  },
+  "1082": {
+    "insight": "Wx:False,a 的每个根都得标一个 False。若树真的存在，拆根就会得到空类型的元素；子树有几棵已无关紧要。",
+    "hints": [
+      "在 W 消去的分支中，先看收到的根标号 x:False，用空消去结束分支。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttW",
+      "ttindFalse",
+      "ttsimplFn",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "没有根标签",
+        "why": "Wx:False,a 的每个根都得标一个 False。若树真的存在，拆根就会得到空类型的元素；子树有几棵已无关紧要。",
+        "commands": [
+          "(La:U.ind_W (Lx:False.a) (Lw:(Wx:False,a).False) (Lx:False.ind_False (Lx:False,Pf:a->(Wy:False,a),(Pi:a,False)->False) x)) : (Pa:U,not (Wx:False,a))"
+        ]
+      }
+    ]
+  },
+  "1083": {
+    "insight": "根标号来自已给的 x:a。子树函数要求以 False 为输入，因此「没有孩子」也必须写成一个函数。",
+    "hints": [
+      "用 ind_False 构造 False→(Wy:a,False)，与根标号一起交给 sup。"
+    ],
+    "tools": [
+      "type",
+      "ttW",
+      "ttProd",
+      "ttindFalse",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "只有根的树",
+        "why": "根标号来自已给的 x:a。子树函数要求以 False 为输入，因此「没有孩子」也必须写成一个函数。",
+        "commands": [
+          "(La:U.Lx:a.sup (Ly:a.False) x (ind_False (Lz:False.Wy:a,False))) : (Pa:U,a->Wx:a,False)"
+        ]
+      }
+    ]
+  },
+  "1085": {
+    "insight": "每个节点的孩子用 True 索引，因此沿着孩子 true 永远还能往下走。这种树没有构造第一片叶子的机会。",
+    "hints": [
+      "用 W 归纳作严格证明：若根的每个孩子都能导出 False，只需在 true 这个孩子上取归纳假设。"
+    ],
+    "tools": [
+      "type",
+      "ttW",
+      "ttsimplFn",
+      "ttnotFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "没有叶子的 W 树能否构造",
+        "why": "每个节点的孩子用 True 索引，因此沿着孩子 true 永远还能往下走。这种树没有构造第一片叶子的机会。",
+        "commands": [
+          "(ind_W (Lu:True.True) (Lw:(Wx:True,True).False) (Lu:True.Lf:True->(Wx:True,True).Lh:True->False.h true)) : (not (Wx:True,True))"
+        ]
+      }
+    ],
+    "refutation": true,
+    "note": "这个 W 类型没有元素。 每个节点的标签都来自 True，每个节点也总有 true 这个孩子位置。若有这种 W 树，可对它归纳，以 False 为结论。节点分支中，归纳假设已经为每个孩子给出 False，取 true 位置即可。这得到该 W 类型到 False 的函数。"
+  },
+  "1089": {
+    "insight": "根标号可以选 0b 或 1b，两种选择要求的孩子数不同。先算 0b 对应的分支类型，会发现是 False。",
+    "hints": [
+      "以 0b 作根，再用空消去写出子树函数，就造出一片叶。"
+    ],
+    "tools": [
+      "type",
+      "ttW",
+      "ttBool",
+      "ttindBool",
+      "ttindFalse",
+      "ttProd"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "给自然数形状的 W 树造叶",
+        "why": "根标号可以选 0b 或 1b，两种选择要求的孩子数不同。先算 0b 对应的分支类型，会发现是 False。",
+        "commands": [
+          "(sup (ind_Bool (Lx:Bool.U) False True) 0b (ind_False (Lz:False.Wx:Bool,ind_Bool (Lx:Bool.U) False True x))) : (Wx:Bool,ind_Bool (Lx:Bool,U) False True x)"
+        ]
+      }
+    ]
+  },
+  "1092": {
+    "insight": "选叶子和「叶子之上再加一层」这两棵树。若二者相等，读取根标号的函数也得给出相等的 0b 与 1b。",
+    "hints": [
+      "定义读根函数时只返回 b，忽略所有子树和递归结果。要分离两个布尔值，可把 0b 映到 True，1b 映到 False。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttNW",
+      "ttnotFn",
+      "ttsimplEq",
+      "ttW",
+      "ttindBool",
+      "ttBool",
+      "ttindFalse",
+      "ttsimplFn",
+      "ttap2",
+      "ttap",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideNW0",
+        "why": "选 0b 作根。根的子节点索引类型为 False，所以用空消去提供一个没有任何子节点的分支函数。",
+        "commands": [
+          "guideNW0 := sup (ind_Bool (Lx:Bool.U) False True) 0b (ind_False (Lf:False.NW))"
+        ]
+      },
+      {
+        "title": "guideNode",
+        "why": "选 1b 作根。唯一索引 true 指向给定子树 w，等于在 w 外再接一层。",
+        "commands": [
+          "guideNode := Lw:NW.sup (ind_Bool (Lx:Bool.U) False True) 1b (Lu:True.w)"
+        ]
+      },
+      {
+        "title": "guideRoot",
+        "why": "用 W 消去读取根标签。此处无需读取孩子，函数直接返回根的布尔值。",
+        "commands": [
+          "guideRoot := ind_W (ind_Bool (Lx:Bool.U) False True) (Lw:NW.Bool) (Lb:Bool.Lf:(ind_Bool (Lx:Bool.U) False True b)->NW.Lh:(ind_Bool (Lx:Bool.U) False True b)->Bool.b)"
+        ]
+      },
+      {
+        "title": "构造可区分的两棵树",
+        "why": "选叶子和「叶子之上再加一层」这两棵树。若二者相等，读取根标号的函数也得给出相等的 0b 与 1b。",
+        "commands": [
+          "(pair (Lx:NW,Sy:NW,not(x=y)) guideNW0 (pair (Ly:NW,not(guideNW0=y)) (guideNode guideNW0) (Lp:guideNW0=guideNode guideNW0.trans (ind_Bool (Lb:Bool.U) True False) (ap guideRoot p) true))) : (Sx:NW,Sy:NW,not (x=y))"
+        ]
+      }
+    ]
+  },
+  "1094": {
+    "insight": "要证明整个树型等价于 False，需要给出树→False。根总有一个由 true 索引的孩子，取这个孩子的归纳结果便得到 False。",
+    "hints": [
+      "反向函数以 False 为输入，可用空消去。两个往返目标也各自含有空类型的证据。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttW",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindFalse",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideAbsurdQ1094",
+        "why": "假设有一棵每个节点都要求孩子的树。对树归纳时，每个孩子已经给出 False；取唯一索引 true 处的归纳假设。",
+        "commands": [
+          "guideAbsurdQ1094 := ind_W (Lu:True.True) (Lw:(Wx:True,True).False) (Lu:True.Lf:True->(Wx:True,True).Lh:True->False.h true)"
+        ]
+      },
+      {
+        "title": "guideBackQ1094",
+        "why": "逆向输入本身属于 False。用空消去便可构造所需函数。",
+        "commands": [
+          "guideBackQ1094 := ind_False (Lv:False.Wx:True,True)"
+        ]
+      },
+      {
+        "title": "证明无叶 W 树是空类型",
+        "why": "要证明整个树型等价于 False，需要给出树→False。根总有一个由 true 索引的孩子，取这个孩子的归纳结果便得到 False。",
+        "commands": [
+          "(guideEqv (Wx:True,True) False guideAbsurdQ1094 guideBackQ1094 (Lw:(Wx:True,True).ind_False (Lv:False,w=guideBackQ1094(guideAbsurdQ1094 w)) (guideAbsurdQ1094 w)) (ind_False (Lv:False,v=guideAbsurdQ1094(guideBackQ1094 v)))) : ((Wx:True,True) ~= False)"
+        ]
+      }
+    ]
+  },
+  "1097": {
+    "insight": "每棵树的根标号都是 true，分支索引是 False，故所有树都像同一片叶。困难在于两棵叶子里存着的空函数，定义上未必相同。",
+    "hints": [
+      "对任意 f:False→W，用函数外延逐点比较 f 与标准空函数。没有任何输入，逐点相等由空消去完成。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttW",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindFalse",
+      "ttindTrue",
+      "ttap",
+      "ttfnext",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideCenter",
+        "why": "根的标签取 true，分支索引是 False，所以得到只有一个根的树，选作中心。",
+        "commands": [
+          "guideCenter := sup (Lu:True.False) true (ind_False (Lv:False.Wu:True,False))"
+        ]
+      },
+      {
+        "title": "guideShrink",
+        "why": "对树归纳并对根的 True 标签消去。两个分支函数都以 False 为输入，逐点消去后用函数外延取得树的相等。",
+        "commands": [
+          "guideShrink := ind_W (Lu:True.False) (Lw:(Wu:True,False),w=guideCenter) (ind_True (Lu:True,Pf:False->(Wu:True,False),(Pi:False,f i=guideCenter)->sup (Lu:True.False) u f=guideCenter) (Lf:False->(Wu:True,False).Lh:(Pi:False,f i=guideCenter).ap (Lg:False->(Wu:True,False).sup (Lu:True.False) true g) (fnext (ind_False (Lv:False,_)))))"
+        ]
+      },
+      {
+        "title": "恰有一个叶子",
+        "why": "每棵树的根标号都是 true，分支索引是 False，故所有树都像同一片叶。困难在于两棵叶子里存着的空函数，定义上未必相同。",
+        "commands": [
+          "(guideEqv (Wu:True,False) True (Lw:(Wu:True,False).true) (Lu:True.guideCenter) guideShrink (ind_True (Lu:True,u=true) rfl)) : ((Wx:True,False) ~= True)"
+        ]
+      }
+    ]
+  },
+  "1100": {
+    "insight": "题目只要求找到一种树型。可以直接取 Option nat 为根标号，所有分支索引都选 False，让每棵树只保存一个标号。",
+    "hints": [
+      "读根标号与把标号包装成叶子互为逆。证明重新包装得到原树时，要用函数外延识别两份以 False 为定义域的子树函数。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "tteqv",
+      "ttW",
+      "ttOption",
+      "ttNat",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttindFalse",
+      "ttap",
+      "ttfnext",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideLeaf",
+        "why": "用给定的 Option nat 值充当根标签。每个根都没有孩子，因此标签已经决定整棵树。",
+        "commands": [
+          "guideLeaf := Lt:Option nat.sup (Lu:Option nat.False) t (ind_False (Lv:False.Wu:Option nat,False))"
+        ]
+      },
+      {
+        "title": "guideLabel",
+        "why": "对树使用 W 消去，只读取 Option nat 型的根标签。",
+        "commands": [
+          "guideLabel := ind_W (Lu:Option nat.False) (Lw:(Wu:Option nat,False).Option nat) (Lt:Option nat.Lf:False->(Wu:Option nat,False).Lh:False->Option nat.t)"
+        ]
+      },
+      {
+        "title": "guideLeafPath",
+        "why": "证明每棵树等于按根标签重建的叶子。两个无孩子的分支函数逐点相等，再用 ap 把根构造起来。",
+        "commands": [
+          "guideLeafPath := ind_W (Lu:Option nat.False) (Lw:(Wu:Option nat,False),w=guideLeaf(guideLabel w)) (Lt:Option nat.Lf:False->(Wu:Option nat,False).Lh:(Pi:False,f i=guideLeaf(guideLabel(f i))).ap (Lg:False->(Wu:Option nat,False).sup (Lu:Option nat.False) t g) (fnext (ind_False (Lv:False,f v=(ind_False (Lv:False.Wu:Option nat,False) v)))))"
+        ]
+      },
+      {
+        "title": "为可选自然数选择树编码",
+        "why": "题目只要求找到一种树型。可以直接取 Option nat 为根标号，所有分支索引都选 False，让每棵树只保存一个标号。",
+        "commands": [
+          "(pair (La:U,Sb:a->U,(Wx:a,b x) ~= Option nat) (Option nat) (pair (Lb:(Option nat)->U,(Wx:Option nat,b x) ~= Option nat) (Lu:Option nat.False) (guideEqv (Wu:Option nat,False) (Option nat) guideLabel guideLeaf guideLeafPath (Lu:Option nat.rfl)))) : (Sa:U,Sb:a->U,(Wx:a,b x) ~= Option nat)"
+        ]
+      }
+    ]
+  },
+  "1103": {
+    "insight": "把 0 对应到叶子，把 succ n 对应到有一个孩子的节点。解码时读根的布尔标签：0b 返回 0，1b 在唯一孩子的递归结果上加一。",
+    "hints": [
+      "证明树往返时，两边存的是函数。在一孩子分支，对 u:True 分类，就能用回 true 那个孩子的归纳假设。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttNW",
+      "ttNat",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttW",
+      "ttindBool",
+      "ttBool",
+      "ttindFalse",
+      "ttindnat",
+      "ttap",
+      "ttfnext",
+      "ttindTrue",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideLeafNat",
+        "why": "用没有子节点的 0b 根表示自然数 0。",
+        "commands": [
+          "guideLeafNat := sup (ind_Bool (Lb:Bool.U) False True) 0b (ind_False (Lv:False.(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t)))"
+        ]
+      },
+      {
+        "title": "guideBranchNat",
+        "why": "把已有树接在单孩子的 1b 根下面。接一层代表加 1。",
+        "commands": [
+          "guideBranchNat := Lw:(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).sup (ind_Bool (Lb:Bool.U) False True) 1b (Lu:True.w)"
+        ]
+      },
+      {
+        "title": "guideReadNat",
+        "why": "按树递归读取长度。叶子给 0，单孩子根给该孩子的读数加 1。",
+        "commands": [
+          "guideReadNat := ind_W (ind_Bool (Lb:Bool.U) False True) (Lw:(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).nat) (ind_Bool (Lb:Bool,Pf:((ind_Bool (Lb:Bool.U) False True) b)->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t),((Pi:((ind_Bool (Lb:Bool.U) False True) b),nat))->nat) (Lf:False->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).Lh:False->nat.0) (Lf:True->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).Lh:True->nat.succ(h true)))"
+        ]
+      },
+      {
+        "title": "guideGrowNat",
+        "why": "按自然数递归构造树。0 造叶子，每个 succ 在已造的树外再加一层。",
+        "commands": [
+          "guideGrowNat := ind_nat (Ln:nat.(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t)) (guideLeafNat) (Lt:nat.Lw:(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).guideBranchNat w)"
+        ]
+      },
+      {
+        "title": "guideUnfoldNat",
+        "why": "树读成数再长成树。对根标签分类，单孩子分支把归纳假设作用到孩子；空孩子分支用空消去。",
+        "commands": [
+          "guideUnfoldNat := ind_W (ind_Bool (Lb:Bool.U) False True) (Lw:(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t),w=(guideGrowNat)((guideReadNat) w)) (ind_Bool (Lb:Bool,Pf:((ind_Bool (Lb:Bool.U) False True) b)->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t),(Pi:((ind_Bool (Lb:Bool.U) False True) b),f i=(guideGrowNat)((guideReadNat)(f i)))->sup (ind_Bool (Lb:Bool.U) False True) b f=(guideGrowNat)((guideReadNat)(sup (ind_Bool (Lb:Bool.U) False True) b f))) (Lf:False->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).Lh:(Pi:False,f i=(guideGrowNat)((guideReadNat)(f i))).ap (Lk:False->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).sup (ind_Bool (Lb:Bool.U) False True) 0b k) (fnext (ind_False (Li:False,f i=(ind_False (Lv:False.(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t)) i))))) (Lf:True->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).Lh:(Pi:True,f i=(guideGrowNat)((guideReadNat)(f i))).ap (Lk:True->(Wt:Bool,(ind_Bool (Lb:Bool.U) False True) t).sup (ind_Bool (Lb:Bool.U) False True) 1b k) (fnext (ind_True (Li:True,f i=(guideGrowNat)((guideReadNat)(f true))) (h true)))))"
+        ]
+      },
+      {
+        "title": "guideFoldNat",
+        "why": "对 n 归纳，证明把 n 长成树再读取仍为 n。后继分支对较小数的等式取 ap succ。",
+        "commands": [
+          "guideFoldNat := ind_nat (Ll:nat,l=(guideReadNat)((guideGrowNat) l)) rfl (Ll:nat.Lp:l=(guideReadNat)((guideGrowNat) l).ap (succ) p)"
+        ]
+      },
+      {
+        "title": "树与自然数的等价",
+        "why": "把 0 对应到叶子，把 succ n 对应到有一个孩子的节点。解码时读根的布尔标签：0b 返回 0，1b 在唯一孩子的递归结果上加一。",
+        "commands": [
+          "(guideEqv NW nat (guideReadNat) (guideGrowNat) guideUnfoldNat guideFoldNat) : (NW ~= nat)"
+        ]
+      }
+    ]
+  },
+  "1106": {
+    "insight": "用根标签 inl true 表示 nil，用 inr x 表示 cons x。第二种标签把表头存在根上，唯一的孩子存表尾。",
+    "hints": [
+      "编码后再解码按列表归纳；解码后再编码按树归纳。后一方向还需证明两份子树函数逐点相等。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttList",
+      "ttW",
+      "ttSum",
+      "ttindSum",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindFalse",
+      "ttindTrue",
+      "ttap",
+      "ttfnext",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideLeafList",
+        "why": "空列表用左标签的叶子表示。左标签没有子节点。",
+        "commands": [
+          "guideLeafList := La:U.sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (inl true) (ind_False (Lv:False.(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t)))"
+        ]
+      },
+      {
+        "title": "guideBranchList",
+        "why": "右标签里存表头 x，唯一孩子存表尾。两部分一起构造一个非空节点。",
+        "commands": [
+          "guideBranchList := La:U.Lx:a.Lw:(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (inr x) (Lu:True.w)"
+        ]
+      },
+      {
+        "title": "guideReadList",
+        "why": "按树递归读取列表。左标签给 nil；右标签里有表头，将表头用 cons 接到孩子表示的表尾上。",
+        "commands": [
+          "guideReadList := La:U.ind_W (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (Lw:(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).List a) (ind_Sum (Lb:True+a,Pf:((ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) b)->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t),((Pi:((ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) b),List a))->List a) (Lu:True.Lf:False->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).Lh:False->List a.nil) (Lx:a.Lf:True->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).Lh:True->List a.cons x(h true)))"
+        ]
+      },
+      {
+        "title": "guideGrowList",
+        "why": "按列表递归。nil 对应空叶，cons x xs 则把 x 放在根，递归把 xs 变成孩子。",
+        "commands": [
+          "guideGrowList := La:U.ind_List (Ll:List a.(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t)) (guideLeafList a) (Lx:a.Lt:List a.Lw:(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).guideBranchList a x w)"
+        ]
+      },
+      {
+        "title": "guideUnfoldList",
+        "why": "对根标签分类，证明读出的列表再建树能恢复原树。右标签分支使用子树的归纳假设。",
+        "commands": [
+          "guideUnfoldList := La:U.ind_W (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (Lw:(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t),w=(guideGrowList a)((guideReadList a) w)) (ind_Sum (Lb:True+a,Pf:((ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) b)->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t),(Pi:((ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) b),f i=(guideGrowList a)((guideReadList a)(f i)))->sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) b f=(guideGrowList a)((guideReadList a)(sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) b f))) (ind_True (Lu:True,Pf:False->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t),(Pi:False,f i=(guideGrowList a)((guideReadList a)(f i)))->sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (inl u) f=(guideGrowList a)((guideReadList a)(sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (inl u) f))) (Lf:False->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).Lh:(Pi:False,f i=(guideGrowList a)((guideReadList a)(f i))).ap (Lk:False->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (inl true) k) (fnext (ind_False (Li:False,f i=(ind_False (Lv:False.(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t)) i)))))) (Lx:a.Lf:True->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).Lh:(Pi:True,f i=(guideGrowList a)((guideReadList a)(f i))).ap (Lk:True->(Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t).sup (ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) (inr x) k) (fnext (ind_True (Li:True,f i=(guideGrowList a)((guideReadList a)(f true))) (h true)))))"
+        ]
+      },
+      {
+        "title": "guideFoldList",
+        "why": "对列表归纳，证明建树再读表会还原输入。非空时对表尾的等式两侧加同一个 cons。",
+        "commands": [
+          "guideFoldList := La:U.ind_List (Ll:List a,l=(guideReadList a)((guideGrowList a) l)) rfl (Lx:a.Ll:List a.Lp:l=(guideReadList a)((guideGrowList a) l).ap (cons x) p)"
+        ]
+      },
+      {
+        "title": "列表的 W 编码",
+        "why": "用根标签 inl true 表示 nil，用 inr x 表示 cons x。第二种标签把表头存在根上，唯一的孩子存表尾。",
+        "commands": [
+          "(La:U.guideEqv (List a) (Wt:True+a,(ind_Sum (Lt:True+a.U) (Lu:True.False) (Lx:a.True)) t) (guideGrowList a) (guideReadList a) (guideFoldList a) (guideUnfoldList a)) : (Pa:U,List a ~= Wx:True+a,ind_Sum (Lx:True+a,U)(Lx:True,False) (Lx:a,True) x)"
+        ]
+      }
+    ]
+  },
+  "1110": {
+    "insight": "给出 p:x=1 时，把函数 y↦add y y 应用到 p，就能把整个 add x x 变成 add 1 1。还没解锁 ap 时，对 p 作路径归纳实现这一步。",
+    "hints": [
+      "自反分支中左右都是 add x x。最终的 add 1 1 会按定义化成 2。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttEq",
+      "ttadd",
+      "ttProd",
+      "ttindeq",
+      "ttsimplFn",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "将相同变量的两处出现一起改写",
+        "why": "给出 p:x=1 时，把函数 y↦add y y 应用到 p，就能把整个 add x x 变成 add 1 1。还没解锁 ap 时，对 p 作路径归纳实现这一步。",
+        "commands": [
+          "(Lx:nat.Lh:eq x 1.ind_eq x (Ly:nat.Lp:eq x y,eq (add x x) (add y y)) (refl (add x x)) 1 h) : (Px:nat,(eq x 1)->(eq (add x x) 2))"
+        ]
+      }
+    ]
+  },
+  "1112": {
+    "insight": "p 比较的是两个函数。选择「在 1、1 两个参数上求值」作为观察函数，便能把函数之间的相等变成结果之间的相等。",
+    "hints": [
+      "在 p 的自反分支，要给出的只是 f 1 1=f 1 1。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttsimplEq",
+      "ttadd",
+      "ttsimplFn",
+      "ttindeq",
+      "ttEq",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "将函数等式作用在两个输入上",
+        "why": "p 比较的是两个函数。选择「在 1、1 两个参数上求值」作为观察函数，便能把函数之间的相等变成结果之间的相等。",
+        "commands": [
+          "(Lf:nat->nat->nat.Lp:f=add.ind_eq f (Lg:nat->nat->nat.Lp:f=g,(f 1 1)=(g 1 1)) (refl(f 1 1)) add p) : (Pf:nat->nat->nat,(f = add)->((f 1 1) = 2))"
+        ]
+      }
+    ]
+  },
+  "1113": {
+    "insight": "对 p:a=b 的路径归纳可以同时改变一个函数的输入。让终点 y 出现在目标 succ a=succ y 中。",
+    "hints": [
+      "p 是 refl a 的分支就剩 succ a=succ a。本题完成后，这种沿函数映射路径的操作可直接叫 ap。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttsimplEq",
+      "ttindeq",
+      "ttEq",
+      "ttsimplFn"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "后继保持相等",
+        "why": "对 p:a=b 的路径归纳可以同时改变一个函数的输入。让终点 y 出现在目标 succ a=succ y 中。",
+        "commands": [
+          "(La:nat.Lb:nat.Lp:a=b.ind_eq a (Ly:nat.Lp:a=y,succ a=succ y) (refl(succ a)) b p) : (Pa:nat,Pb:nat,(a = b)->succ a = succ b)"
+        ]
+      }
+    ]
+  },
+  "1116": {
+    "insight": "pred(succ a) 按定义就返回 a，不需要把 a 继续分成零和后继。",
+    "hints": [
+      "固定 a，检查等式两端的归约结果。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttsimplEq",
+      "ttpred",
+      "ttrfl",
+      "ttEq",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "前驱抵消后继",
+        "why": "pred(succ a) 按定义就返回 a，不需要把 a 继续分成零和后继。",
+        "commands": [
+          "(Lx:nat.rfl) : (Pa:nat,a = (pred (succ a)))"
+        ]
+      }
+    ]
+  },
+  "1117": {
+    "insight": "假设已经比较了 succ a 与 succ b。将同一个函数 pred 作用于这条路径，直接得到两个前驱相等。",
+    "hints": [
+      "ap 接收一条路径；不要分别计算两个 pred 后再猜等式证据。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttsimplEq",
+      "ttpred",
+      "ttap",
+      "ttsimplFn",
+      "ttEq",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "对后继的等式取前驱",
+        "why": "假设已经比较了 succ a 与 succ b。将同一个函数 pred 作用于这条路径，直接得到两个前驱相等。",
+        "commands": [
+          "(La:nat.Lb:nat.Lp:(succ a=succ b).ap pred p) : (Pa:nat,Pb:nat,((succ a) = (succ b))->((pred (succ a)) = (pred (succ b))))"
+        ]
+      }
+    ]
+  },
+  "1118": {
+    "insight": "在整数上，正数、零和负数的表示不同。特别检查 x=neg 0：先加一到 0Z，再取前驱才回到负一。",
+    "hints": [
+      "用 ind_Z 分三支。遇到 neg k 的一般情形，再拆 k=0 与 k=succ j，把跨过零和留在负半轴分开。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttpredZ",
+      "ttsuccZ",
+      "ttNat",
+      "ttindnat",
+      "ttProd",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "先后继再前驱",
+        "why": "在整数上，正数、零和负数的表示不同。特别检查 x=neg 0：先加一到 0Z，再取前驱才回到负一。",
+        "commands": [
+          "(λx:Z.ind_Z (λx:Z.((ind_Z (λh:Z.Z) (neg 0) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.pos h))) (λh:nat.neg (succ h)) (ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) x))=x)) rfl (λx:nat.rfl) (λx:nat.ind_nat (λx:nat.((ind_Z (λh:Z.Z) (neg 0) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.pos h))) (λh:nat.neg (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h)) x))=(neg x))) rfl (λx:nat.(λx_:((ind_Z (λh:Z.Z) (neg 0) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.pos h))) (λh:nat.neg (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h)) x))=(neg x)).rfl)) x) x):(Πx:Z,((predZ (succZ x))=x))"
+        ]
+      }
+    ]
+  },
+  "1120": {
+    "insight": "这次先 predZ 后 succZ，跨过零的边界换到了 pos 0。证明方向变了，不能照抄上一题负支的分支顺序。",
+    "hints": [
+      "对 x 分零、正、负；在正支里分别算 pos 0 和 pos(succ k)。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttsuccZ",
+      "ttpredZ",
+      "ttNat",
+      "ttindnat",
+      "ttProd",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "先前驱再后继",
+        "why": "这次先 predZ 后 succZ，跨过零的边界换到了 pos 0。证明方向变了，不能照抄上一题负支的分支顺序。",
+        "commands": [
+          "(λx:Z.ind_Z (λx:Z.((ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) (ind_Z (λh:Z.Z) (neg 0) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.pos h))) (λh:nat.neg (succ h)) x))=x)) rfl (λx:nat.ind_nat (λx:nat.((ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.pos h)) x))=(pos x))) rfl (λx:nat.(λx_:((ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.pos h)) x))=(pos x)).rfl)) x) (λx:nat.rfl) x):(Πx:Z,((succZ (predZ x))=x))"
+        ]
+      }
+    ]
+  },
+  "1121": {
+    "insight": "要区分两条 Z=Z 的路径，可以观察一条路径把 0Z 送到了哪里。整数后继的自等价送到正一，自反路径却留下零。",
+    "hints": [
+      "用 predZ 作逆函数，两条往返等式来自 pred_succZ 和 succ_predZ。再用 ua 把自等价转成路径。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttsimplEq",
+      "ttZ",
+      "ttnotFn",
+      "ttEq",
+      "ttsimplFn",
+      "ttsuccZ",
+      "ttpredZ",
+      "ttinveq",
+      "pred_succZ",
+      "succ_predZ",
+      "ttNat",
+      "ttua",
+      "ttap2",
+      "ttcompeq",
+      "ttap",
+      "tteqv",
+      "ttpr",
+      "ttindnat",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideShift",
+        "why": "用 succZ 作正向、predZ 作逆向。两条互逆引理说明整数平移一步给出了 Z 与自己的等价。",
+        "commands": [
+          "guideShift := guideEqv Z Z succZ predZ (Lx:Z.inveq(pred_succZ x)) (Lx:Z.inveq(succ_predZ x))"
+        ]
+      },
+      {
+        "title": "guideIsZero",
+        "why": "令类型族在 0Z 处为 True、其他整数处为 False。若平移把 0Z 固定住，就可以用这条错误等式得到 False。",
+        "commands": [
+          "guideIsZero := ind_Z (Lz:Z.U) True (Ln:nat.False) (Ln:nat.False)"
+        ]
+      },
+      {
+        "title": "整数类型的非自反环",
+        "why": "要区分两条 Z=Z 的路径，可以观察一条路径把 0Z 送到了哪里。整数后继的自等价送到正一，自反路径却留下零。",
+        "commands": [
+          "(pair (Lp:Z=Z,not(p=refl Z)) (ua guideShift) (Lh:ua guideShift=refl Z.trans guideIsZero (inveq ((inveq (ap (Le:Z~=Z,(pr0 e) 0Z) (id2eqv_ua guideShift)))*(ap (Lp:Z=Z,pr0(id2eqv p) 0Z) h))) true)) : (Sp:Z=Z,not (p = refl Z))"
+        ]
+      }
+    ]
+  },
+  "1124": {
+    "insight": "从 succ a=succ b 并不能用删除字符的方式得到 a=b。对这条路径应用 pred，两端才会分别计算成 a 和 b。",
+    "hints": [
+      "检查 ap pred 的结果类型，然后让检查器化简 pred(succ a)。"
+    ],
+    "tools": [
+      "type",
+      "ttNat",
+      "ttsimplEq",
+      "ttap",
+      "ttpred",
+      "ttProd",
+      "ttsimplFn",
+      "ttEq",
+      "ttindnat"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "后继函数的单射性",
+        "why": "从 succ a=succ b 并不能用删除字符的方式得到 a=b。对这条路径应用 pred，两端才会分别计算成 a 和 b。",
+        "commands": [
+          "(La:nat. Lb:nat. Lx:((succ a)=(succ b)). ap pred x) : (Pa:nat,Pb:nat,(succ a = succ b)-> a = b)"
+        ]
+      }
+    ]
+  },
+  "1132": {
+    "insight": "要从 0=1 导出 False，找一个在 0 和 1 处取不同类型的族。让 0 对应 True，让每个后继都对应 False。",
+    "hints": [
+      "从 true 出发沿假设路径传输，终点的类型变为 False。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplEq",
+      "ttNat",
+      "ttap2",
+      "ttindnat",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "零不能等于一",
+        "why": "要从 0=1 导出 False，找一个在 0 和 1 处取不同类型的族。让 0 对应 True，让每个后继都对应 False。",
+        "commands": [
+          "(Lp:0=1.trans (ind_nat (Lx:nat.U) True (Lk:nat.Lr:U.False)) p true) : (not (0 = 1))"
+        ]
+      }
+    ]
+  },
+  "1134": {
+    "insight": "若有 1=2，ap pred 会给出 0=1。前一题的否定函数恰好接收这条较小的路径。",
+    "hints": [
+      "把上一题保存的 0=1→False 与 ap pred 接起来。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplEq",
+      "ttNat",
+      "ttindeq",
+      "ttProd",
+      "ttap",
+      "ttindnat",
+      "ttpred",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "n01",
+        "why": "把 0 和 1 送到两个不同的类型，再沿假定的等式传输，证明自然数的 0 不等于 1。",
+        "commands": [
+          "n01:=Lx:(0=1). (λh:(False=True).ind_eq False (λy:U.(λm:(False=y).(Πm:y,False))) (λx:_.x) True h true) (ap (ind_nat (Lf:nat.U) False (Lx:nat.Ly:U.True)) x)"
+        ]
+      },
+      {
+        "title": "一不能等于二",
+        "why": "若有 1=2，ap pred 会给出 0=1。前一题的否定函数恰好接收这条较小的路径。",
+        "commands": [
+          "(Lx:(1=2). n01 (ap pred x)) : (not (1 = 2))"
+        ]
+      }
+    ]
+  },
+  "1136": {
+    "insight": "沿路径传输 k:b 时，类型族在每个点都取同一个 b，但变量路径 m 并不会自动化成 refl。",
+    "hints": [
+      "让路径归纳的目标是 trans (λ_.b) m k=k。自反分支的传输会按定义消失。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttap2",
+      "ttProd",
+      "ttindeq",
+      "ttrfl",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "常类型族中的传输",
+        "why": "沿路径传输 k:b 时，类型族在每个点都取同一个 b，但变量路径 m 并不会自动化成 refl。",
+        "commands": [
+          "(La:U.Lb:U.Lx:a.Ly:a.Lk:b.Lm:x=y.ind_eq x (Ly:a.Lp:x=y.trans (Lz:a.b) p k = k) rfl y m) : (Pa:U,Pb:U,Px:a,Py:a,Pk:b,Pm:x=y,(trans (Lx:a.b) m k) = k)"
+        ]
+      }
+    ]
+  },
+  "1138": {
+    "insight": "apd 的起点含有一次沿 p 的传输，ap 的起点则是 f x。先用 transconst 把这两个起点连上，才能比较路径。",
+    "hints": [
+      "把目标和起点一起放入对 p 的归纳。自反分支两边都归约为自反路径。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttap2",
+      "ttcompeq",
+      "ttransC",
+      "ttap",
+      "ttsimplFn",
+      "ttProd",
+      "ttindeq",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "比较 apd 与 ap",
+        "why": "apd 的起点含有一次沿 p 的传输，ap 的起点则是 f x。先用 transconst 把这两个起点连上，才能比较路径。",
+        "commands": [
+          "(λa:U.(λb:U.(λx:a.(λy:a.(λf:(a→b).(λp:(x=y).ind_eq x (λy':a.(λp:(x=y').((apd f p)=((transconst p (f x))▪(ap f p))))) rfl y p)))))):(Πa:U,(Πb:U,(Πx:a,(Πy:a,(Πf:(a→b),(Πp:(x=y),((apd f p)=((transconst p (f x))▪(ap f p)))))))))"
+        ]
+      }
+    ]
+  },
+  "1139": {
+    "insight": "左侧补上了反向的 transconst：从 f x 走到传输后的 f x，才能接上 apd，再到 f y。",
+    "hints": [
+      "追踪复合的两个端点，比试换乘号前后顺序更可靠。最后对 p 归纳。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttcompeq",
+      "ttinveq",
+      "ttransC",
+      "ttap2",
+      "ttap",
+      "ttsimplFn",
+      "ttProd",
+      "ttindeq",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "消去沿常值类型族传输得到的公共前缀",
+        "why": "左侧补上了反向的 transconst：从 f x 走到传输后的 f x，才能接上 apd，再到 f y。",
+        "commands": [
+          "(λa:U.(λb:U.(λx:a.(λy:a.(λf:(a→b).(λp:(x=y).ind_eq x (λy':a.(λp:(x=y').(((inveq (transconst p (f x)))▪(apd f p))=(ap f p)))) rfl y p)))))):(Πa:U,(Πb:U,(Πx:a,(Πy:a,(Πf:(a→b),(Πp:(x=y),(((inveq (transconst p (f x)))▪(apd f p))=(ap f p))))))))"
+        ]
+      }
+    ]
+  },
+  "1143": {
+    "insight": "想消去左边的 loop，需要一个对任意首段 p 都成立的消去律。先把 p 的终点放开，再对 p 作路径归纳。",
+    "hints": [
+      "p=refl 时，p*m 与 p*n 就是 m 和 n。把这条通用结论代回 p=loop。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttS1",
+      "ttcompeq",
+      "ttProd",
+      "ttindeq",
+      "ttsimplFn",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideCancel",
+        "why": "要从 p*m=p*n 推出 m=n，先对 p 作路径归纳。p 变成自反路径时，左乘 p 直接消去。",
+        "commands": [
+          "guideCancel := La:U.Lx:a.Ly:a.Lz:a.Lp:x=y.Lm:y=z.Ln:y=z.Lh:(p*m)=(p*n).ind_eq x (Ly:a.Lp:x=y.Pm:y=z.Pn:y=z,(p*m)=(p*n)->m=n) (Lm:x=z.Ln:x=z.Lh:m=n.h) y p m n h"
+        ]
+      },
+      {
+        "title": "消去公共路径前缀",
+        "why": "想消去左边的 loop，需要一个对任意首段 p 都成立的消去律。先把 p 的终点放开，再对 p 作路径归纳。",
+        "commands": [
+          "(guideCancel S1 base base base loop) : (Pm:base=base,Pn:base=base,((loop*m)=(loop*n))->(m=n))"
+        ]
+      }
+    ]
+  },
+  "1144": {
+    "insight": "圆周上每个点都「连通到」基点，与同时为所有点选出一条相容路径有区别。后者会把整圆收缩到 base。",
+    "hints": [
+      "若有这样的收缩函数，loop 也会等于不动的路径；二者的绕数分别为 1 和 0。"
+    ],
+    "tools": [
+      "type",
+      "ttS1",
+      "ttsimplEq",
+      "ttProd",
+      "ttindeq",
+      "ttcompeq",
+      "ttEq",
+      "ttZ",
+      "ttpr",
+      "ttua",
+      "ttap",
+      "ttcode_S1",
+      "ttap2",
+      "ttrfl",
+      "ttinveq",
+      "ttsimplFn",
+      "ttsuccZ",
+      "ttindnat",
+      "ttNat",
+      "ttnotFn",
+      "tteqv"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideRightQ1144",
+        "why": "在任意路径 p 后接上终点的自反路径，所得复合与 p 相等。将终点 y 和路径 p 一起归纳，基例中两边均为 refl x。",
+        "commands": [
+          "guideRightQ1144 := La:U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Ly:a.Lp:x=y,p*(refl y)=p) (refl(refl x)) y p"
+        ]
+      },
+      {
+        "title": "guideEval",
+        "why": "把 code_S1 沿 p 传输，与 id2eqv(ap code_S1 p) 的正向函数逐点比较。p 为自反时两边都返回同一个整数。",
+        "commands": [
+          "guideEval := Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,Pt:Z,pr0(id2eqv(ap code_S1 p)) t=trans code_S1 p t) (Lt:Z.rfl) y p"
+        ]
+      },
+      {
+        "title": "guideStep",
+        "why": "code_S1_loop 给的是函数相等。把两侧函数都作用在 t 上，才能得到「绕一圈把整数 t 变为 succZ t」。",
+        "commands": [
+          "guideStep := Lt:Z.(inveq(guideEval base loop t))*(ap (Lf:Z->Z.f t) code_S1_loop)"
+        ]
+      },
+      {
+        "title": "guideTwice",
+        "why": "把沿 p*q 一次传输拆成沿 p、q 两次传输。对 q 作路径归纳，自反分支还用到右接自反路径的等式。",
+        "commands": [
+          "guideTwice := Ly:S1.Lz:S1.Lp:base=y.Lq:y=z.Lt:Z.ind_eq y (Lz:S1.Lq:y=z,trans code_S1 (p*q) t = trans code_S1 q (trans code_S1 p t)) (ap (Lr:base=y.trans code_S1 r t) (guideRightQ1144 S1 base y p)) z q"
+        ]
+      },
+      {
+        "title": "guideTwoQ1144",
+        "why": "从 0Z 出发，把两圈拆开，各用一次 guideStep；终点是整数 2。",
+        "commands": [
+          "guideTwoQ1144 := (guideTwice base base loop loop 0Z)*((ap (Lt:Z.trans code_S1 loop t)(guideStep 0Z))*(guideStep (succZ 0Z)))"
+        ]
+      },
+      {
+        "title": "guideIsTwo",
+        "why": "在整数 0 与 1 处取 False，在正整数 2 及以上取 True。只要能把 2 与 0 或 1 相等，就能传输 true 得到矛盾。",
+        "commands": [
+          "guideIsTwo := ind_Z (Lz:Z.U) False (ind_nat (Ln:nat.U) False (Ln:nat.Lt:U.True)) (Ln:nat.False)"
+        ]
+      },
+      {
+        "title": "guideNoSame",
+        "why": "整数覆叠把绕两圈的结果算成 2，把绕一圈的结果算成 1，因此 loop*loop 不可能等于 loop。",
+        "commands": [
+          "guideNoSame := Lh:(loop*loop)=loop.trans guideIsTwo ((inveq guideTwoQ1144)*((ap (Lp:base=base.trans code_S1 p 0Z) h)*(guideStep 0Z))) true"
+        ]
+      },
+      {
+        "title": "guideCollapse",
+        "why": "若每个 x 有路径 h x:x=base，则对于 p:x=y，先走 p 再走 h y 与直接走 h x 相等。对 p 作路径归纳。",
+        "commands": [
+          "guideCollapse := Lh:(Px:S1,x=base).Lx:S1.ind_eq x (Ly:S1.Lp:x=y,p*(h y)=h x) (refl(h x))"
+        ]
+      },
+      {
+        "title": "guideEndCancel",
+        "why": "从 p*q=r*q 消去共同的末段 q。对 q 归纳到自反，再用两次右接自反路径的等式。",
+        "commands": [
+          "guideEndCancel := La:U.Lx:a.Ly:a.Lz:a.Lq:y=z.ind_eq y (Lz:a.Lq:y=z,Pp:x=y,Pr:x=y,(p*q=r*q)->p=r) (Lp:x=y.Lr:x=y.Ls:(p*(refl y))=(r*(refl y)).(inveq(guideRightQ1144 a x y p))*(s*(guideRightQ1144 a x y r))) z q"
+        ]
+      },
+      {
+        "title": "能给圆周每点都指定通向基点的路吗",
+        "why": "圆周上每个点都「连通到」基点，与同时为所有点选出一条相容路径有区别。后者会把整圆收缩到 base。",
+        "commands": [
+          "(Lh:(Px:S1,x=base).guideNoSame (ap (Lp:base=base,p*loop) (guideEndCancel S1 base base base (h base) loop (refl base) (guideCollapse h base base loop)))) : (not (Px:S1,x=base))"
+        ]
+      }
+    ],
+    "refutation": true,
+    "note": "原目标会令圆周可缩，与非平凡的 loop 矛盾。 若有 f:Πx:S1, x=base，把各路径反向就得到以 base 为中心的收缩。在可缩类型中，基点的每条自环都等于自反路径。但 loop 的绕数是 1，自反路径的绕数是 0。圆周的连通性只给出截断后的路径存在性。"
+  },
+  "1145": {
+    "insight": "无法直接把固定的圆周自环当作任意自反路径。先在任意类型中证明三段可复合路径的结合律。",
+    "hints": [
+      "对第一段路径归纳，同时把后续两段的起点随它移动；当第一段是 refl，剩下的等式两边相同。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttS1",
+      "ttcompeq",
+      "ttProd",
+      "ttindeq",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideAssocQ1145",
+        "why": "把三段路径的两个加括号方法连接起来。对第一段作路径归纳后，拼接的两个式子会重合。",
+        "commands": [
+          "guideAssocQ1145 := La:U.Lx:a.Ly:a.Lz:a.Lw:a.Lp:x=y.Lq:y=z.Lr:z=w.ind_eq x (Ly:a.Lp:x=y.Pz:a.Pw:a.Pq:y=z.Pr:z=w,((p*q)*r)=(p*(q*r))) (Lz:a.Lw:a.Lq:x=z.Lr:z=w.rfl) y p z w q r"
+        ]
+      },
+      {
+        "title": "一般路径结合律",
+        "why": "无法直接把固定的圆周自环当作任意自反路径。先在任意类型中证明三段可复合路径的结合律。",
+        "commands": [
+          "(guideAssocQ1145 S1 base base base base) : (Pm:base=base,Pn:base=base,Po:base=base,(m*n)*o = m*(n*o))"
+        ]
+      }
+    ]
+  },
+  "1147": {
+    "insight": "一般空间的自环未必交换。圆周上要额外解释：能把基点的自环 m 延拓成每一点上一条自环，并且沿 loop 传输后相容。",
+    "hints": [
+      "对生成元 loop 先做这件事；所得处处自环与任意路径的相容性，正好可以用来延拓其余 m。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttS1",
+      "ttcompeq",
+      "ttProd",
+      "ttindeq",
+      "ttEq",
+      "ttsimplFn",
+      "ttap2",
+      "ttrfl",
+      "ttinveq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideRightQ1144",
+        "why": "在任意路径 p 后接上终点的自反路径，所得复合与 p 相等。将终点 y 和路径 p 一起归纳，基例中两边均为 refl x。",
+        "commands": [
+          "guideRightQ1144 := La:U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Ly:a.Lp:x=y,p*(refl y)=p) (refl(refl x)) y p"
+        ]
+      },
+      {
+        "title": "guideArrow",
+        "why": "把环路族中沿 p 传输 r 得到 s，改写成 r*p=p*s。对 p 归纳，自反分支只要消去 r 右边的自反路径。",
+        "commands": [
+          "guideArrow := Lx:S1.Ly:S1.Lp:x=y.ind_eq x (Ly:S1.Lp:x=y,Pr:x=x,Ps:y=y,(trans (Lz:S1.z=z) p r=s)->(r*p=p*s)) (Lr:x=x.Ls:x=x.Lh:r=s.(guideRightQ1144 S1 x x r)*h) y p"
+        ]
+      },
+      {
+        "title": "guideArrowBack",
+        "why": "倒过来把 r*p=p*s 写成环路族中的传输条件。这正好是接下来用圆周归纳所需的条件。",
+        "commands": [
+          "guideArrowBack := Lx:S1.Ly:S1.Lp:x=y.ind_eq x (Ly:S1.Lp:x=y,Pr:x=x,Ps:y=y,(r*p=p*s)->(trans (Lz:S1.z=z) p r=s)) (Lr:x=x.Ls:x=x.Lh:(r*rfl)=s.(inveq(guideRightQ1144 S1 x x r))*h) y p"
+        ]
+      },
+      {
+        "title": "guideAllLoops",
+        "why": "若基点环 r 与生成环 loop 交换，就能用圆周归纳在每个 z:S1 处连续给出一条 z=z 的环。",
+        "commands": [
+          "guideAllLoops := Lr:base=base.Lh:r*loop=loop*r.ind_S1 (Lz:S1.z=z) r (guideArrowBack base base loop r r h)"
+        ]
+      },
+      {
+        "title": "guideCommutes",
+        "why": "对这个依赖环路函数沿任意基点环 p 使用 apd，再用 guideArrow 将传输等式翻成 r*p=p*r。",
+        "commands": [
+          "guideCommutes := Lr:base=base.Lh:r*loop=loop*r.Lp:base=base.guideArrow base base p r r (apd (guideAllLoops r h) p)"
+        ]
+      },
+      {
+        "title": "圆周环的交换",
+        "why": "一般空间的自环未必交换。圆周上要额外解释：能把基点的自环 m 延拓成每一点上一条自环，并且沿 loop 传输后相容。",
+        "commands": [
+          "(Lm:base=base.Ln:base=base.guideCommutes m (inveq (guideCommutes loop rfl m)) n) : (Pm:base=base,Pn:base=base,m*n = n*m)"
+        ]
+      }
+    ]
+  },
+  "1150": {
+    "insight": "把 loop*loop 与 loop 映到整数覆叠的纤维，比较它们把 0Z 送到何处。绕两圈得到 2，绕一圈得到 1。",
+    "hints": [
+      "若环相等，沿环传输的结果也相等。接下来只需用整数的构造子排除 2=1。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplEq",
+      "ttcompeq",
+      "ttS1",
+      "ttProd",
+      "ttindeq",
+      "ttEq",
+      "ttZ",
+      "ttpr",
+      "ttua",
+      "ttap",
+      "ttcode_S1",
+      "ttap2",
+      "ttrfl",
+      "ttinveq",
+      "ttsimplFn",
+      "ttsuccZ",
+      "ttindnat",
+      "ttNat",
+      "tteqv"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideRightQ1144",
+        "why": "在任意路径 p 后接上终点的自反路径，所得复合与 p 相等。将终点 y 和路径 p 一起归纳，基例中两边均为 refl x。",
+        "commands": [
+          "guideRightQ1144 := La:U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Ly:a.Lp:x=y,p*(refl y)=p) (refl(refl x)) y p"
+        ]
+      },
+      {
+        "title": "guideEval",
+        "why": "把 code_S1 沿 p 传输，与 id2eqv(ap code_S1 p) 的正向函数逐点比较。p 为自反时两边都返回同一个整数。",
+        "commands": [
+          "guideEval := Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,Pt:Z,pr0(id2eqv(ap code_S1 p)) t=trans code_S1 p t) (Lt:Z.rfl) y p"
+        ]
+      },
+      {
+        "title": "guideStep",
+        "why": "code_S1_loop 给的是函数相等。把两侧函数都作用在 t 上，才能得到「绕一圈把整数 t 变为 succZ t」。",
+        "commands": [
+          "guideStep := Lt:Z.(inveq(guideEval base loop t))*(ap (Lf:Z->Z.f t) code_S1_loop)"
+        ]
+      },
+      {
+        "title": "guideTwice",
+        "why": "把沿 p*q 一次传输拆成沿 p、q 两次传输。对 q 作路径归纳，自反分支还用到右接自反路径的等式。",
+        "commands": [
+          "guideTwice := Ly:S1.Lz:S1.Lp:base=y.Lq:y=z.Lt:Z.ind_eq y (Lz:S1.Lq:y=z,trans code_S1 (p*q) t = trans code_S1 q (trans code_S1 p t)) (ap (Lr:base=y.trans code_S1 r t) (guideRightQ1144 S1 base y p)) z q"
+        ]
+      },
+      {
+        "title": "guideTwoQ1144",
+        "why": "从 0Z 出发，把两圈拆开，各用一次 guideStep；终点是整数 2。",
+        "commands": [
+          "guideTwoQ1144 := (guideTwice base base loop loop 0Z)*((ap (Lt:Z.trans code_S1 loop t)(guideStep 0Z))*(guideStep (succZ 0Z)))"
+        ]
+      },
+      {
+        "title": "guideIsTwo",
+        "why": "在整数 0 与 1 处取 False，在正整数 2 及以上取 True。只要能把 2 与 0 或 1 相等，就能传输 true 得到矛盾。",
+        "commands": [
+          "guideIsTwo := ind_Z (Lz:Z.U) False (ind_nat (Ln:nat.U) False (Ln:nat.Lt:U.True)) (Ln:nat.False)"
+        ]
+      },
+      {
+        "title": "两圈能否等于一圈",
+        "why": "把 loop*loop 与 loop 映到整数覆叠的纤维，比较它们把 0Z 送到何处。绕两圈得到 2，绕一圈得到 1。",
+        "commands": [
+          "(Lh:(loop*loop)=loop.trans guideIsTwo ((inveq guideTwoQ1144)*((ap (Lp:base=base.trans code_S1 p 0Z) h)*(guideStep 0Z))) true) : (not (loop*loop = loop))"
+        ]
+      }
+    ]
+  },
+  "1152": {
+    "insight": "这次要区分绕两圈与不走动。对同一个起点 0Z，前者移动到 2，后者仍为 0Z。",
+    "hints": [
+      "先从 code_S1_loop 得到沿 loop 传输 t 等于 succZ t 的等式。再用两次，把绕两圈的终点算出来。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplEq",
+      "ttcompeq",
+      "ttS1",
+      "ttEq",
+      "ttProd",
+      "ttindeq",
+      "ttZ",
+      "ttpr",
+      "ttua",
+      "ttap",
+      "ttcode_S1",
+      "ttap2",
+      "ttrfl",
+      "ttinveq",
+      "ttsimplFn",
+      "ttsuccZ",
+      "ttindnat",
+      "ttNat",
+      "tteqv"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideRightQ1144",
+        "why": "在任意路径 p 后接上终点的自反路径，所得复合与 p 相等。将终点 y 和路径 p 一起归纳，基例中两边均为 refl x。",
+        "commands": [
+          "guideRightQ1144 := La:U.Lx:a.Ly:a.Lp:x=y.ind_eq x (Ly:a.Lp:x=y,p*(refl y)=p) (refl(refl x)) y p"
+        ]
+      },
+      {
+        "title": "guideEval",
+        "why": "把 code_S1 沿 p 传输，与 id2eqv(ap code_S1 p) 的正向函数逐点比较。p 为自反时两边都返回同一个整数。",
+        "commands": [
+          "guideEval := Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,Pt:Z,pr0(id2eqv(ap code_S1 p)) t=trans code_S1 p t) (Lt:Z.rfl) y p"
+        ]
+      },
+      {
+        "title": "guideStep",
+        "why": "code_S1_loop 给的是函数相等。把两侧函数都作用在 t 上，才能得到「绕一圈把整数 t 变为 succZ t」。",
+        "commands": [
+          "guideStep := Lt:Z.(inveq(guideEval base loop t))*(ap (Lf:Z->Z.f t) code_S1_loop)"
+        ]
+      },
+      {
+        "title": "guideTwice",
+        "why": "把沿 p*q 一次传输拆成沿 p、q 两次传输。对 q 作路径归纳，自反分支还用到右接自反路径的等式。",
+        "commands": [
+          "guideTwice := Ly:S1.Lz:S1.Lp:base=y.Lq:y=z.Lt:Z.ind_eq y (Lz:S1.Lq:y=z,trans code_S1 (p*q) t = trans code_S1 q (trans code_S1 p t)) (ap (Lr:base=y.trans code_S1 r t) (guideRightQ1144 S1 base y p)) z q"
+        ]
+      },
+      {
+        "title": "guideTwoQ1144",
+        "why": "从 0Z 出发，把两圈拆开，各用一次 guideStep；终点是整数 2。",
+        "commands": [
+          "guideTwoQ1144 := (guideTwice base base loop loop 0Z)*((ap (Lt:Z.trans code_S1 loop t)(guideStep 0Z))*(guideStep (succZ 0Z)))"
+        ]
+      },
+      {
+        "title": "guideIsTwo",
+        "why": "在整数 0 与 1 处取 False，在正整数 2 及以上取 True。只要能把 2 与 0 或 1 相等，就能传输 true 得到矛盾。",
+        "commands": [
+          "guideIsTwo := ind_Z (Lz:Z.U) False (ind_nat (Ln:nat.U) False (Ln:nat.Lt:U.True)) (Ln:nat.False)"
+        ]
+      },
+      {
+        "title": "两圈能否回到平凡环",
+        "why": "这次要区分绕两圈与不走动。对同一个起点 0Z，前者移动到 2，后者仍为 0Z。",
+        "commands": [
+          "(Lh:(loop*loop)=(refl base).trans guideIsTwo ((inveq guideTwoQ1144)*((ap (Lp:base=base.trans code_S1 p 0Z) h))) true) : (not (loop*loop = (refl base)))"
+        ]
+      }
+    ]
+  },
+  "1153": {
+    "insight": "给定的 segI 从 0I 走到 1I；题面要的方向正好相反。",
+    "hints": [
+      "取 inveq segI。反转路径不会改变端点所在的类型 I。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttI",
+      "ttinveq",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "从区间终点返回起点",
+        "why": "给定的 segI 从 0I 走到 1I；题面要的方向正好相反。",
+        "commands": [
+          "(inveq segI) : (1I=0I)"
+        ]
+      }
+    ]
+  },
+  "1154": {
+    "insight": "右侧先走 loop 再原路返回。要把路径归纳用于固定的 loop，先证明任意 p:base=y 都有 refl base=p*(inveq p)。",
+    "hints": [
+      "当 p 取 refl base，两段路径都不移动。这条通用结论最后在 y=base、p=loop 处使用。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttEq",
+      "ttS1",
+      "ttcompeq",
+      "ttinveq",
+      "ttindeq",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "绕圈再返回得到平凡环",
+        "why": "右侧先走 loop 再原路返回。要把路径归纳用于固定的 loop，先证明任意 p:base=y 都有 refl base=p*(inveq p)。",
+        "commands": [
+          "((Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,(refl base) = (p*(inveq p))) rfl y p) base loop) : ((refl base) = (loop * (inveq loop)))"
+        ]
+      }
+    ]
+  },
+  "1155": {
+    "insight": "两次反向看起来会抵消，但变量路径上这种抵消需要证明。把 loop 暂换成终点可变的 p:base=y。",
+    "hints": [
+      "对 p 作路径归纳得到 inveq(inveq p)=p，再把 p 取为 loop。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttinveq",
+      "ttS1",
+      "ttindeq",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "逆路径再取逆",
+        "why": "两次反向看起来会抵消，但变量路径上这种抵消需要证明。把 loop 暂换成终点可变的 p:base=y。",
+        "commands": [
+          "((Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,inveq(inveq p)=p) rfl y p) base loop) : (inveq(inveq loop) = loop)"
+        ]
+      }
+    ]
+  },
+  "1161": {
+    "insight": "交一个等价时，要交两张映射和两个来回。True 到 True 两个方向都可原样返回输入。",
+    "hints": [
+      "取 f(u)=u、g(u)=u。于是对任意 u，两个来回都直接算成 u，交 refl u。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttProd",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "True 与自身等价",
+        "why": "交一个等价时，要交两张映射和两个来回。True 到 True 两个方向都可原样返回输入。",
+        "commands": [
+          "(pair (Lf:True->True,(Sg:True->True,Px:True,x=g(f x)) X (Sh:True->True,Px:True,x=f(h x))) (Lx:True.x) ((pair (Lg:True->True,Px:True,x=g x) (Lx:True.x) (Lx:True.refl x)),(pair (Lh:True->True,Px:True,x=h x) (Lx:True.x) (Lx:True.refl x)))) : (True ~= True)"
+        ]
+      }
+    ]
+  },
+  "1162": {
+    "insight": "不知道 a 里有什么值也能构造 a 与自身的等价。恒等函数接到什么就返回什么。",
+    "hints": [
+      "固定 a 后，把 x↦x 同时交作正向和逆向。两个复合都把 x 送回 x。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "每个类型与自身等价",
+        "why": "不知道 a 里有什么值也能构造 a 与自身的等价。恒等函数接到什么就返回什么。",
+        "commands": [
+          "(La:U.guideEqv a a (Lx:a.x) (Lx:a.x) (Lx:a.rfl) (Lx:a.rfl)) : (Pa:U,a ~= a)"
+        ]
+      }
+    ]
+  },
+  "1163": {
+    "insight": "True+True 有两个标签，虽然两个标签里装的都是 true。可以让左标签代表 0b，右标签代表 1b。",
+    "hints": [
+      "从 Bool 返回时只能装入 true。原先拿到的是变量 u:True，先对 u 用 ind_True，才能把 inl u 与 inl true 对上。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttSum",
+      "ttBool",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindSum",
+      "ttindBool",
+      "ttindTrue",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideTags",
+        "why": "读取和类型的标签，左边输出 0b，右边输出 1b。",
+        "commands": [
+          "guideTags := ind_Sum (Lz:True+True.Bool) (Lu:True.0b) (Lu:True.1b)"
+        ]
+      },
+      {
+        "title": "guideBits",
+        "why": "读取布尔值，分别返回 inl true 或 inr true，补回标签内部唯一的 True 值。",
+        "commands": [
+          "guideBits := ind_Bool (Lz:Bool.True+True) (inl true) (inr true)"
+        ]
+      },
+      {
+        "title": "布尔值的两个标签",
+        "why": "True+True 有两个标签，虽然两个标签里装的都是 true。可以让左标签代表 0b，右标签代表 1b。",
+        "commands": [
+          "(guideEqv (True+True) Bool guideTags guideBits (ind_Sum (Lz:True+True,z=guideBits(guideTags z)) (ind_True (Lu:True,(inl u)=guideBits(guideTags(inl u))) rfl) (ind_True (Lu:True,(inr u)=guideBits(guideTags(inr u))) rfl)) (ind_Bool (Lb:Bool,b=guideTags(guideBits b)) rfl rfl)) : ((True+True) ~= Bool)"
+        ]
+      }
+    ]
+  },
+  "1164": {
+    "insight": "True+False 的右标签里需要装一个 False 的值。遇到这样的输入，就已经拿到了推出任意结论的证据。",
+    "hints": [
+      "从 True 返回时选 inl。检查来回时，若输入为 inl u，结果正好是 inl u。若为 inr v，对 v:False 用 ind_False。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttSum",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindSum",
+      "ttindFalse",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideDrop",
+        "why": "从 True+False 取出 True。左边原样返回，右边带有不可能的 False 值，可直接消去。",
+        "commands": [
+          "guideDrop := ind_Sum (Lz:True+False.True) (Lu:True.u) (ind_False (Lv:False.True))"
+        ]
+      },
+      {
+        "title": "去掉和类型的空右支",
+        "why": "True+False 的右标签里需要装一个 False 的值。遇到这样的输入，就已经拿到了推出任意结论的证据。",
+        "commands": [
+          "(guideEqv (True+False) True guideDrop (Lu:True.inl u) (ind_Sum (Lz:True+False,z=inl(guideDrop z)) (Lu:True.rfl) (ind_False (Lv:False,inr v=inl(guideDrop(inr v))))) (Lu:True.rfl)) : ((True+False) ~= True)"
+        ]
+      }
+    ]
+  },
+  "1165": {
+    "insight": "假如手中有 z:False+False，拆开 z 后，无论哪个标签都会交给你一个 False 的值。",
+    "hints": [
+      "反向函数以 False 为输入，用空类型消去即可。来回等式里若出现假设 v:False，也应直接消去 v。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttSum",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindSum",
+      "ttindFalse",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideAbsurdQ1165",
+        "why": "把 f:Bool→False 作用在 0b，取得 False。",
+        "commands": [
+          "guideAbsurdQ1165 := ind_Sum (Lz:False+False.False) (Lx:False.x) (Lx:False.x)"
+        ]
+      },
+      {
+        "title": "guideBackQ1165",
+        "why": "逆向输入本身属于 False。用空消去便可构造所需函数。",
+        "commands": [
+          "guideBackQ1165 := ind_False (Lz:False.False+False)"
+        ]
+      },
+      {
+        "title": "两个空类型的和",
+        "why": "假如手中有 z:False+False，拆开 z 后，无论哪个标签都会交给你一个 False 的值。",
+        "commands": [
+          "(guideEqv (False+False) False guideAbsurdQ1165 guideBackQ1165 (Lz:(False+False).ind_False (Lv:False,z=guideBackQ1165(guideAbsurdQ1165 z)) (guideAbsurdQ1165 z)) (ind_False (Lv:False,v=guideAbsurdQ1165(guideBackQ1165 v)))) : ((False+False) ~= False)"
+        ]
+      }
+    ]
+  },
+  "1166": {
+    "insight": "一对 False 值只要取第一项就能得到 False。反向假定有 v:False，可以直接写出 (v,v)。",
+    "hints": [
+      "要验证 (u,v) 与往返所得的对相等，先拆开输入对。既然 u:False 已经在手，空消去就能完成该分支。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttProd",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttpr",
+      "ttindFalse",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideAbsurdQ1166",
+        "why": "把 f:Bool→False 作用在 0b，取得 False。",
+        "commands": [
+          "guideAbsurdQ1166 := Lz:False X False.pr0 z"
+        ]
+      },
+      {
+        "title": "guideBackQ1166",
+        "why": "逆向输入本身属于 False。用空消去便可构造所需函数。",
+        "commands": [
+          "guideBackQ1166 := ind_False (Lz:False.False X False)"
+        ]
+      },
+      {
+        "title": "两个空类型的积",
+        "why": "一对 False 值只要取第一项就能得到 False。反向假定有 v:False，可以直接写出 (v,v)。",
+        "commands": [
+          "(guideEqv (False X False) False guideAbsurdQ1166 guideBackQ1166 (Lz:(False X False).ind_False (Lv:False,z=guideBackQ1166(guideAbsurdQ1166 z)) (guideAbsurdQ1166 z)) (ind_False (Lv:False,v=guideAbsurdQ1166(guideBackQ1166 v)))) : ((FalseXFalse) ~= False)"
+        ]
+      }
+    ]
+  },
+  "1167": {
+    "insight": "True×False 的关键在第二个分量。无论第一个分量是什么，投影 pr1 总能给出 False。",
+    "hints": [
+      "给定 v:False，反向可取 (true,v)。证明复合等式时拆开输入，消去第二个分量。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttProd",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttpr",
+      "ttindFalse",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideAbsurdQ1167",
+        "why": "把 f:Bool→False 作用在 0b，取得 False。",
+        "commands": [
+          "guideAbsurdQ1167 := Lz:True X False.pr1 z"
+        ]
+      },
+      {
+        "title": "guideBackQ1167",
+        "why": "逆向输入本身属于 False。用空消去便可构造所需函数。",
+        "commands": [
+          "guideBackQ1167 := ind_False (Lz:False.True X False)"
+        ]
+      },
+      {
+        "title": "含空分量的积",
+        "why": "True×False 的关键在第二个分量。无论第一个分量是什么，投影 pr1 总能给出 False。",
+        "commands": [
+          "(guideEqv (True X False) False guideAbsurdQ1167 guideBackQ1167 (Lz:(True X False).ind_False (Lv:False,z=guideBackQ1167(guideAbsurdQ1167 z)) (guideAbsurdQ1167 z)) (ind_False (Lv:False,v=guideAbsurdQ1167(guideBackQ1167 v)))) : ((TrueXFalse) ~= False)"
+        ]
+      }
+    ]
+  },
+  "1168": {
+    "insight": "把一对 True 值投影成一个 True 值会丢掉第一眼看得到的信息。要说明可以恢复，就得用到 True 只有 true 这个构造。",
+    "hints": [
+      "先拆出 (u,v)，再分别对 u 和 v 用 ind_True。此时只剩 (true,true) 这一种情况，往返后的等式可用 rfl。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttProd",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttindProd",
+      "ttindTrue",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "两个单位值构成一对",
+        "why": "把一对 True 值投影成一个 True 值会丢掉第一眼看得到的信息。要说明可以恢复，就得用到 True 只有 true 这个构造。",
+        "commands": [
+          "(guideEqv (True X True) True (Lz:True X True.true) (Lu:True.(true,true)) (ind_Prod (Lu:True.True) (Lz:True X True,z=(true,true)) (ind_True (Lu:True,Pv:True,(u,v)=(true,true)) (ind_True (Lv:True,(true,v)=(true,true)) rfl))) (ind_True (Lu:True,u=true) rfl)) : ((TrueXTrue) ~= True)"
+        ]
+      }
+    ]
+  },
+  "1169": {
+    "insight": "not Bool 是一个把每个布尔值送到 False 的函数。给这样的函数喂 0b，当场得到 False。",
+    "hints": [
+      "从 False 到 not Bool 可用空消去。证明假定 f:not Bool 的复合等式时，先算 f 0b，再消去结果。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttnotFn",
+      "ttBool",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindFalse",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideAbsurdQ1169",
+        "why": "把 f:Bool→False 作用在 0b，取得 False。",
+        "commands": [
+          "guideAbsurdQ1169 := Lf:not Bool.f 0b"
+        ]
+      },
+      {
+        "title": "guideBackQ1169",
+        "why": "逆向输入本身属于 False。用空消去便可构造所需函数。",
+        "commands": [
+          "guideBackQ1169 := ind_False (Lz:False.not Bool)"
+        ]
+      },
+      {
+        "title": "布尔类型不可能被否定",
+        "why": "not Bool 是一个把每个布尔值送到 False 的函数。给这样的函数喂 0b，当场得到 False。",
+        "commands": [
+          "(guideEqv (not Bool) False guideAbsurdQ1169 guideBackQ1169 (Lz:(not Bool).ind_False (Lv:False,z=guideBackQ1169(guideAbsurdQ1169 z)) (guideAbsurdQ1169 z)) (ind_False (Lv:False,v=guideAbsurdQ1169(guideBackQ1169 v)))) : ((not Bool) ~= False)"
+        ]
+      }
+    ]
+  },
+  "1170": {
+    "insight": "左标签声称握有 f:Bool→False。因为 0b:Bool，这个分支可由 f 0b 消去；真正有输入的情形是右标签。",
+    "hints": [
+      "反向把布尔值 b 装进 inr b。验证和类型一侧的往返时，对标签分类即可。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttSum",
+      "ttnotFn",
+      "ttBool",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttindSum",
+      "ttindFalse",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideF",
+        "why": "从 (not Bool)+Bool 取得 Bool。右边已有 Bool，左边的函数作用于 0b 后产生 False。",
+        "commands": [
+          "guideF := ind_Sum (Lz:(not Bool)+Bool.Bool) (Lf:not Bool.ind_False (Lu:False.Bool) (f 0b)) (Lb:Bool.b)"
+        ]
+      },
+      {
+        "title": "删掉布尔和中的不可能分支",
+        "why": "左标签声称握有 f:Bool→False。因为 0b:Bool，这个分支可由 f 0b 消去；真正有输入的情形是右标签。",
+        "commands": [
+          "(guideEqv ((not Bool)+Bool) Bool guideF (Lb:Bool.inr b) (ind_Sum (Lz:(not Bool)+Bool,z=inr(guideF z)) (Lf:not Bool.ind_False (Lu:False,(inl f)=inr(guideF(inl f))) (f 0b)) (Lb:Bool.rfl)) (Lb:Bool.rfl)) : (((not Bool) + Bool) ~= Bool)"
+        ]
+      }
+    ]
+  },
+  "1171": {
+    "insight": "要证左右标签不可能相等，可以造一个专门读取标签的类型族，左边读作 True，右边读作 False。",
+    "hints": [
+      "若 p:inl x=inr y，就沿 p 传输 true。传输后的值必须属于右端的 False，正是目标。"
+    ],
+    "tools": [
+      "type",
+      "ttnotFn",
+      "ttsimplEq",
+      "ttSum",
+      "ttProd",
+      "ttap2",
+      "ttindSum",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "左右注入的构造不同",
+        "why": "要证左右标签不可能相等，可以造一个专门读取标签的类型族，左边读作 True，右边读作 False。",
+        "commands": [
+          "(La:U.Lb:U.Lx:a.Ly:b.Lp:inl x=inr y.trans (ind_Sum (Lz:a+b.U) (Lx:a.True) (Ly:b.False)) p true) : (Pa:U,Pb:U,Px:a,Py:b,not (inl x = inr y))"
+        ]
+      }
+    ]
+  },
+  "1173": {
+    "insight": "若只盯着 Bool=Bool 的环 p，就没法把 p 直接归纳成 rfl。把终点放开，先研究从 Bool 到任意类型 B 的路径。",
+    "hints": [
+      "路径 p:Bool=B 本身就是第二分量。证明 (B,p)=(Bool,refl Bool) 后，把 B 换回 Bool。对 p 作路径归纳时等式两端的对会重合。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttBool",
+      "ttProd",
+      "ttrfl",
+      "ttindeq",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "类型族中的不同布尔自环可组成相等的对",
+        "why": "若只盯着 Bool=Bool 的环 p，就没法把 p 直接归纳成 rfl。把终点放开，先研究从 Bool 到任意类型 B 的路径。",
+        "commands": [
+          "(Lp:Bool=Bool.ind_eq Bool (Ly:U.Lp:Bool=y, pair (Ly:U.Bool=y) y p=pair (Ly:U.Bool=y) Bool rfl) rfl Bool p) : (Px:Bool=Bool,pair (Lx:U.Bool=x) Bool x = pair (Lx:U.Bool=x) Bool rfl)"
+        ]
+      }
+    ]
+  },
+  "1176": {
+    "insight": "一条有序对之间的路径给出两条坐标路径。难处在反方向，以及证明拆开再拼回去确实恢复原路径。",
+    "hints": [
+      "固定起点 (x,y)，先证明给定 p:x=u 和 q:y=v 可以连接 (x,y) 与 (u,v)。连续两次路径归纳，最后只需 refl (x,y)。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttsimplEq",
+      "ttProd",
+      "ttsimplFn",
+      "ttindeq",
+      "ttEq",
+      "ttpr",
+      "ttindProd",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideBuild",
+        "why": "已知两个坐标各自相等，依次归纳 p:x=u、q:y=v。两条路径都自反时，返回有序对的自反路径。",
+        "commands": [
+          "guideBuild := La:U.Lb:U.Lx:a.Ly:b.Lu:a.Lp:x=u.ind_eq x (Lu:a.Lp:x=u,Pv:b,Pq:y=v,(x,y)=(u,v)) (Lv:b.Lq:y=v.ind_eq y (Lv:b.Lq:y=v,(x,y)=(x,v)) (refl (x,y)) v q) u p"
+        ]
+      },
+      {
+        "title": "guideCoords",
+        "why": "从 (x,y) 到 w 的路径取出两个坐标路径。对原路径归纳，基例返回 (refl x,refl y)。",
+        "commands": [
+          "guideCoords := La:U.Lb:U.Lx:a.Ly:b.ind_eq (x,y) (Lw:a X b.Lp:(x,y)=w,(x=pr0 w) X (y=pr1 w)) (refl x,refl y)"
+        ]
+      },
+      {
+        "title": "guidePack",
+        "why": "拆开终点 w 和两条坐标路径，再用 guideBuild 拼成有序对之间的路径。",
+        "commands": [
+          "guidePack := La:U.Lb:U.Lx:a.Ly:b.ind_Prod (Lu:a.b) (Lw:a X b,((x=pr0 w) X (y=pr1 w))->((x,y)=w)) (Lu:a.Lv:b.Ls:((x=u) X (y=v)).guideBuild a b x y u (pr0 s) v (pr1 s))"
+        ]
+      },
+      {
+        "title": "guidePairGF",
+        "why": "对起点固定的有序对路径归纳，证明拆坐标再拼可以恢复原路径。自反路径直接通过计算恢复。",
+        "commands": [
+          "guidePairGF := La:U.Lb:U.Lx:a.Ly:b.ind_eq (x,y) (Lw:a X b.Lp:(x,y)=w,p=guidePack a b x y w (guideCoords a b x y w p)) rfl"
+        ]
+      },
+      {
+        "title": "guideFGPaths",
+        "why": "依次归纳两条坐标路径，证明拼好再拆能恢复两条输入。两个都自反时计算结束。",
+        "commands": [
+          "guideFGPaths := La:U.Lb:U.Lx:a.Ly:b.Lu:a.Lp:x=u.ind_eq x (Lu:a.Lp:x=u,Pv:b,Pq:y=v,(p,q)=guideCoords a b x y (u,v) (guidePack a b x y (u,v) (p,q))) (Lv:b.Lq:y=v.ind_eq y (Lv:b.Lq:y=v,(refl x,q)=guideCoords a b x y (x,v) (guidePack a b x y (x,v) (refl x,q))) rfl v q) u p"
+        ]
+      },
+      {
+        "title": "积的路径对应逐分量路径",
+        "why": "一条有序对之间的路径给出两条坐标路径。难处在反方向，以及证明拆开再拼回去确实恢复原路径。",
+        "commands": [
+          "(La:U.Lb:U.Lx:a.Lu:a.Ly:b.Lv:b.guideEqv ((x,y)=(u,v)) ((x=u) X (y=v)) (guideCoords a b x y (u,v)) (guidePack a b x y (u,v)) (guidePairGF a b x y (u,v)) (ind_Prod (Lp:x=u,y=v) (Ls:((x=u) X (y=v)),s=guideCoords a b x y (u,v) (guidePack a b x y (u,v) s)) (Lp:x=u.Lq:y=v.guideFGPaths a b x y u p v q))) : (Pa:U,Pb:U,Px1:a,Px2:a,Py1:b,Py2:b,(x1,y1)=(x2,y2) ~= ((x1=x2)X(y1=y2)))"
+        ]
+      }
+    ]
+  },
+  "1178": {
+    "insight": "False 与「左标签等于右标签」都是空的。要给出等价，先写清楚两边的假设为什么都能推出 False。",
+    "hints": [
+      "对 p:inl x=inr y，用按标签取 True 或 False 的类型族传输 true。另一个方向直接对 False 消去。两种来回也都能从这条矛盾结束。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttsimplEq",
+      "ttSum",
+      "ttProd",
+      "ttap2",
+      "ttindSum",
+      "ttsimplFn",
+      "ttindFalse",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideDisjoint",
+        "why": "假设左标签与右标签相等，就可以把左标签处的 true 搬到右标签的 False。",
+        "commands": [
+          "guideDisjoint := La:U.Lb:U.Lx:a.Ly:b.Lp:inl x=inr y.trans (ind_Sum (Lz:a+b.U) (Lx:a.True) (Ly:b.False)) p true"
+        ]
+      },
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "把跨标签路径与空类型等同",
+        "why": "False 与「左标签等于右标签」都是空的。要给出等价，先写清楚两边的假设为什么都能推出 False。",
+        "commands": [
+          "(La:U.Lb:U.Lx:a.Ly:b.guideEqv False ((inl x)=(inr y)) (ind_False (Lz:False,(inl x)=(inr y))) (guideDisjoint a b x y) (ind_False (Lv:False,_)) (Lp:(inl x)=(inr y).ind_False (Lv:False,_) (guideDisjoint a b x y p))) : (Pa:U,Pb:U,Px:a,Py:b,False ~= ((inl x) = (inr y)))"
+        ]
+      }
+    ]
+  },
+  "1181": {
+    "insight": "每个 True→True 的函数 f 都逐点等于常值 true。先固定输入 u，然后检查 f u 属于哪个类型。",
+    "hints": [
+      "f u:True，所以对 f u 用 ind_True 可以得到 f u=true。用 fnext 把逐点等式合成函数等式。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttfnext",
+      "ttindTrue",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "单点到单点的函数",
+        "why": "每个 True→True 的函数 f 都逐点等于常值 true。先固定输入 u，然后检查 f u 属于哪个类型。",
+        "commands": [
+          "(guideEqv (True->True) True (Lf:True->True.true) (Lu:True.Lv:True.true) (Lf:True->True.fnext (Lu:True.ind_True (Lv:True,v=true) rfl (f u))) (ind_True (Lu:True,u=true) rfl)) : ((True->True) ~= True)"
+        ]
+      }
+    ]
+  },
+  "1184": {
+    "insight": "即使写出两个外观完全不同的 False→True 函数，也找不到能区分它们的输入。",
+    "hints": [
+      "证明 f 与选定函数相等时先用 fnext。逐点目标给你 v:False，现在可以对 v 用 ind_False。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttfnext",
+      "ttindFalse",
+      "ttindTrue",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "空域到单点的函数",
+        "why": "即使写出两个外观完全不同的 False→True 函数，也找不到能区分它们的输入。",
+        "commands": [
+          "(guideEqv (False->True) True (Lf:False->True.true) (Lu:True.Lv:False.true) (Lf:False->True.fnext (ind_False (Lv:False,f v=true))) (ind_True (Lu:True,u=true) rfl)) : ((False->True) ~= True)"
+        ]
+      }
+    ]
+  },
+  "1187": {
+    "insight": "not(not Bool) 的一个具体元素是 k↦k 0b。若要比较两个这样的函数，对任意输入 k:not Bool，k 0b 已经是矛盾。",
+    "hints": [
+      "取常用代表 k↦k 0b。用 fnext 证明任意 f 等于这个代表时，对 k 0b 用空消去即可。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttnotFn",
+      "ttBool",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttfnext",
+      "ttindFalse",
+      "ttindTrue",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "guideNN",
+        "why": "给定 k:Bool→False，应用 k 0b。这个函数本身就是 not(not Bool) 的一个具体值。",
+        "commands": [
+          "guideNN := Lk:not Bool.k 0b"
+        ]
+      },
+      {
+        "title": "布尔双重否定的证据唯一",
+        "why": "not(not Bool) 的一个具体元素是 k↦k 0b。若要比较两个这样的函数，对任意输入 k:not Bool，k 0b 已经是矛盾。",
+        "commands": [
+          "(guideEqv (not(not Bool)) True (Lf:not(not Bool).true) (Lu:True.guideNN) (Lf:not(not Bool).fnext (Lk:not Bool.ind_False (Lv:False,f k=guideNN k) (k 0b))) (ind_True (Lu:True,u=true) rfl)) : ((not(not Bool)) ~= True)"
+        ]
+      }
+    ]
+  },
+  "1189": {
+    "insight": "柯里化把 f(x,y) 写成先收 x，再收 y。倒回去时一定要把 x 和 y 重新配成一对。",
+    "hints": [
+      "证明对任意 z:a×b 的往返等式时，先用 fnext 再把 z 拆成 (x,y)。若 z 仍是一个变量，(pr0 z,pr1 z) 未必直接算成 z。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttProd",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttpr",
+      "ttfnext",
+      "ttindProd",
+      "ttrfl",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "柯里化给出的是等价",
+        "why": "柯里化把 f(x,y) 写成先收 x，再收 y。倒回去时一定要把 x 和 y 重新配成一对。",
+        "commands": [
+          "(La:U.Lb:U.Lc:U.guideEqv ((a X b)->c) (a->b->c) (Lf:((a X b)->c).Lx:a.Ly:b.f (x,y)) (Lf:(a->b->c).Lz:a X b.f (pr0 z) (pr1 z)) (Lf:((a X b)->c).fnext (ind_Prod (Lx:a.b) (Lz:a X b,f z=f (pr0 z,pr1 z)) (Lx:a.Ly:b.rfl))) (Lf:a->b->c.fnext (Lx:a.fnext (Ly:b.rfl)))) : (Pa:U,Pb:U,Pc:U,(aXb->c)~=(a->b->c))"
+        ]
+      }
+    ]
+  },
+  "1193": {
+    "insight": "naiveqv 已经给出同一个逆函数 g 以及两条往返等式。正式等价允许左右用不同的逆，因此可以两次都选 g。",
+    "hints": [
+      "拆出 f、g 和两个逐点等式。把 g 分别装进左逆和右逆的存在对，注意题面把等式写成 x=g(f x) 和 y=f(g y)。"
+    ],
+    "tools": [
+      "type",
+      "ttpseudoeqv",
+      "tteqv",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttpr",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideEqv",
+        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "commands": [
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+        ]
+      },
+      {
+        "title": "将一份共同逆拆成左右逆",
+        "why": "naiveqv 已经给出同一个逆函数 g 以及两条往返等式。正式等价允许左右用不同的逆，因此可以两次都选 g。",
+        "commands": [
+          "(La:U.Lb:U.Lz:naiveqv a b.guideEqv a b (pr0 z) (pr0 (prd1 z)) (pr0(prd1(prd1 z))) (pr1(prd1(prd1 z)))) : (Pa:U,Pb:U,(naiveqv a b)->(a~=b))"
+        ]
+      }
+    ]
+  },
+  "1194": {
+    "budget": 60000,
+    "insight": "从正式等价可能拆出左逆 g 和另一个右逆 h。naiveqv 只让你交一个逆函数，所以先证明 g y=h y。",
+    "hints": [
+      "用右逆把 y 接到 f(h y)，再对 g 作用。左逆在 h y 处给 h y=g(f(h y))，反向使用即可接成 g y=h y。"
+    ],
+    "tools": [
+      "type",
+      "tteqv",
+      "ttpseudoeqv",
+      "ttsimplFn",
+      "ttsimplEq",
+      "ttProd",
+      "ttcompeq",
+      "ttap",
+      "ttinveq",
+      "ttpr",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guideBridge",
+        "why": "把左逆 g 与右逆 h 放到同一个式子 g(f(h y)) 里。由两条逆律分别连接到 g y 和 h y。",
+        "commands": [
+          "guideBridge := La:U.Lb:U.Lf:a->b.Lg:b->a.Lh:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(h y)).Ly:b.(ap g (q y))*(inveq(p (h y)))"
+        ]
+      },
+      {
+        "title": "由左右逆合出共同逆",
+        "why": "从正式等价可能拆出左逆 g 和另一个右逆 h。naiveqv 只让你交一个逆函数，所以先证明 g y=h y。",
+        "commands": [
+          "(La:U.Lb:U.Lz:a~=b.pair (Lf:a->b,Sg:b->a,(Px:a,x=g(f x)) X (Py:b,y=f(g y))) (pr0 z) (pair (Lg:b->a,(Px:a,x=g((pr0 z) x)) X (Py:b,y=(pr0 z)(g y))) (pr0(pr0(prd1 z))) ((prd1(pr0(prd1 z))),(Ly:b.(prd1(pr1(prd1 z)) y)*(inveq(ap (pr0 z) (guideBridge a b (pr0 z) (pr0(pr0(prd1 z))) (pr0(pr1(prd1 z))) (prd1(pr0(prd1 z))) (prd1(pr1(prd1 z))) y))))))) : (Pa:U,Pb:U,(a ~= b)->(naiveqv a b))"
+        ]
+      }
+    ]
+  },
+  "1203": {
+    "insight": "依赖对 (x,u) 与 (y,v) 的第二分量可能属于不同类型。p:x=y 提供把 u 从 b x 搬到 b y 的路线。",
+    "hints": [
+      "先把两对拆开，然后对 p 作路径归纳。留下的等式是同一类型里的 u=v，对函数 t↦(x,t) 使用 ap。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttsimplEq",
+      "ttpr",
+      "ttap2",
+      "ttsimplFn",
+      "ttindeq",
+      "ttap",
+      "ttindProd",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guidePairPath",
+        "why": "先对第一分量的路径 p 归纳，再在相同的纤维里沿第二分量的等式移动，得到依赖对的路径。",
+        "commands": [
+          "guidePairPath := La:U.Lb:a->U.Lx:a.Ly:a.Lu:b x.Lp:x=y.ind_eq x (Ly:a.Lp:x=y,Pv:b y,(trans b p u)=v->pair b x u=pair b y v) (Lv:b x.Lq:u=v.ap (Lv:b x.pair b x v) q) y p"
+        ]
+      },
+      {
+        "title": "依赖对相等的充分条件",
+        "why": "依赖对 (x,u) 与 (y,v) 的第二分量可能属于不同类型。p:x=y 提供把 u 从 b x 搬到 b y 的路线。",
+        "commands": [
+          "(La:U.Lb:a->U.ind_Prod b (Lm:(Sx:a,b x),Pn:(Sx:a,b x),Pp:pr0 m=pr0 n,trans b p (prd1 m)=prd1 n->m=n) (Lx:a.Lu:b x.ind_Prod b (Ln:(Sx:a,b x),Pp:x=pr0 n,trans b p u=prd1 n->pair b x u=n) (Ly:a.Lv:b y.Lp:x=y.guidePairPath a b x y u p v))) : (Pa:U,Pb:a->U,Pm:Sx:a,b x,Pn:Sx:a,b x,Pp:pr0 m=pr0 n,trans b p (prd1 m) = (prd1 n) -> m = n)"
+        ]
+      }
+    ]
+  },
+  "1205": {
+    "insight": "把从 base 出发的路径 q 沿 p:y=z 传输，相当于在 q 的末尾接上 p。这里 q 是 base 的自反路径。",
+    "hints": [
+      "先固定起点，允许终点 y 变化。对 p:base=y 作路径归纳时只要检查 q 和 p 都是自反的情形，再将 p 取作 loop。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttap2",
+      "ttS1",
+      "ttrfl",
+      "ttindeq",
+      "ttProd",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "沿 loop 把 rfl 传输一圈",
+        "why": "把从 base 出发的路径 q 沿 p:y=z 传输，相当于在 q 的末尾接上 p。这里 q 是 base 的自反路径。",
+        "commands": [
+          "((Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,(trans (Lx:S1.base=x) p (refl base))=p) rfl y p) base loop) : (trans (Lx:S1.base=x) loop rfl = loop)"
+        ]
+      }
+    ]
+  },
+  "1206": {
+    "insight": "两个依赖对第二个分量分别是 refl base 和 loop。只比较这两个环会走进死胡同，因为第一分量也可以沿 loop 移动。",
+    "hints": [
+      "让第一分量沿 loop 从 base 回到 base。沿这条路传输 refl base 后恰好得到 loop，正好满足依赖对相等的第二项条件。"
+    ],
+    "tools": [
+      "type",
+      "ttsimplEq",
+      "ttProd",
+      "ttS1",
+      "ttEq",
+      "ttindeq",
+      "ttrfl"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "底点相同的两对能否沿 loop 相等",
+        "why": "两个依赖对第二个分量分别是 refl base 和 loop。只比较这两个环会走进死胡同，因为第一分量也可以沿 loop 移动。",
+        "commands": [
+          "((Ly:S1.Lp:base=y.ind_eq base (Ly:S1.Lp:base=y,(pair (Lx:S1.base=x) base (refl base))=(pair (Lx:S1.base=x) y p)) rfl y p) base loop) : (pair (Lx:S1.base=x) base (refl base) = pair (Lx:S1.base=x) base loop)"
+        ]
+      }
+    ]
+  },
+  "1217": {
+    "insight": "普通自然数只需一直使用后继。整数加法还要安排「加负数」的动作，可以从 x 出发按负数的大小反复取 predZ。",
+    "hints": [
+      "先造函数，再分别验证 f x (succZ y) 与 f (succZ x) y 的规律。碰到 −1 与 0 的交界时，用「先前驱再后继回到原数」来接上。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttZ",
+      "ttsimplEq",
+      "ttsuccZ",
+      "ttindnat",
+      "ttNat",
+      "ttpredZ",
+      "ttsimplFn",
+      "ttrfl",
+      "ttcompeq",
+      "ttinveq",
+      "succ_predZ",
+      "ttap2",
+      "pred_succZ",
+      "ttindeq",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "add_Z",
+        "why": "构造二元整数函数。把第二个输入 y 分成 0、正、负，分别返回 x、反复给 x 取后继、反复给 x 取前驱。",
+        "commands": [
+          "add_Z:= La:Z. ind_Z (Lx:Z.Z) a (ind_nat (Lx:nat.Z) (succZ a) (Lx:nat.Ly:Z.(succZ y))) (ind_nat (Lx:nat.Z) (predZ a) (Lx:nat.Ly:Z.(predZ y)))"
+        ]
+      },
+      {
+        "title": "构造整数加法",
+        "why": "普通自然数只需一直使用后继。整数加法还要安排「加负数」的动作，可以从 x 出发按负数的大小反复取 predZ。",
+        "commands": [
+          "(pair (λf:(Z→(Z→Z)).(Πx:Z,(Πy:Z,(((f x (succZ y))=(succZ (f x y)))×((f (succZ x) y)=(succZ (f x y))))))) add_Z (λx:Z.(λy:Z.((ind_Z (λy:Z.((add_Z x (succZ y))=(succZ (add_Z x y)))) rfl (λy':nat.rfl) (λy':nat.ind_nat (λy':nat.((add_Z x (succZ (neg y')))=(succZ (add_Z x (neg y'))))) (rfl▪(inveq (succ_predZ x))) (λy'':nat.(λy'_:((add_Z x (succZ (neg y'')))=(succZ (add_Z x (neg y'')))).(rfl▪(inveq (succ_predZ (ind_nat (λx:nat.Z) (predZ x) (λx:nat.predZ) y'')))))) y') y),(ind_Z (λy:Z.((add_Z (succZ x) y)=(succZ (add_Z x y)))) rfl (λy':nat.ind_nat (λy':nat.((ind_nat (λx:nat.Z) (succZ (ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) x)) (λx:nat.succZ) y')=(ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) (ind_nat (λx:nat.Z) (succZ x) (λx:nat.succZ) y')))) rfl (λy'':nat.(λy'_:((ind_nat (λx:nat.Z) (succZ (ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) x)) (λx:nat.succZ) y'')=(ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx':Z.neg h))) (ind_nat (λx:nat.Z) (succZ x) (λx:nat.succZ) y''))).trans (λx':Z.((succZ x')=(ind_Z (λh:Z.Z) (pos 0) (λh:nat.pos (succ h)) (ind_nat (λh:nat.Z) 0Z (λh:nat.(λx'':Z.neg h))) (succZ (ind_nat (λx:nat.Z) (succZ x) (λx:nat.succZ) y''))))) (inveq y'_) rfl)) y') (λy':nat.ind_nat (λy':nat.((add_Z (succZ x) (neg y'))=(succZ (add_Z x (neg y'))))) ((pred_succZ x)▪(rfl▪(inveq (succ_predZ x)))) (λy'':nat.(λy'_:((add_Z (succZ x) (neg y''))=(succZ (add_Z x (neg y'')))).ind_eq (add_Z (succZ x) (neg y'')) (λy:Z.(λy'_:((add_Z (succZ x) (neg y''))=y).((add_Z (succZ x) (neg (succ y'')))=(succZ (add_Z x (neg (succ y''))))))) (trans (λx':Z.((predZ (ind_nat (λx:nat.Z) x' (λx:nat.predZ) y''))=(succZ (predZ (ind_nat (λx:nat.Z) (predZ x) (λx:nat.predZ) y''))))) (inveq (pred_succZ x)) ((ind_nat (λy'':nat.((predZ (ind_nat (λx'':nat.Z) x (λx'':nat.predZ) y''))=(ind_nat (λx':nat.Z) (predZ x) (λx':nat.predZ) y''))) rfl (λy''':nat.(λy''_:((predZ (ind_nat (λx'':nat.Z) x (λx'':nat.predZ) y'''))=(ind_nat (λx':nat.Z) (predZ x) (λx':nat.predZ) y''')).trans (λx':Z.((predZ x')=(predZ (ind_nat (λx'':nat.Z) (predZ x) (λx'':nat.predZ) y''')))) (inveq y''_) rfl)) y'')▪(inveq (succ_predZ (ind_nat (λx':nat.Z) (predZ x) (λx':nat.predZ) y''))))) (succZ (add_Z x (neg y''))) y'_)) y') y))))):(Σf:(Z→(Z→Z)),(Πx:Z,(Πy:Z,(((f x (succZ y))=(succZ (f x y)))×((f (succZ x) y)=(succZ (f x y)))))))"
+        ]
+      }
+    ]
+  },
+  "1219": {
+    "insight": "neg n 表示 −(n+1)，pos n 表示 n+1。因此 neg 2 加 pos 0 是 −3+1=−2。",
+    "hints": [
+      "要交的是自然数索引 1。把见证代入等式后，neg 1 与右端都能计算为同一整数。"
+    ],
+    "tools": [
+      "type",
+      "ttProd",
+      "ttNat",
+      "ttsimplEq",
+      "ttZ",
+      "ttaddZ",
+      "ttrfl",
+      "ttEq",
+      "ttindnat",
+      "ttsuccZ",
+      "ttpredZ"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "读出和的负构造子",
+        "why": "neg n 表示 −(n+1)，pos n 表示 n+1。因此 neg 2 加 pos 0 是 −3+1=−2。",
+        "commands": [
+          "(pair (Lx:nat,neg x = addZ (neg 2) (pos 0)) 1 rfl) : (Sx:nat, neg x = addZ (neg 2) (pos 0))"
+        ]
+      }
+    ]
+  },
+  "1220": {
+    "insight": "加法按第二个参数定义。看到 addZ x 0Z，即使不知道 x 是哪个整数，零分支也会直接返回 x。",
+    "hints": [
+      "此处不必对 x 分情况。两端已经按定义相等，给 refl x。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttrfl",
+      "ttProd",
+      "ttEq",
+      "ttindnat",
+      "ttNat",
+      "ttsuccZ",
+      "ttpredZ"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "整数的右零加法",
+        "why": "加法按第二个参数定义。看到 addZ x 0Z，即使不知道 x 是哪个整数，零分支也会直接返回 x。",
+        "commands": [
+          "(λx:Z.rfl):(Πx:Z,((addZ x 0Z)=x))"
+        ]
+      }
+    ]
+  },
+  "1221": {
+    "insight": "在 addZ 0Z x 中，负责决定递归分支的是未知的 x。先把 x 分为 0Z、pos n、neg n。",
+    "hints": [
+      "对 pos n 的 n 归纳时，向外提一次 succZ；对 neg n 每步提一次 predZ。n=0 分别代表 1 和 −1。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttap2",
+      "ttsuccZ",
+      "ttinveq",
+      "ttpredZ",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "整数的左零加法",
+        "why": "在 addZ 0Z x 中，负责决定递归分支的是未知的 x。先把 x 分为 0Z、pos n、neg n。",
+        "commands": [
+          "addZ_0_x:=(λx:Z.ind_Z (λx:Z.((addZ 0Z x)=x)) rfl (λx:nat.ind_nat (λx:nat.((addZ 0Z (pos x))=(pos x))) rfl (λx:nat.(λx_:((addZ 0Z (pos x))=(pos x)).trans (λx':Z.((succZ x')=(pos (succ x)))) (inveq x_) rfl)) x) (λx:nat.ind_nat (λx:nat.((addZ 0Z (neg x))=(neg x))) rfl (λx:nat.(λx_:((addZ 0Z (neg x))=(neg x)).trans (λx':Z.((predZ x')=(neg (succ x)))) (inveq x_) rfl)) x) x):(Πx:Z,((addZ 0Z x)=x))"
+        ]
+      }
+    ]
+  },
+  "1222": {
+    "insight": "第二个参数增加 1 与加完后增加 1，唯一区别出在负数向零移动时。",
+    "hints": [
+      "先按 y 的符号拆。y=neg 0 就是 −1，succZ y=0Z。右边留下 succZ(predZ x)，需用 succ_predZ x。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttsuccZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttcompeq",
+      "ttinveq",
+      "succ_predZ",
+      "ttEq",
+      "ttpredZ"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "加数取后继",
+        "why": "第二个参数增加 1 与加完后增加 1，唯一区别出在负数向零移动时。",
+        "commands": [
+          "addZ_a_sr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ x (succZ y))=(succZ (addZ x y)))) rfl (λy':nat.rfl) (λy':nat.ind_nat (λy':nat.((addZ x (succZ (neg y')))=(succZ (addZ x (neg y'))))) (rfl▪(inveq (succ_predZ x))) (λy'':nat.(λy'_:((addZ x (succZ (neg y'')))=(succZ (addZ x (neg y'')))).(rfl▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ x (succZ y))=(succZ (addZ x y)))))"
+        ]
+      }
+    ]
+  },
+  "1223": {
+    "insight": "把后继从第一个参数移到整个和的外面，不能靠展开第一个参数实现。让第二个参数 y 决定归纳。",
+    "hints": [
+      "若 y 为负数，递归每步都会取 predZ。需要跨过 succZ 与 predZ 的次序时，分别用 pred_succZ 和 succ_predZ 消去相邻的两步。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttsuccZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttap2",
+      "ttinveq",
+      "ttcompeq",
+      "pred_succZ",
+      "succ_predZ",
+      "ttpredZ",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "被加数取后继",
+        "why": "把后继从第一个参数移到整个和的外面，不能靠展开第一个参数实现。让第二个参数 y 决定归纳。",
+        "commands": [
+          "addZ_a_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (succZ x) y)=(succZ (addZ x y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (pos y'))=(succZ (addZ x (pos y'))))) rfl (λy'':nat.(λy'_:((addZ (succZ x) (pos y''))=(succZ (addZ x (pos y'')))).trans (λx':Z.((succZ x')=(succZ (succZ (addZ x (pos y'')))))) (inveq y'_) rfl)) y') (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (neg y'))=(succZ (addZ x (neg y'))))) ((pred_succZ x)▪(rfl▪(inveq (succ_predZ x)))) (λy'':nat.(λy'_:((addZ (succZ x) (neg y''))=(succZ (addZ x (neg y'')))).((trans (λx':Z.((predZ x')=(addZ x (neg y'')))) (inveq y'_) ((pred_succZ (addZ x (neg y'')))▪rfl))▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ (succZ x) y)=(succZ (addZ x y)))))"
+        ]
+      }
+    ]
+  },
+  "1224": {
+    "insight": "x 与 negZ x 幅度相同。把幅度从 n 增到 n+1，正数一侧多走一步，负数一侧也多退一步。",
+    "hints": [
+      "把两步移到加法外面，让 pred_succZ 或 succ_predZ 消去，再用较小幅度的归纳假设。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttnegZ",
+      "ttsuccZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttap2",
+      "ttinveq",
+      "ttcompeq",
+      "pred_succZ",
+      "succ_predZ",
+      "ttpredZ",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "addZ_a_s",
+        "why": "证明 (x+1)+y=(x+y)+1。对 y 的符号分类，再对幅度归纳；负分支用前驱、后继相消。",
+        "commands": [
+          "addZ_a_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (succZ x) y)=(succZ (addZ x y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (pos y'))=(succZ (addZ x (pos y'))))) rfl (λy'':nat.(λy'_:((addZ (succZ x) (pos y''))=(succZ (addZ x (pos y'')))).trans (λx':Z.((succZ x')=(succZ (succZ (addZ x (pos y'')))))) (inveq y'_) rfl)) y') (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (neg y'))=(succZ (addZ x (neg y'))))) ((pred_succZ x)▪(rfl▪(inveq (succ_predZ x)))) (λy'':nat.(λy'_:((addZ (succZ x) (neg y''))=(succZ (addZ x (neg y'')))).((trans (λx':Z.((predZ x')=(addZ x (neg y'')))) (inveq y'_) ((pred_succZ (addZ x (neg y'')))▪rfl))▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ (succZ x) y)=(succZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_5",
+        "why": "把上一条后继规律的第一个参数取作 pos x，供正数分支使用。",
+        "commands": [
+          "addZ_s_5:=Lx:nat.Ly:Z.addZ_a_s (pos x) y"
+        ]
+      },
+      {
+        "title": "addZ_a_snr",
+        "why": "证明先给 −x 取前驱再加 y，等于算完 (−x)+y 再取前驱。按 y 分类并检查跨 0 的一步。",
+        "commands": [
+          "addZ_a_snr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (pos y'))=(predZ (addZ (negZ x) (pos y'))))) (((succ_predZ (negZ x))▪rfl)▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (pos y''))=(predZ (addZ (negZ x) (pos y'')))).((trans (λx':Z.((succZ x')=(addZ (negZ x) (pos y'')))) (inveq y'_) ((succ_predZ (addZ (negZ x) (pos y'')))▪rfl))▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (neg y'))=(predZ (addZ (negZ x) (neg y'))))) rfl (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (neg y''))=(predZ (addZ (negZ x) (neg y'')))).trans (λx':Z.((predZ x')=(predZ (predZ (addZ (negZ x) (neg y'')))))) (inveq y'_) rfl)) y') y)):(Πx:Z,(Πy:Z,((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_6",
+        "why": "在前驱规律中令 x 为 pos x。由于 negZ(pos x)=neg x，左端正好出现负数的构造形式。",
+        "commands": [
+          "addZ_s_6:=Lx:nat.Ly:Z.addZ_a_snr (pos x) y"
+        ]
+      },
+      {
+        "title": "向右加上相反数",
+        "why": "x 与 negZ x 幅度相同。把幅度从 n 增到 n+1，正数一侧多走一步，负数一侧也多退一步。",
+        "commands": [
+          "addZ_x_neg:=(λx:Z.ind_Z (λx:Z.((addZ x (negZ x))=0Z)) rfl (λx:nat.ind_nat (λx:nat.((addZ (pos x) (neg x))=0Z)) rfl (λx:nat.(λx_:((addZ (pos x) (neg x))=0Z).((trans (λx':Z.((predZ x')=(addZ (pos x) (neg x)))) (inveq (addZ_s_5 x (neg x))) ((pred_succZ (addZ (pos x) (neg x)))▪rfl))▪x_))) x) (λx:nat.ind_nat (λx:nat.((addZ (neg x) (pos x))=0Z)) rfl (λx:nat.(λx_:((addZ (neg x) (pos x))=0Z).((trans (λx':Z.((succZ x')=(addZ (neg x) (pos x)))) (inveq (addZ_s_6 x (pos x))) ((succ_predZ (addZ (neg x) (pos x)))▪rfl))▪x_))) x) x):(Πx:Z,((addZ x (negZ x))=0Z))"
+        ]
+      }
+    ]
+  },
+  "1226": {
+    "insight": "已经知道 x+(-x)=0。若手中也有加法交换律，只需把 (-x)+x 的两项交换一次。",
+    "hints": [
+      "交换律实例取 (negZ x,x)。第一条路径的终点会是 addZ x (negZ x)，正好接上右侧相消律。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttnegZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttap2",
+      "ttsuccZ",
+      "ttinveq",
+      "ttpredZ",
+      "ttcompeq",
+      "pred_succZ",
+      "succ_predZ",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "addZ_0_x",
+        "why": "对 x 的符号分类，证明 0Z+x=x。正、负分支分别用后继、前驱推进幅度。",
+        "commands": [
+          "addZ_0_x:=(λx:Z.ind_Z (λx:Z.((addZ 0Z x)=x)) rfl (λx:nat.ind_nat (λx:nat.((addZ 0Z (pos x))=(pos x))) rfl (λx:nat.(λx_:((addZ 0Z (pos x))=(pos x)).trans (λx':Z.((succZ x')=(pos (succ x)))) (inveq x_) rfl)) x) (λx:nat.ind_nat (λx:nat.((addZ 0Z (neg x))=(neg x))) rfl (λx:nat.(λx_:((addZ 0Z (neg x))=(neg x)).trans (λx':Z.((predZ x')=(neg (succ x)))) (inveq x_) rfl)) x) x):(Πx:Z,((addZ 0Z x)=x))"
+        ]
+      },
+      {
+        "title": "addZ_a_s",
+        "why": "证明 (x+1)+y=(x+y)+1。对 y 的符号分类，再对幅度归纳；负分支用前驱、后继相消。",
+        "commands": [
+          "addZ_a_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (succZ x) y)=(succZ (addZ x y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (pos y'))=(succZ (addZ x (pos y'))))) rfl (λy'':nat.(λy'_:((addZ (succZ x) (pos y''))=(succZ (addZ x (pos y'')))).trans (λx':Z.((succZ x')=(succZ (succZ (addZ x (pos y'')))))) (inveq y'_) rfl)) y') (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (neg y'))=(succZ (addZ x (neg y'))))) ((pred_succZ x)▪(rfl▪(inveq (succ_predZ x)))) (λy'':nat.(λy'_:((addZ (succZ x) (neg y''))=(succZ (addZ x (neg y'')))).((trans (λx':Z.((predZ x')=(addZ x (neg y'')))) (inveq y'_) ((pred_succZ (addZ x (neg y'')))▪rfl))▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ (succZ x) y)=(succZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_2",
+        "why": "在 (pos x,pos y) 处倒用第一参数的后继规律，把外侧的 succZ 放回左加数。",
+        "commands": [
+          "addZ_s_2:=Lx:nat.Ly:nat. inveq(addZ_a_s (pos x) (pos y))"
+        ]
+      },
+      {
+        "title": "addZ_s_21",
+        "why": "在 (pos x,neg y) 处倒用后继规律，处理左加数为正、右加数为负的一支。",
+        "commands": [
+          "addZ_s_21:=Lx:nat.Ly:nat. inveq(addZ_a_s (pos x) (neg y))"
+        ]
+      },
+      {
+        "title": "addZ_a_snr",
+        "why": "证明先给 −x 取前驱再加 y，等于算完 (−x)+y 再取前驱。按 y 分类并检查跨 0 的一步。",
+        "commands": [
+          "addZ_a_snr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (pos y'))=(predZ (addZ (negZ x) (pos y'))))) (((succ_predZ (negZ x))▪rfl)▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (pos y''))=(predZ (addZ (negZ x) (pos y'')))).((trans (λx':Z.((succZ x')=(addZ (negZ x) (pos y'')))) (inveq y'_) ((succ_predZ (addZ (negZ x) (pos y'')))▪rfl))▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (neg y'))=(predZ (addZ (negZ x) (neg y'))))) rfl (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (neg y''))=(predZ (addZ (negZ x) (neg y'')))).trans (λx':Z.((predZ x')=(predZ (predZ (addZ (negZ x) (neg y'')))))) (inveq y'_) rfl)) y') y)):(Πx:Z,(Πy:Z,((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_4",
+        "why": "将负数第一参数的前驱规律倒过来用，把 predZ 从整个和移回负的左加数。",
+        "commands": [
+          "addZ_s_4:=Lx:nat.Ly:Z.inveq (addZ_a_snr (pos x) y)"
+        ]
+      },
+      {
+        "title": "addZ_s",
+        "why": "证明 x+y=y+x。沿 y 的正、负两侧归纳，用零作起点，将右边第一参数的后继或前驱移到和的外面。",
+        "commands": [
+          "addZ_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ x y)=(addZ y x))) (rfl▪(inveq (addZ_0_x x))) (λy':nat.ind_Z (λx:Z.((addZ x (pos y'))=(addZ (pos y') x))) (ind_nat (λy':nat.((addZ 0Z (pos y'))=(pos y'))) rfl (λy':nat.(λy'_:((addZ 0Z (pos y'))=(pos y')).trans (λx:Z.((succZ x)=(pos (succ y')))) (inveq y'_) rfl)) y') (λx:nat.ind_nat (λy':nat.((addZ (pos x) (pos y'))=(addZ (pos y') (pos x)))) (ind_nat (λx:nat.((pos (succ x))=(addZ (pos 0) (pos x)))) rfl (λx:nat.(λx_:((pos (succ x))=(addZ (pos 0) (pos x))).trans (λx':Z.((pos (succ (succ x)))=(succZ x'))) x_ rfl)) x) (λy'':nat.(λy'_:((addZ (pos x) (pos y''))=(addZ (pos y'') (pos x))).trans (λx':Z.((succZ x')=(addZ (pos (succ y'')) (pos x)))) (inveq y'_) ((addZ_s_2 y'' x)▪rfl))) y') (λx:nat.ind_nat (λy':nat.((addZ (neg x) (pos y'))=(addZ (pos y') (neg x)))) (ind_nat (λx:nat.((succZ (neg x))=(addZ (pos 0) (neg x)))) rfl (λx:nat.(λx_:((succZ (neg x))=(addZ (pos 0) (neg x))).trans (λx':Z.((neg x)=(predZ x'))) x_ (rfl▪(inveq (pred_succZ (neg x)))))) x) (λy'':nat.(λy'_:((addZ (neg x) (pos y''))=(addZ (pos y'') (neg x))).trans (λx':Z.((succZ x')=(addZ (pos (succ y'')) (neg x)))) (inveq y'_) ((addZ_s_21 y'' x)▪rfl))) y') x) (λy':nat.ind_nat (λy':nat.((addZ x (neg y'))=(addZ (neg y') x))) (ind_Z (λx:Z.((predZ x)=(addZ (neg 0) x))) rfl (λx:nat.ind_nat (λx:nat.((predZ (pos x))=(addZ (neg 0) (pos x)))) rfl (λx:nat.(λx_:((predZ (pos x))=(addZ (neg 0) (pos x))).trans (λx':Z.((pos x)=(succZ x'))) x_ (rfl▪(inveq (succ_predZ (pos x)))))) x) (λx:nat.ind_nat (λx:nat.((neg (succ x))=(addZ (neg 0) (neg x)))) rfl (λx:nat.(λx_:((neg (succ x))=(addZ (neg 0) (neg x))).trans (λx':Z.((neg (succ (succ x)))=(predZ x'))) x_ rfl)) x) x) (λy'':nat.(λy'_:((addZ x (neg y''))=(addZ (neg y'') x)).trans (λx':Z.((predZ x')=(addZ (neg (succ y'')) x))) (inveq y'_) ((addZ_s_4 y'' x)▪rfl))) y') y)):(Πx:Z,(Πy:Z,((addZ x y)=(addZ y x))))"
+        ]
+      },
+      {
+        "title": "addZ_s_5",
+        "why": "把上一条后继规律的第一个参数取作 pos x，供正数分支使用。",
+        "commands": [
+          "addZ_s_5:=Lx:nat.Ly:Z.addZ_a_s (pos x) y"
+        ]
+      },
+      {
+        "title": "addZ_s_6",
+        "why": "在前驱规律中令 x 为 pos x。由于 negZ(pos x)=neg x，左端正好出现负数的构造形式。",
+        "commands": [
+          "addZ_s_6:=Lx:nat.Ly:Z.addZ_a_snr (pos x) y"
+        ]
+      },
+      {
+        "title": "addZ_x_neg",
+        "why": "证明 x+(-x)=0。每次递推多出来的正、负各一步在和的外面相消，剩下较小幅度的等式。",
+        "commands": [
+          "addZ_x_neg:=(λx:Z.ind_Z (λx:Z.((addZ x (negZ x))=0Z)) rfl (λx:nat.ind_nat (λx:nat.((addZ (pos x) (neg x))=0Z)) rfl (λx:nat.(λx_:((addZ (pos x) (neg x))=0Z).((trans (λx':Z.((predZ x')=(addZ (pos x) (neg x)))) (inveq (addZ_s_5 x (neg x))) ((pred_succZ (addZ (pos x) (neg x)))▪rfl))▪x_))) x) (λx:nat.ind_nat (λx:nat.((addZ (neg x) (pos x))=0Z)) rfl (λx:nat.(λx_:((addZ (neg x) (pos x))=0Z).((trans (λx':Z.((succZ x')=(addZ (neg x) (pos x)))) (inveq (addZ_s_6 x (pos x))) ((succ_predZ (addZ (neg x) (pos x)))▪rfl))▪x_))) x) x):(Πx:Z,((addZ x (negZ x))=0Z))"
+        ]
+      },
+      {
+        "title": "向左加上相反数",
+        "why": "已经知道 x+(-x)=0。若手中也有加法交换律，只需把 (-x)+x 的两项交换一次。",
+        "commands": [
+          "addZ_neg_x:=(λx:Z.((addZ_s (negZ x) x)▪((addZ_x_neg x)▪rfl))):(Πx:Z,((addZ (negZ x) x)=0Z))"
+        ]
+      }
+    ]
+  },
+  "1228": {
+    "insight": "要证 x+y=y+x，可以固定 x，沿 y 从 0 分别向正负两边走。左右的 y 却分别落在加法的第二和第一参数。",
+    "hints": [
+      "零分支要用 0+x=x。向上一步时，用「第一参数取后继」的引理处理右端；向下时用前驱版本处理右端。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttap2",
+      "ttsuccZ",
+      "ttinveq",
+      "ttpredZ",
+      "ttcompeq",
+      "pred_succZ",
+      "succ_predZ",
+      "ttnegZ",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "addZ_0_x",
+        "why": "对 x 的符号分类，证明 0Z+x=x。正、负分支分别用后继、前驱推进幅度。",
+        "commands": [
+          "addZ_0_x:=(λx:Z.ind_Z (λx:Z.((addZ 0Z x)=x)) rfl (λx:nat.ind_nat (λx:nat.((addZ 0Z (pos x))=(pos x))) rfl (λx:nat.(λx_:((addZ 0Z (pos x))=(pos x)).trans (λx':Z.((succZ x')=(pos (succ x)))) (inveq x_) rfl)) x) (λx:nat.ind_nat (λx:nat.((addZ 0Z (neg x))=(neg x))) rfl (λx:nat.(λx_:((addZ 0Z (neg x))=(neg x)).trans (λx':Z.((predZ x')=(neg (succ x)))) (inveq x_) rfl)) x) x):(Πx:Z,((addZ 0Z x)=x))"
+        ]
+      },
+      {
+        "title": "addZ_a_s",
+        "why": "证明 (x+1)+y=(x+y)+1。对 y 的符号分类，再对幅度归纳；负分支用前驱、后继相消。",
+        "commands": [
+          "addZ_a_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (succZ x) y)=(succZ (addZ x y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (pos y'))=(succZ (addZ x (pos y'))))) rfl (λy'':nat.(λy'_:((addZ (succZ x) (pos y''))=(succZ (addZ x (pos y'')))).trans (λx':Z.((succZ x')=(succZ (succZ (addZ x (pos y'')))))) (inveq y'_) rfl)) y') (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (neg y'))=(succZ (addZ x (neg y'))))) ((pred_succZ x)▪(rfl▪(inveq (succ_predZ x)))) (λy'':nat.(λy'_:((addZ (succZ x) (neg y''))=(succZ (addZ x (neg y'')))).((trans (λx':Z.((predZ x')=(addZ x (neg y'')))) (inveq y'_) ((pred_succZ (addZ x (neg y'')))▪rfl))▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ (succZ x) y)=(succZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_2",
+        "why": "在 (pos x,pos y) 处倒用第一参数的后继规律，把外侧的 succZ 放回左加数。",
+        "commands": [
+          "addZ_s_2:=Lx:nat.Ly:nat. inveq(addZ_a_s (pos x) (pos y))"
+        ]
+      },
+      {
+        "title": "addZ_s_21",
+        "why": "在 (pos x,neg y) 处倒用后继规律，处理左加数为正、右加数为负的一支。",
+        "commands": [
+          "addZ_s_21:=Lx:nat.Ly:nat. inveq(addZ_a_s (pos x) (neg y))"
+        ]
+      },
+      {
+        "title": "addZ_a_snr",
+        "why": "证明先给 −x 取前驱再加 y，等于算完 (−x)+y 再取前驱。按 y 分类并检查跨 0 的一步。",
+        "commands": [
+          "addZ_a_snr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (pos y'))=(predZ (addZ (negZ x) (pos y'))))) (((succ_predZ (negZ x))▪rfl)▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (pos y''))=(predZ (addZ (negZ x) (pos y'')))).((trans (λx':Z.((succZ x')=(addZ (negZ x) (pos y'')))) (inveq y'_) ((succ_predZ (addZ (negZ x) (pos y'')))▪rfl))▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (neg y'))=(predZ (addZ (negZ x) (neg y'))))) rfl (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (neg y''))=(predZ (addZ (negZ x) (neg y'')))).trans (λx':Z.((predZ x')=(predZ (predZ (addZ (negZ x) (neg y'')))))) (inveq y'_) rfl)) y') y)):(Πx:Z,(Πy:Z,((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_4",
+        "why": "将负数第一参数的前驱规律倒过来用，把 predZ 从整个和移回负的左加数。",
+        "commands": [
+          "addZ_s_4:=Lx:nat.Ly:Z.inveq (addZ_a_snr (pos x) y)"
+        ]
+      },
+      {
+        "title": "整数加法交换",
+        "why": "要证 x+y=y+x，可以固定 x，沿 y 从 0 分别向正负两边走。左右的 y 却分别落在加法的第二和第一参数。",
+        "commands": [
+          "addZ_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ x y)=(addZ y x))) (rfl▪(inveq (addZ_0_x x))) (λy':nat.ind_Z (λx:Z.((addZ x (pos y'))=(addZ (pos y') x))) (ind_nat (λy':nat.((addZ 0Z (pos y'))=(pos y'))) rfl (λy':nat.(λy'_:((addZ 0Z (pos y'))=(pos y')).trans (λx:Z.((succZ x)=(pos (succ y')))) (inveq y'_) rfl)) y') (λx:nat.ind_nat (λy':nat.((addZ (pos x) (pos y'))=(addZ (pos y') (pos x)))) (ind_nat (λx:nat.((pos (succ x))=(addZ (pos 0) (pos x)))) rfl (λx:nat.(λx_:((pos (succ x))=(addZ (pos 0) (pos x))).trans (λx':Z.((pos (succ (succ x)))=(succZ x'))) x_ rfl)) x) (λy'':nat.(λy'_:((addZ (pos x) (pos y''))=(addZ (pos y'') (pos x))).trans (λx':Z.((succZ x')=(addZ (pos (succ y'')) (pos x)))) (inveq y'_) ((addZ_s_2 y'' x)▪rfl))) y') (λx:nat.ind_nat (λy':nat.((addZ (neg x) (pos y'))=(addZ (pos y') (neg x)))) (ind_nat (λx:nat.((succZ (neg x))=(addZ (pos 0) (neg x)))) rfl (λx:nat.(λx_:((succZ (neg x))=(addZ (pos 0) (neg x))).trans (λx':Z.((neg x)=(predZ x'))) x_ (rfl▪(inveq (pred_succZ (neg x)))))) x) (λy'':nat.(λy'_:((addZ (neg x) (pos y''))=(addZ (pos y'') (neg x))).trans (λx':Z.((succZ x')=(addZ (pos (succ y'')) (neg x)))) (inveq y'_) ((addZ_s_21 y'' x)▪rfl))) y') x) (λy':nat.ind_nat (λy':nat.((addZ x (neg y'))=(addZ (neg y') x))) (ind_Z (λx:Z.((predZ x)=(addZ (neg 0) x))) rfl (λx:nat.ind_nat (λx:nat.((predZ (pos x))=(addZ (neg 0) (pos x)))) rfl (λx:nat.(λx_:((predZ (pos x))=(addZ (neg 0) (pos x))).trans (λx':Z.((pos x)=(succZ x'))) x_ (rfl▪(inveq (succ_predZ (pos x)))))) x) (λx:nat.ind_nat (λx:nat.((neg (succ x))=(addZ (neg 0) (neg x)))) rfl (λx:nat.(λx_:((neg (succ x))=(addZ (neg 0) (neg x))).trans (λx':Z.((neg (succ (succ x)))=(predZ x'))) x_ rfl)) x) x) (λy'':nat.(λy'_:((addZ x (neg y''))=(addZ (neg y'') x)).trans (λx':Z.((predZ x')=(addZ (neg (succ y'')) x))) (inveq y'_) ((addZ_s_4 y'' x)▪rfl))) y') y)):(Πx:Z,(Πy:Z,((addZ x y)=(addZ y x))))"
+        ]
+      }
+    ]
+  },
+  "1229": {
+    "insight": "leZ x y 允许交 x=y，或者一个自然数 k 证明 x+pos k=y。x 非负时绝对值就是 x，负数时要给出实际差距。",
+    "hints": [
+      "若 x=neg n，绝对值是 pos n，两端相差 2(n+1)。pos k 表示 k+1，因此取 k=2n+1，然后对 n 归纳验证加法等式。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttleZ",
+      "ttabsZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttpredZ",
+      "ttnegZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttcompeq",
+      "succ_predZ",
+      "ttinveq",
+      "pred_succZ",
+      "ttap2",
+      "ttsuccZ",
+      "ttadd",
+      "ttSum",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "addZ_a_snr",
+        "why": "证明先给 −x 取前驱再加 y，等于算完 (−x)+y 再取前驱。按 y 分类并检查跨 0 的一步。",
+        "commands": [
+          "addZ_a_snr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (pos y'))=(predZ (addZ (negZ x) (pos y'))))) (((succ_predZ (negZ x))▪rfl)▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (pos y''))=(predZ (addZ (negZ x) (pos y'')))).((trans (λx':Z.((succZ x')=(addZ (negZ x) (pos y'')))) (inveq y'_) ((succ_predZ (addZ (negZ x) (pos y'')))▪rfl))▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (neg y'))=(predZ (addZ (negZ x) (neg y'))))) rfl (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (neg y''))=(predZ (addZ (negZ x) (neg y'')))).trans (λx':Z.((predZ x')=(predZ (predZ (addZ (negZ x) (neg y'')))))) (inveq y'_) rfl)) y') y)):(Πx:Z,(Πy:Z,((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_11",
+        "why": "倒用前驱规律，把外侧的 predZ 放回第一个负加数，以便改写绝对值分支中的和。",
+        "commands": [
+          "addZ_s_11:=Lx:nat.Ly:Z.inveq (addZ_a_snr (pos x) y)"
+        ]
+      },
+      {
+        "title": "add_succ",
+        "why": "对 y 归纳，证明自然数 add(succ x) y=succ(add x y)。这里需移动的是递归参数以外的那个后继。",
+        "commands": [
+          "add_succ:=(λx:nat.(λy:nat.ind_nat (λy:nat.((add (succ x) y)=(succ (add x y)))) rfl (λy':nat.(λy_:((add (succ x) y')=(succ (add x y'))).trans (λx':nat.((succ x')=(succ (succ (add x y'))))) (inveq y_) rfl)) y)):(Πx:nat,(Πy:nat,((add (succ x) y)=(succ (add x y)))))"
+        ]
+      },
+      {
+        "title": "原数不大于绝对值",
+        "why": "leZ x y 允许交 x=y，或者一个自然数 k 证明 x+pos k=y。x 非负时绝对值就是 x，负数时要给出实际差距。",
+        "commands": [
+          "(λx:Z.ind_Z (λx:Z.leZ x (absZ x)) (inl rfl) (λx:nat.ind_nat (λx:nat.leZ (pos x) (pos x)) (inl rfl) (λx:nat.(λx_:leZ (pos x) (pos x).inl rfl)) x) (λx:nat.inr (pair (λz:nat.((addZ (neg x) (pos z))=(pos x))) (succ (add x x)) (ind_nat (λx:nat.((addZ (neg x) (pos (succ (add x x))))=(pos x))) rfl (λx:nat.(λx_:((succZ (addZ (neg x) (pos (add x x))))=(pos x)).trans (λx':Z.((succZ (succZ x'))=(pos (succ x)))) (addZ_s_11 x (pos (add (succ x) x))) (trans (λx':Z.((succZ x')=(pos (succ x)))) (inveq (succ_predZ (addZ (neg x) (pos (add (succ x) x))))) (trans (λx':nat.((succZ (addZ (neg x) (pos x')))=(pos (succ x)))) (inveq (add_succ x x)) (trans (λx':Z.((succZ x')=(pos (succ x)))) (inveq x_) rfl))))) x))) x):(Πx:Z,leZ x (absZ x))"
+        ]
+      }
+    ]
+  },
+  "1230": {
+    "insight": "平方非负的关键是把「严格为正」的证据留下来。证 mulZ (neg a) (neg b)=pos k 时，k 也得随递归一起算出来。",
+    "hints": [
+      "正正和负负分别归纳第二个因子的大小。递归后只需给正积再加一个正数；若 z=pos k，差值见证 k 就证明 0≤z。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttleZ",
+      "ttmulZ",
+      "ttNat",
+      "ttindnat",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttadd",
+      "ttrfl",
+      "ttap",
+      "ttsuccZ",
+      "ttProd",
+      "ttpr",
+      "ttcompeq",
+      "ttSum",
+      "ttinveq",
+      "ttsimplFn",
+      "ttEq",
+      "ttnegZ",
+      "ttpredZ"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guidePosAdd",
+        "why": "两个正整数的和仍为正数。对第二个索引 k 归纳，算出结果标签的索引为 add (succ m) k。",
+        "commands": [
+          "guidePosAdd := Lm:nat.ind_nat (Lk:nat,addZ (pos m) (pos k)=pos(add(succ m) k)) rfl (Lk:nat.Lh:addZ (pos m)(pos k)=pos(add(succ m) k).ap succZ h)"
+        ]
+      },
+      {
+        "title": "guideProdPlus",
+        "why": "归纳正因子的大小，计算正正之积的正数索引。每步把上次的正积与正数相加。",
+        "commands": [
+          "guideProdPlus := La:nat.ind_nat (Lb:nat,Sz:nat,mulZ (pos a) (pos b)=pos z) (pair (Lz:nat,mulZ (pos a) (pos 0)=pos z) a rfl) (Lb:nat.Lw:(Sz:nat,mulZ (pos a) (pos b)=pos z).pair (Lz:nat,mulZ (pos a) (pos (succ b))=pos z) (add (succ (pr0 w)) a) ((ap (Lt:Z.addZ t (pos a)) (prd1 w))*(guidePosAdd (pr0 w) a)))"
+        ]
+      },
+      {
+        "title": "guideProdMinus",
+        "why": "负负相乘时第二个因子每再退一步，乘积要加上第一个负因子的相反数；这个相反数为正。",
+        "commands": [
+          "guideProdMinus := La:nat.ind_nat (Lb:nat,Sz:nat,mulZ (neg a) (neg b)=pos z) (pair (Lz:nat,mulZ (neg a) (neg 0)=pos z) a rfl) (Lb:nat.Lw:(Sz:nat,mulZ (neg a) (neg b)=pos z).pair (Lz:nat,mulZ (neg a) (neg (succ b))=pos z) (add (succ (pr0 w)) a) ((ap (Lt:Z.addZ t (pos a)) (prd1 w))*(guidePosAdd (pr0 w) a)))"
+        ]
+      },
+      {
+        "title": "guideZeroPos",
+        "why": "证明从 0Z 加 pos k 正好到达 pos k。对 k 归纳，递推使用 succZ。",
+        "commands": [
+          "guideZeroPos := ind_nat (Lk:nat,addZ 0Z (pos k)=pos k) rfl (Lk:nat.Lh:addZ 0Z(pos k)=pos k.ap succZ h)"
+        ]
+      },
+      {
+        "title": "guideNonneg",
+        "why": "把 z=pos k 的证据改成 0≤z。选 k 作为正差的索引，先算出 0+pos k=pos k，再接到 z。",
+        "commands": [
+          "guideNonneg := (Lz:Z.Lw:(Sp:nat,z=pos p).inr (pair (Lk:nat,addZ 0Z (pos k)=z) (pr0 w) ((guideZeroPos (pr0 w))*(inveq(prd1 w))))) : Pz:Z,(Sp:nat,z=pos p)->leZ 0Z z"
+        ]
+      },
+      {
+        "title": "整数平方非负",
+        "why": "平方非负的关键是把「严格为正」的证据留下来。证 mulZ (neg a) (neg b)=pos k 时，k 也得随递归一起算出来。",
+        "commands": [
+          "(ind_Z (Lx:Z,leZ 0Z (mulZ x x)) (inl rfl) (La:nat.guideNonneg (mulZ (pos a) (pos a)) (guideProdPlus a a)) (La:nat.guideNonneg (mulZ (neg a) (neg a)) (guideProdMinus a a))) : (Px:Z,leZ 0Z (mulZ x x))"
+        ]
+      }
+    ]
+  },
+  "1231": {
+    "insight": "把式子写成 (x−2)x。x=1 时乘积恰是下界 −1，x=0、2 时为零。三个边界要单独留出来。",
+    "hints": [
+      "x<0 时两个因子都为负，x≥3 时都为正。如果已经得到乘积为 pos k，则从 −1 走到 pos k 的差值是 pos(succ k)。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttleZ",
+      "ttNat",
+      "ttmulZ",
+      "ttpredZ",
+      "ttindnat",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttadd",
+      "ttrfl",
+      "ttap",
+      "ttsuccZ",
+      "ttProd",
+      "ttpr",
+      "ttcompeq",
+      "ttSum",
+      "ttinveq",
+      "ttsimplFn",
+      "ttEq",
+      "ttnegZ"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "guidePosAdd",
+        "why": "两个正整数的和仍为正数。对第二个索引 k 归纳，算出结果标签的索引为 add (succ m) k。",
+        "commands": [
+          "guidePosAdd := Lm:nat.ind_nat (Lk:nat,addZ (pos m) (pos k)=pos(add(succ m) k)) rfl (Lk:nat.Lh:addZ (pos m)(pos k)=pos(add(succ m) k).ap succZ h)"
+        ]
+      },
+      {
+        "title": "guideProdPlus",
+        "why": "归纳正因子的大小，计算正正之积的正数索引。每步把上次的正积与正数相加。",
+        "commands": [
+          "guideProdPlus := La:nat.ind_nat (Lb:nat,Sz:nat,mulZ (pos a) (pos b)=pos z) (pair (Lz:nat,mulZ (pos a) (pos 0)=pos z) a rfl) (Lb:nat.Lw:(Sz:nat,mulZ (pos a) (pos b)=pos z).pair (Lz:nat,mulZ (pos a) (pos (succ b))=pos z) (add (succ (pr0 w)) a) ((ap (Lt:Z.addZ t (pos a)) (prd1 w))*(guidePosAdd (pr0 w) a)))"
+        ]
+      },
+      {
+        "title": "guideProdMinus",
+        "why": "负负相乘时第二个因子每再退一步，乘积要加上第一个负因子的相反数；这个相反数为正。",
+        "commands": [
+          "guideProdMinus := La:nat.ind_nat (Lb:nat,Sz:nat,mulZ (neg a) (neg b)=pos z) (pair (Lz:nat,mulZ (neg a) (neg 0)=pos z) a rfl) (Lb:nat.Lw:(Sz:nat,mulZ (neg a) (neg b)=pos z).pair (Lz:nat,mulZ (neg a) (neg (succ b))=pos z) (add (succ (pr0 w)) a) ((ap (Lt:Z.addZ t (pos a)) (prd1 w))*(guidePosAdd (pr0 w) a)))"
+        ]
+      },
+      {
+        "title": "guideLowPos",
+        "why": "从 −1 走到 pos k 要加 pos(succ k)。对 k 归纳，每次多走一步。",
+        "commands": [
+          "guideLowPos := ind_nat (Lk:nat,addZ (neg 0) (pos(succ k))=pos k) rfl (Lk:nat.Lh:addZ (neg 0)(pos(succ k))=pos k.ap succZ h)"
+        ]
+      },
+      {
+        "title": "guideAtLeastMinusOne",
+        "why": "用乘积的正数标签 k 构造 −1≤z 的见证。因为起点是 −1，差值的索引要改为 succ k。",
+        "commands": [
+          "guideAtLeastMinusOne := (Lz:Z.Lw:(Sp:nat,z=pos p).inr (pair (Lk:nat,addZ (neg 0) (pos k)=z) (succ(pr0 w)) ((guideLowPos (pr0 w))*(inveq(prd1 w))))) : Pz:Z,(Sp:nat,z=pos p)->leZ (neg 0) z"
+        ]
+      },
+      {
+        "title": "guideLowerZero",
+        "why": "从 −1 到 0 只差一步。差值为 pos 0，因此提交自然数索引 0。",
+        "commands": [
+          "guideLowerZero := (inr (pair (Lk:nat,addZ (neg 0)(pos k)=0Z) 0 rfl)) : leZ (neg 0) 0Z"
+        ]
+      },
+      {
+        "title": "guidePositiveCase",
+        "why": "把正输入分为 1、2 和至少 3。前两个直接计算，第三种情形用正正乘积的见证。",
+        "commands": [
+          "guidePositiveCase := ind_nat (La:nat,leZ (neg 0) (mulZ (predZ(predZ (pos a))) (pos a))) (inl rfl) (La:nat.Lh:leZ (neg 0) (mulZ (predZ(predZ (pos a))) (pos a)).ind_nat (Lk:nat,leZ (neg 0) (mulZ (predZ(predZ (pos(succ k)))) (pos(succ k)))) guideLowerZero (Lk:nat.Lv:leZ (neg 0) (mulZ (predZ(predZ (pos(succ k)))) (pos(succ k))).guideAtLeastMinusOne (mulZ (pos k) (pos(succ(succ k)))) (guideProdPlus k (succ(succ k)))) a)"
+        ]
+      },
+      {
+        "title": "距一的平方界",
+        "why": "把式子写成 (x−2)x。x=1 时乘积恰是下界 −1，x=0、2 时为零。三个边界要单独留出来。",
+        "commands": [
+          "(ind_Z (Lx:Z,leZ (neg 0) (mulZ (predZ(predZ x)) x)) guideLowerZero guidePositiveCase (La:nat.guideAtLeastMinusOne (mulZ (neg(succ(succ a))) (neg a)) (guideProdMinus (succ(succ a)) a))) : (Px:Z,leZ (neg 0)(mulZ (predZ (predZ x)) x))"
+        ]
+      }
+    ]
+  },
+  "1235": {
+    "insight": "结合律两侧最外层都含 z。让 z 决定归纳，才能使左右一起退回较小的目标。",
+    "hints": [
+      "对正分支把「＋后继」变成「和的后继」，再对归纳假设取 ap succZ。负分支用前驱规律与 ap predZ。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttProd",
+      "ttsuccZ",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttcompeq",
+      "ttinveq",
+      "succ_predZ",
+      "ttnegZ",
+      "ttpredZ",
+      "pred_succZ",
+      "ttap2",
+      "ttEq",
+      "ttap"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "addZ_a_sr",
+        "why": "证明 x+(y+1)=(x+y)+1。按 y 的符号展开，负支跨零时借助前驱和后继相消。",
+        "commands": [
+          "addZ_a_sr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ x (succZ y))=(succZ (addZ x y)))) rfl (λy':nat.rfl) (λy':nat.ind_nat (λy':nat.((addZ x (succZ (neg y')))=(succZ (addZ x (neg y'))))) (rfl▪(inveq (succ_predZ x))) (λy'':nat.(λy'_:((addZ x (succZ (neg y'')))=(succZ (addZ x (neg y'')))).(rfl▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ x (succZ y))=(succZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "Z_2neg",
+        "why": "按 x 的符号分类。0 固定，pos n 变成 neg n 再变回 pos n，负分支同样得到原值。",
+        "commands": [
+          "Z_2neg:=(λx:Z.ind_Z (λx:Z.((ind_Z (λh:Z.Z) 0Z neg pos (ind_Z (λh:Z.Z) 0Z neg pos x))=x)) rfl (λx:nat.rfl) (λx:nat.rfl) x):(Πx:Z,((negZ (negZ x))=x))"
+        ]
+      },
+      {
+        "title": "Z_i2neg",
+        "why": "把双重取负等式倒过来，用 x=negZ(negZ x) 把任意整数写成某个整数的相反数。",
+        "commands": [
+          "Z_i2neg:=Lx:Z. inveq (Z_2neg x)"
+        ]
+      },
+      {
+        "title": "addZ_a_sn",
+        "why": "先固定左加数为 −x，证明 (−x)+(y−1) 等于在 (−x)+y 上取一次 predZ。",
+        "commands": [
+          "addZ_a_sn:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (negZ x) (predZ y))=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (negZ x) (predZ (pos y')))=(predZ (addZ (negZ x) (pos y'))))) (rfl▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (negZ x) (predZ (pos y'')))=(predZ (addZ (negZ x) (pos y'')))).(rfl▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.rfl) y)):(Πx:Z,(Πy:Z,((addZ (negZ x) (predZ y))=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_a_s2n",
+        "why": "将上一条的 x 换成 negZ x，得到左加数为 negZ(negZ x) 的版本。",
+        "commands": [
+          "addZ_a_s2n:=Lx:Z.Ly:Z. (addZ_a_sn (negZ x) y)"
+        ]
+      },
+      {
+        "title": "addZ_a_sp",
+        "why": "利用双重取负消去，把上一条改写为对任意左加数 x 都适用的 x+(y−1)=(x+y)−1。",
+        "commands": [
+          "addZ_a_sp:=(λx:Z.(λy:Z.trans (λx':Z.((addZ x' (predZ y))=(predZ (addZ x' y)))) (inveq (Z_i2neg x)) ((addZ_a_s2n x y)▪rfl))):(Πx:Z,(Πy:Z,((addZ x (predZ y))=(predZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "整数加法结合",
+        "why": "结合律两侧最外层都含 z。让 z 决定归纳，才能使左右一起退回较小的目标。",
+        "commands": [
+          "addZ_a:=(λx:Z.(λy:Z.(λz:Z.ind_Z (λz:Z.((addZ (addZ x y) z)=(addZ x (addZ y z)))) rfl (λz':nat.ind_nat (λz':nat.((addZ (addZ x y) (pos z'))=(addZ x (addZ y (pos z'))))) (rfl▪(inveq (addZ_a_sr x y))) (λz'':nat.(λz'_:((addZ (addZ x y) (pos z''))=(addZ x (addZ y (pos z'')))).trans (λx':Z.((succZ x')=(addZ x (succZ (addZ y (pos z'')))))) (inveq z'_) (rfl▪(inveq (addZ_a_sr x (addZ y (pos z''))))))) z') (λz':nat.ind_nat (λz':nat.((addZ (addZ x y) (neg z'))=(addZ x (addZ y (neg z'))))) (rfl▪(inveq (addZ_a_sp x y))) (λz'':nat.(λz'_:((addZ (addZ x y) (neg z''))=(addZ x (addZ y (neg z'')))).trans (λx':Z.((predZ x')=(addZ x (predZ (addZ y (neg z'')))))) (inveq z'_) (rfl▪(inveq (addZ_a_sp x (addZ y (neg z''))))))) z') z))):(Πx:Z,(Πy:Z,(Πz:Z,((addZ (addZ x y) z)=(addZ x (addZ y z))))))"
+        ]
+      }
+    ]
+  },
+  "1237": {
+    "insight": "有 p:x+z=y+z，要消去右端的 z，可以对两边再加同一个 −z。",
+    "hints": [
+      "对 t↦t+(-z) 使用 ap 提升 p。分别用结合律把 (x+z)+(-z) 接到 x+(z+(-z))，再用 z+(-z)=0 和加法的右零律 x+0=x，另一侧同理。"
+    ],
+    "tools": [
+      "type",
+      "ttZ",
+      "ttsimplEq",
+      "ttaddZ",
+      "ttsuccZ",
+      "ttProd",
+      "ttrfl",
+      "ttNat",
+      "ttindnat",
+      "ttap2",
+      "ttinveq",
+      "ttcompeq",
+      "pred_succZ",
+      "succ_predZ",
+      "ttpredZ",
+      "ttnegZ",
+      "ttap",
+      "ttsimplFn",
+      "ttEq"
+    ],
+    "requires": [],
+    "sections": [
+      {
+        "title": "addZ_a_s",
+        "why": "证明 (x+1)+y=(x+y)+1。对 y 的符号分类，再对幅度归纳；负分支用前驱、后继相消。",
+        "commands": [
+          "addZ_a_s:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (succZ x) y)=(succZ (addZ x y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (pos y'))=(succZ (addZ x (pos y'))))) rfl (λy'':nat.(λy'_:((addZ (succZ x) (pos y''))=(succZ (addZ x (pos y'')))).trans (λx':Z.((succZ x')=(succZ (succZ (addZ x (pos y'')))))) (inveq y'_) rfl)) y') (λy':nat.ind_nat (λy':nat.((addZ (succZ x) (neg y'))=(succZ (addZ x (neg y'))))) ((pred_succZ x)▪(rfl▪(inveq (succ_predZ x)))) (λy'':nat.(λy'_:((addZ (succZ x) (neg y''))=(succZ (addZ x (neg y'')))).((trans (λx':Z.((predZ x')=(addZ x (neg y'')))) (inveq y'_) ((pred_succZ (addZ x (neg y'')))▪rfl))▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ (succZ x) y)=(succZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_5",
+        "why": "把上一条后继规律的第一个参数取作 pos x，供正数分支使用。",
+        "commands": [
+          "addZ_s_5:=Lx:nat.Ly:Z.addZ_a_s (pos x) y"
+        ]
+      },
+      {
+        "title": "addZ_a_snr",
+        "why": "证明先给 −x 取前驱再加 y，等于算完 (−x)+y 再取前驱。按 y 分类并检查跨 0 的一步。",
+        "commands": [
+          "addZ_a_snr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (pos y'))=(predZ (addZ (negZ x) (pos y'))))) (((succ_predZ (negZ x))▪rfl)▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (pos y''))=(predZ (addZ (negZ x) (pos y'')))).((trans (λx':Z.((succZ x')=(addZ (negZ x) (pos y'')))) (inveq y'_) ((succ_predZ (addZ (negZ x) (pos y'')))▪rfl))▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.ind_nat (λy':nat.((addZ (predZ (negZ x)) (neg y'))=(predZ (addZ (negZ x) (neg y'))))) rfl (λy'':nat.(λy'_:((addZ (predZ (negZ x)) (neg y''))=(predZ (addZ (negZ x) (neg y'')))).trans (λx':Z.((predZ x')=(predZ (predZ (addZ (negZ x) (neg y'')))))) (inveq y'_) rfl)) y') y)):(Πx:Z,(Πy:Z,((addZ (predZ (negZ x)) y)=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_s_6",
+        "why": "在前驱规律中令 x 为 pos x。由于 negZ(pos x)=neg x，左端正好出现负数的构造形式。",
+        "commands": [
+          "addZ_s_6:=Lx:nat.Ly:Z.addZ_a_snr (pos x) y"
+        ]
+      },
+      {
+        "title": "addZ_x_neg",
+        "why": "证明 x+(-x)=0。每次递推多出来的正、负各一步在和的外面相消，剩下较小幅度的等式。",
+        "commands": [
+          "addZ_x_neg:=(λx:Z.ind_Z (λx:Z.((addZ x (negZ x))=0Z)) rfl (λx:nat.ind_nat (λx:nat.((addZ (pos x) (neg x))=0Z)) rfl (λx:nat.(λx_:((addZ (pos x) (neg x))=0Z).((trans (λx':Z.((predZ x')=(addZ (pos x) (neg x)))) (inveq (addZ_s_5 x (neg x))) ((pred_succZ (addZ (pos x) (neg x)))▪rfl))▪x_))) x) (λx:nat.ind_nat (λx:nat.((addZ (neg x) (pos x))=0Z)) rfl (λx:nat.(λx_:((addZ (neg x) (pos x))=0Z).((trans (λx':Z.((succZ x')=(addZ (neg x) (pos x)))) (inveq (addZ_s_6 x (pos x))) ((succ_predZ (addZ (neg x) (pos x)))▪rfl))▪x_))) x) x):(Πx:Z,((addZ x (negZ x))=0Z))"
+        ]
+      },
+      {
+        "title": "addZ_a_sr",
+        "why": "证明 x+(y+1)=(x+y)+1。按 y 的符号展开，负支跨零时借助前驱和后继相消。",
+        "commands": [
+          "addZ_a_sr:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ x (succZ y))=(succZ (addZ x y)))) rfl (λy':nat.rfl) (λy':nat.ind_nat (λy':nat.((addZ x (succZ (neg y')))=(succZ (addZ x (neg y'))))) (rfl▪(inveq (succ_predZ x))) (λy'':nat.(λy'_:((addZ x (succZ (neg y'')))=(succZ (addZ x (neg y'')))).(rfl▪(inveq (succ_predZ (addZ x (neg y''))))))) y') y)):(Πx:Z,(Πy:Z,((addZ x (succZ y))=(succZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "Z_2neg",
+        "why": "按 x 的符号分类。0 固定，pos n 变成 neg n 再变回 pos n，负分支同样得到原值。",
+        "commands": [
+          "Z_2neg:=(λx:Z.ind_Z (λx:Z.((ind_Z (λh:Z.Z) 0Z neg pos (ind_Z (λh:Z.Z) 0Z neg pos x))=x)) rfl (λx:nat.rfl) (λx:nat.rfl) x):(Πx:Z,((negZ (negZ x))=x))"
+        ]
+      },
+      {
+        "title": "Z_i2neg",
+        "why": "把双重取负等式倒过来，用 x=negZ(negZ x) 把任意整数写成某个整数的相反数。",
+        "commands": [
+          "Z_i2neg:=Lx:Z. inveq (Z_2neg x)"
+        ]
+      },
+      {
+        "title": "addZ_a_sn",
+        "why": "先固定左加数为 −x，证明 (−x)+(y−1) 等于在 (−x)+y 上取一次 predZ。",
+        "commands": [
+          "addZ_a_sn:=(λx:Z.(λy:Z.ind_Z (λy:Z.((addZ (negZ x) (predZ y))=(predZ (addZ (negZ x) y)))) rfl (λy':nat.ind_nat (λy':nat.((addZ (negZ x) (predZ (pos y')))=(predZ (addZ (negZ x) (pos y'))))) (rfl▪(inveq (pred_succZ (negZ x)))) (λy'':nat.(λy'_:((addZ (negZ x) (predZ (pos y'')))=(predZ (addZ (negZ x) (pos y'')))).(rfl▪(inveq (pred_succZ (addZ (negZ x) (pos y''))))))) y') (λy':nat.rfl) y)):(Πx:Z,(Πy:Z,((addZ (negZ x) (predZ y))=(predZ (addZ (negZ x) y)))))"
+        ]
+      },
+      {
+        "title": "addZ_a_s2n",
+        "why": "将上一条的 x 换成 negZ x，得到左加数为 negZ(negZ x) 的版本。",
+        "commands": [
+          "addZ_a_s2n:=Lx:Z.Ly:Z. (addZ_a_sn (negZ x) y)"
+        ]
+      },
+      {
+        "title": "addZ_a_sp",
+        "why": "利用双重取负消去，把上一条改写为对任意左加数 x 都适用的 x+(y−1)=(x+y)−1。",
+        "commands": [
+          "addZ_a_sp:=(λx:Z.(λy:Z.trans (λx':Z.((addZ x' (predZ y))=(predZ (addZ x' y)))) (inveq (Z_i2neg x)) ((addZ_a_s2n x y)▪rfl))):(Πx:Z,(Πy:Z,((addZ x (predZ y))=(predZ (addZ x y)))))"
+        ]
+      },
+      {
+        "title": "addZ_a",
+        "why": "证明整数加法结合律。沿最右加数 z 归纳，把后继或前驱提到两侧最外，再用较小 z 的归纳假设。",
+        "commands": [
+          "addZ_a:=(λx:Z.(λy:Z.(λz:Z.ind_Z (λz:Z.((addZ (addZ x y) z)=(addZ x (addZ y z)))) rfl (λz':nat.ind_nat (λz':nat.((addZ (addZ x y) (pos z'))=(addZ x (addZ y (pos z'))))) (rfl▪(inveq (addZ_a_sr x y))) (λz'':nat.(λz'_:((addZ (addZ x y) (pos z''))=(addZ x (addZ y (pos z'')))).trans (λx':Z.((succZ x')=(addZ x (succZ (addZ y (pos z'')))))) (inveq z'_) (rfl▪(inveq (addZ_a_sr x (addZ y (pos z''))))))) z') (λz':nat.ind_nat (λz':nat.((addZ (addZ x y) (neg z'))=(addZ x (addZ y (neg z'))))) (rfl▪(inveq (addZ_a_sp x y))) (λz'':nat.(λz'_:((addZ (addZ x y) (neg z''))=(addZ x (addZ y (neg z'')))).trans (λx':Z.((predZ x')=(addZ x (predZ (addZ y (neg z'')))))) (inveq z'_) (rfl▪(inveq (addZ_a_sp x (addZ y (neg z''))))))) z') z))):(Πx:Z,(Πy:Z,(Πz:Z,((addZ (addZ x y) z)=(addZ x (addZ y z))))))"
+        ]
+      },
+      {
+        "title": "整数加法消去",
+        "why": "有 p:x+z=y+z，要消去右端的 z，可以对两边再加同一个 −z。",
+        "commands": [
+          "(Lx:Z.Ly:Z.Lz:Z.Lp:addZ x z=addZ y z.((ap (Lw:Z.addZ x w) (inveq(addZ_x_neg z)))*(inveq (addZ_a x z (negZ z))))*((ap (Lw:Z.addZ w (negZ z)) p)*((addZ_a y z (negZ z))*(ap (Lw:Z.addZ y w) (addZ_x_neg z))))) : (Px:Z,Py:Z,Pz:Z,addZ x z = addZ y z-> x = y)"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+// Old clients retain unknown settings when they save. Keep sheets there on a classic round trip.
+const marker='[set]learning-hs2:';
+export function readSavedTable(entries){
+  const value=entries.find(entry=>entry.startsWith(marker));
+  if(!value)return null;
+  const bytes=Uint8Array.from(atob(value.slice(marker.length)),c=>c.charCodeAt(0));
+  const saved=JSON.parse(new TextDecoder().decode(bytes));
+  validateTable(saved);
+  entries.splice(entries.indexOf(value),1);
+  return saved;
+}
+export function writeSavedTable(global,saved){
+  if(!saved?.notebook&&!saved?.classic&&!saved?.labTables)return global;
+  const bytes=new TextEncoder().encode(JSON.stringify(saved));
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return [[...global[0].filter(s=>!s.startsWith(marker)),marker+btoa(binary)],...global.slice(1)];
+}
+export function validateTable(saved){
+  if(saved==null)return;
+  if(saved.reconciledPacks!==undefined && (!Array.isArray(saved.reconciledPacks)||!saved.reconciledPacks.every(id=>typeof id==='string')))throw Error('定理包记录格式错误。');
+  if(saved.classic){
+    const {sheets,index}=saved.classic;
+    if(!Array.isArray(sheets)||!Number.isInteger(index)||!sheets[index]||
+      !sheets.every(s=>typeof s?.id==='string'&&typeof s.name==='string'&&typeof s.input==='string'&&
+        Array.isArray(s.rows)&&s.rows.every(r=>Array.isArray(r)&&typeof r[0]==='string'&&(r[1]===null||
+          Array.isArray(r[1])&&typeof r[1][0]==='string'&&Array.isArray(r[1][1])&&Array.isArray(r[1][2])))))
+      throw Error('推理表存档格式错误。');
+  }
+  const n=saved.notebook;
+  if(typeof saved.active!=='boolean'||n!=null&&(typeof n.r!=='string'||!Array.isArray(n.s?.sheets)||!n.s.sheets.length||
+    !n.s.sheets.every(s=>typeof s.name==='string'&&typeof s.cmds==='string')||!Number.isInteger(n.s.activeIndex)||!n.s.sheets[n.s.activeIndex]))
+    throw Error('推理表存档格式错误。');
+}

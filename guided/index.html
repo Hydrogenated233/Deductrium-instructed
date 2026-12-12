@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><script src="app/theme.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153f37">
+  <title>Deductrium · 形式证明研习手册</title>
+  <link rel="stylesheet" href="styles/book.css">
+<link rel="stylesheet" href="styles/theme.css"></head>
+<body>
+<header class="mast">
+  <a class="brand" href="#book" aria-label="回到当前书页"><span class="logo" aria-hidden="true">∴</span> Deductrium</a>
+  <span class="subtitle">形式证明研习手册</span>
+  <div class="header-actions"><button id="mobile-pane">证明台</button><button id="open-index" aria-expanded="false" aria-controls="library-dialog"><span aria-hidden="true">☰</span> 目录与检索</button><button id="open-save">存档与设置</button></div>
+  <button id="wallet" type="button" aria-live="polite" title="查看各章的推理素花费" aria-controls="unlock-sheet">当前推理素：—</button>
+</header>
+<main>
+  <div class="reader-shell"><div id="splitter" role="separator" aria-orientation="vertical" tabindex="0" aria-label="教材宽度" aria-valuemin="22" aria-valuemax="46" aria-valuenow="33" title="拖动调整教材宽度，双击恢复"></div><section class="book-pane" id="book" aria-label="电子教材">
+    <nav class="page-bar"><button id="chapter-link">研习手册</button><span class="slash">/</span><span id="crumb">序章</span><a id="guide-link" href="guide.html" target="_blank" rel="opener">逐题攻略</a><button class="bookmark" id="bookmark" title="收藏本节" aria-label="收藏本节">☆</button></nav>
+    <article id="page" tabindex="-1"><p>正在打开本地教材…</p></article>
+  </section>
+  <aside id="library-dialog" class="side-sheet" aria-label="目录与检索" hidden><header><h2>目录与检索</h2><button class="close" aria-label="关闭目录">×</button></header>
+  <input type="search" id="search" placeholder="搜索小节、题名、原式或规则…" aria-label="搜索全书">
+  <div class="filters" id="filters"><button data-filter="toc" aria-pressed="true">目录</button><button data-filter="pending">未通过</button><button data-filter="open">可练习</button><button data-filter="saved">已收藏</button><button data-filter="recent">最近做过</button><button data-filter="hints">难点索引</button></div><div id="index-results"></div>
+</aside>
+<aside id="tools-dialog" class="side-sheet" aria-label="定理与术语速查" hidden><header><h2>定理、规则与术语速查</h2><button class="close" aria-label="关闭速查">×</button></header>
+  <input type="search" id="tool-search" placeholder="定理、术语、中英文名称或公式" aria-label="搜索定理与术语">
+  <div id="tool-categories" class="filters" role="group" aria-label="速查分类">
+    <button data-category="all" aria-pressed="true">全部</button>
+    <button data-category="assistant" aria-pressed="false">证明助手</button>
+    <button data-category="types" aria-pressed="false">类型层</button>
+    <button data-category="rules" aria-pressed="false">推理规则</button>
+    <button data-category="meta" aria-pressed="false">元规则</button>
+    <button data-category="packs" aria-pressed="false">定理包</button>
+    <button data-category="terms" aria-pressed="false">术语</button>
+  </div>
+  <button id="see-unlocks" class="anchor-btn">查找工具的解锁方法</button><button id="see-packs" class="anchor-btn">查看定理包与解锁条件</button>
+  <small id="tool-count" role="status"></small><div id="tool-results"></div>
+</aside>
+<aside id="unlock-sheet" class="side-sheet" aria-label="解锁路线" hidden><header><h2>解锁路线</h2><button class="close" aria-label="返回书页">×</button></header>
+  <nav id="route-tabs" class="filters" aria-label="解锁路线分类"><button data-mode="all" aria-pressed="true">全部解锁</button><button data-mode="constructions" aria-pressed="false">构造与记号</button><button data-mode="costs" aria-pressed="false">推理素花费</button></nav>
+  <input type="search" id="unlock-search" placeholder="查定义、公理、规则或题名" aria-label="搜索解锁路线">
+  <label id="route-chapter-label" hidden>章节 <select id="route-chapter" aria-label="按章节筛选解锁路线"><option value="">全书</option></select></label>
+  <label id="route-kind-label" hidden>题目作用 <select id="route-kind" aria-label="按题目作用筛选"><option value="">全部</option><option value="named">先证构造，再给记号</option></select></label>
+  <div id="unlock-routes"></div></aside>
+<aside id="pack-sheet" class="side-sheet" aria-label="定理包" hidden><header><h2>定理包</h2><button class="close" aria-label="返回书页">×</button></header><div id="pack-content"></div></aside>
+<aside id="hint-sheet" class="side-sheet" aria-label="本题提示" hidden><header><h2>本题提示</h2><button class="close" aria-label="返回书页">×</button></header><div id="hint-pane"></div></aside>
+<aside id="statement-sheet" class="side-sheet" aria-label="完整题面" hidden><header><h2>完整题面</h2><button class="close" aria-label="返回书页">×</button></header><div id="full-statement"></div></aside>
+<aside id="challenge-sheet" class="side-sheet" aria-label="探索题说明" hidden><header><h2>探索题</h2><button class="close" aria-label="返回书页">×</button></header><div id="challenge-content"></div></aside>
+</div>
+  <section class="desk" aria-label="证明工作台">
+    <header class="desk-head"><h2><span aria-hidden="true">⊢</span> 证明台</h2>
+    <nav class="tabs" aria-label="工作台层"><button data-layer="fs" aria-pressed="true">推理层</button><button data-layer="tt" aria-pressed="false">类型层</button><button data-layer="progress" aria-pressed="false">进度层</button></nav><span id="sync" role="status">本地工作区</span><button id="focus-desk" aria-pressed="false">收起书页</button></header>
+    <div id="target"></div>
+    
+    <div id="engine-host"><iframe id="engine" title="证明工作台"></iframe></div>
+    <div id="progress" hidden></div>
+  </section>
+</main>
+
+<dialog id="save-dialog"><header><div><small>本地进度</small><h2>存档与设置</h2></div><button class="close" aria-label="关闭">×</button></header>
+  <p>换设备继续学习时，请使用完整备份，保留书签、笔记与证明草稿。也可以导入或导出 Deductrium 存档，转移证明、定理、推理素与成就。</p>
+  <label class="file-button">选择存档文件<input type="file" id="import-file" accept=".txt,.json,text/plain,application/json"></label>
+  <details><summary>粘贴存档文本</summary><textarea id="import-text" rows="4" aria-label="存档文本"></textarea><button id="import-paste">读取文本</button></details>
+  <div id="import-preview" hidden></div>
+  <h3>导出当前进度</h3><div class="export-actions"><button id="export-full">完整备份</button><button id="export-old">Deductrium 存档</button></div>
+  <label class="theme-control">外观 <select data-theme-select aria-label="显示主题"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+  <p id="save-result" role="status"></p>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>请启用 JavaScript，并使用项目中的启动脚本打开本地网页。</noscript>
+<script>
+  if (location.protocol === 'file:') {
+    document.getElementById('page').textContent = '请双击项目根目录中的「启动导学版.cmd」。它会在浏览器打开本地教材和证明工作台。';
+  }
+</script>
+<script type="module" src="app/app.mjs"></script>
+</body></html>

@@ -1,0 +1,86 @@
+// Replay guides in survival, either as standalone recipes or consecutive checkpoints.
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import path from 'node:path';
+import {proofUnlocks,requiredProofTools} from '../../guided/course/proof-unlocks.mjs';
+import {extensionalityTools,experiment} from '../../guided/engine/tools-for.mjs';
+import {explorationFor} from '../../guided/content/explorations.mjs';
+import {typeSolutionFiles} from '../../guided/solutions/catalog.mjs';
+
+const guided=new URL('../../guided/',import.meta.url);
+const catalog=JSON.parse(await readFile(new URL('data/catalog.json',guided)));
+const markup=(await readFile(new URL('workbench.html',guided),'utf8')).replace('<script type="module" src="engine/bridge.js"></script>','');
+export async function verifyTypeSolutions(entries,{report=()=>{},budget,only,lemmaTargets,continuousOrder}={}){
+ if(continuousOrder&&only)throw Error('连续工作台需要依次验证所有前置表');
+ const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PACKAGE||'playwright');
+ const browser=await chromium.launch(), errors={};
+ try{
+  const page=await browser.newPage();
+  await page.route('http://localhost/**',async route=>{
+   const name=new URL(route.request().url()).pathname.slice(1);
+   if(!name)return route.fulfill({body:markup,contentType:'text/html;charset=utf-8'});
+   if(!name.endsWith('.js')&&!name.endsWith('.mjs'))return route.fulfill({status:404,body:''});
+   return route.fulfill({path:fileURLToPath(new URL(name,guided)),contentType:'text/javascript;charset=utf-8'});
+  });
+  await page.goto('http://localhost/');
+  await page.evaluate(async()=>{
+    const {TTGui}=await import('/engine/tt/gui.js'),{Unlocks}=await import('/engine/unlocks.js'),{Core}=await import('/engine/tt/core.js');
+    const template=document.body.cloneNode(true);
+    let notebook;
+    window.replay=({q,entry,budget,permitted,keepNotebook})=>{
+      if(!keepNotebook||!notebook){
+        document.body.replaceWith(template.cloneNode(true));
+        const gui=new TTGui(false,true),gate=new Unlocks();
+        gate.ttGui=gui;gate.rewards=[];
+        notebook={gui,gate};
+      }
+      const {gui,gate}=notebook;
+      const isTT=id=>/^(tt|ttrans|pred_succ|succ_pred|LEM|disable)/.test(id);
+      const listed=[...new Set([...entry.priorTools||[],...entry.tools||[]])];
+      const grants=listed.filter(id=>!gate.rewards.includes(id));
+      gate.rewards=[...new Set([...gate.rewards,...listed])];
+      for(const id of grants)if(isTT(id)&&(!permitted||permitted.includes(id)))gate.grant(id);
+      if(permitted){gui.unlock('eq.happly');gate.grant('disablefnext');gate.grant(entry.route==='ua'?'disableI':'disableua');}
+      gui.updateTypeList(gui.unlockedTypes);
+      const rows=entry.sections.flatMap(s=>s.commands);
+      Core.timeout=budget??entry.budget??10000;
+      for(let i=0;i<rows.length;i++){
+        gui.updateInhabitList();
+        const input=gui.getInhabitatArray().at(-1);
+        input.value=rows[i];input.onblur({batch:true});
+        if(!input.verifiedAst||input.dataset.schematic||input.parentElement.classList.contains('infering'))return '第 '+(i+1)+' 行 '+input.parentElement.textContent.slice(-420);
+      }
+      const target=entry.refutation?'not ('+q.target+')':q.target;
+      if(q.kind==='t:='?gui.queryDefPuzzle(q.name.slice(2)):gui.queryType(target,true))return '';
+      return '题目验关失败';
+    };
+  });
+  const stages=continuousOrder?continuousOrder.map(stage=>typeof stage==='number'?{line:stage,entry:entries[stage]}:stage):
+    Object.entries(entries).map(([line,entry])=>({line:Number(line),entry}));
+  for(const {line,entry,lemmaTarget,resetNotebook} of stages){
+    if((!continuousOrder&&!entry.sections?.length)||only&&!only.has(line))continue;
+    const q=catalog.find(q=>q.sourceLine===line);
+    if(entry.refutation&&!(q?.kind==='t'&&explorationFor(q)))throw Error('反证只适用于另行标出的类型探索题 '+line);
+    const gated=proofUnlocks.filter(r=>r.lines.includes(line)).flatMap(r=>r.tools);
+    const forbidden=(entry.tools||[]).filter(t=>gated.includes(t)&&!requiredProofTools(q).includes(t));
+    const permitted=experiment(q)==='extensionality'?[...extensionalityTools(entry.route||'I')]:null;
+    const keepNotebook=Boolean(continuousOrder)&&!resetNotebook;
+    if(keepNotebook&&permitted)throw Error('隔离实验不能共用普通工作台 '+line);
+    const lemma=lemmaTarget??lemmaTargets?.get(line);
+    const goal=lemma?{...q,kind:'t',target:lemma}:q;
+    const err=forbidden.length?'使用本题尚未获得的奖励 '+forbidden.join(' '):await page.evaluate(input=>window.replay(input),{q:goal,entry,budget,permitted,keepNotebook});
+    if(err)errors[line]=err;
+    report(line,err);
+    if(err&&keepNotebook)break;
+  }
+ }finally{await browser.close();}
+ return errors;
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+ const [, ,source,...ids]=process.argv;
+ const files=source==='--all'||!source?typeSolutionFiles.map(name=>new URL('solutions/types/'+name+'.json',guided)):[source];
+ const entries=Object.assign({},...await Promise.all(files.map(async file=>JSON.parse(await readFile(file,'utf8')))));
+ const errors=await verifyTypeSolutions(entries,{only:ids.length?new Set(ids.map(Number)):null,report:(n,err)=>console.log(err?'FAIL '+n+' '+err:'PASS '+n)});
+ process.exitCode=Object.keys(errors).length?1:0;
+}

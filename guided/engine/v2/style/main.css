@@ -1,0 +1,145 @@
+.hide {
+  display: none !important;
+}
+
+/* ===== 加载动画（脚本加载前即可显示） ===== */
+#loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  font-size: 1.2rem;
+  color: #5b6a7e;
+}
+
+/* ===== 高度调整手柄 ===== */
+.resize-handle {
+  height: 6px;
+  background: #cbd5e155;
+  cursor: ns-resize;
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s;
+  border-radius: 0 0 20px 20px;
+  margin-top: -6px;
+  z-index: 10;
+  touch-action: none;
+}
+
+.resize-handle:hover,
+.resize-handle.active {
+  background: #cbd5e1;
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 4px;
+  border-radius: 4px;
+  background: #94a3b8;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+
+.resize-handle:hover::after,
+.resize-handle.active::after {
+  opacity: 0.8;
+  background: #4f46e5;
+}
+
+/* 卡片（推理表/规则表）底部手柄：绝对定位固定在卡片底缘。
+   否则卡片高度被拖得很小时，sheet页签等flex项（flex-shrink:0）会把
+   手柄顶到可视区下方并被overflow:hidden裁掉，导致再也无法拖动。 */
+.manager-card>.resize-handle {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin-top: 0;
+}
+
+/* ===== 底部命令面板 ===== */
+.cmd-footer {
+  position: fixed;
+  bottom: 0px;
+  left: 8px;
+  right: 8px;
+  background-color: rgba(244, 247, 249, 0.9);
+  border-radius: 5px;
+  padding: 5px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-height: 60px;
+  max-height: 70vh;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+  touch-action: none;
+}
+
+#cmd-prompt {
+  word-break: break-all;
+  flex: 0 2 auto;
+  min-height: 1.5em;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.cmd-footer .resize-handle {
+  border-radius: 5px 5px 0 0;
+  margin-top: -6px;
+  margin-bottom: 4px;
+}
+
+.cmd-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#hs-cmd-input {
+  position: relative;
+  /* flex: 1 1 0%; */
+  flex: 1 0.5 auto;
+  min-height: 1.8em;
+}
+
+.cmd-completions {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  max-height: min(240px, 35vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  background: #fff;
+  color: #222;
+  border: 1px solid #b9c9d8;
+  border-radius: 4px;
+  box-shadow: 0 -3px 12px #0002;
+  z-index: 11;
+  touch-action: pan-y;
+}
+.cmd-completions[hidden] { display: none; }
+.cmd-completions li {
+  display: flex;
+  gap: 1em;
+  padding: 5px 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cmd-completions li:hover, .cmd-completions li.active { background: #e2effa; }
+.completion-hint { color: #666; min-width: 0; }
+.completion-name { min-width: 0; }
+.completion-syntax { pointer-events: none; }
+
+div.smooth-height {
+  transition: height 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}

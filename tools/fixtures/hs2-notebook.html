@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><head><base href="../../"><script src="app/theme.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>推理工作台</title>
+<link rel="stylesheet" href="engine/v2/style/main.css"><link rel="stylesheet" href="engine/v2/style/list.css"><link rel="stylesheet" href="engine/v2/style/token.css"><link rel="stylesheet" href="engine/v2/style/editor.css"><link rel="stylesheet" href="styles/hs-table.css"><link rel="stylesheet" href="engine/v2/style/theme.css"><link rel="stylesheet" href="styles/theme.css"></head><body>
+<div data-layer="D-layer" id="table">
+  <section id="ruleList" class="manager-card" aria-label="规则库">
+    <header class="card-header"><h2>规则库</h2><div class="actions"><button id="define-symbol" hidden>定义符号</button><button id="pinned" aria-pressed="false">收藏</button><button id="organize" aria-pressed="false">整理</button><button type="button" id="delete-rules" title="Delete" hidden>删除所选</button></div></header>
+    <div data-shelf-page="rules" class="lane-scroll">
+      <input id="rule-search" type="search" placeholder="查找规则名、公式或来源" aria-label="查找推理规则">
+      <div id="bulk" hidden>
+        <div class="folder-actions"><button id="new-folder">新建文件夹</button><button id="rename-item" title="F2">重命名</button><button id="cut-rules" title="Ctrl / ⌘ X">剪切</button><button id="paste-rules" title="Ctrl / ⌘ V">粘贴</button><button id="select-rules" title="Ctrl / ⌘ A">全选</button><button id="favorite">收藏所选</button><button id="locate-item">显示所在目录</button></div>
+        <div class="move-actions"><select id="destination" aria-label="目标文件夹"></select><button id="move">移动到</button></div>
+        <button id="collect-here" type="button">在此收录新规则</button>
+        <small>按 Ctrl / ⌘ 点选多项，按 Shift 连选。双击进入文件夹。拖到文件夹或上方路径即可移动。</small>
+      </div>
+      <div class="rule-navigation"><nav id="rule-path" aria-label="规则库目录" hidden></nav><div class="library-summary"><span id="pages"></span><span id="selection-count" role="status" hidden></span></div><div id="rule-status" role="status"></div></div>
+      <div id="saved-rule-steps"></div><div id="deduct-list" aria-label="推理规则"></div>
+    </div>
+    <div hidden><button id="ruleAddFolder" type="button"></button><div id="ruleRows" class="rows-container"></div></div>
+  </section>
+  <section id="propList" class="manager-card"><header class="card-header"><h2>推理表</h2><div class="actions"></div></header><div id="propListWrapper" class="list-wrapper"><div id="propRows" class="rows-container"></div></div><div class="sheet-tabs" id="propSheetTabs"></div></section>
+  <div id="cmdFooter" class="cmd-footer"><div id="cmdResizeHandle" class="resize-handle"></div><div class="cmd-content"><header class="card-header"><h2>推理输入</h2><div class="actions"><button class="btn-sm primary" id="cmd-ok-btn">执行</button><button class="btn-sm" id="cmd-esc-btn">取消</button></div></header>
+  <div id="cmd-output"></div><div id="cmd-error" role="alert" style="display:none"></div><div id="cmd-prompt" style="display:none"></div><div id="hs-last-gate" class="hide"><span id="hs-last-gate-content"></span></div><div id="hs-cmd-input"></div></div></div>
+</div>
+<dialog id="definition-dialog" aria-labelledby="definition-title">
+  <header><h2 id="definition-title">定义符号</h2><button class="close-definition" type="button">关闭</button></header>
+  <p class="definition-skipped"></p>
+  <form>
+    <label>种类<select name="kind"></select></label><label>新符号名<input name="symbol" required></label>
+    <label>输入变量<input name="params" placeholder="多个变量用逗号隔开"></label>
+    <label>表示所求对象的变量<input name="variable" placeholder="例如 y"></label>
+    <label>定义式<textarea name="body" required rows="2" placeholder="例如 y=x"></textarea></label>
+    <p role="status"></p><button type="submit">创建定义</button>
+  </form>
+</dialog><script type="module" src="engine/hs/hs-table.js"></script></body></html>

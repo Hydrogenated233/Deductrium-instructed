@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {projectLegacyProof,projectLegacyRules} from '../../guided/engine/hs/hs-legacy-proof.js';
+import {savedRuleSnapshot} from '../../guided/engine/hs/hs-saved-steps.js';
+import {savedStepFormulae} from '../../guided/engine/hs/hs-saved-steps-worker.js';
+import {HSLayer} from '../../guided/engine/v2/hs/main.js';
+import {HilbertSystem} from '../../guided/engine/v2/hs/core/core.js';
+import {HSParser} from '../../guided/engine/v2/hs/core/parser.js';
+import {initialSurvivalRules} from '../../guided/engine/v2/hs/core/initial.js';
+import {FSGui} from '../../guided/engine/fs/gui.js';
+import {initFormalSystem} from '../../guided/engine/fs/initial.js';
+import {ASTParser} from '../../guided/engine/fs/astparser.js';
+import {SavesParser} from '../../original/deductrium-main/js/fs/savesparser.js';
+import {initFormalSystem as originalSystem} from '../../original/deductrium-main/js/fs/initial.js';
+
+const layer = Object.create(HSLayer.prototype);
+const hs = layer.hilbertSystem = new HilbertSystem();
+layer.ruleList = [];
+layer.ruleListView = {idCounter:1};
+layer.addRules(initialSurvivalRules, {refresh:false});
+const {fs, arrD} = initFormalSystem(false);
+const gui = Object.assign(Object.create(FSGui.prototype), {formalSystem:fs, deductions:arrD});
+fs.addHypothese(new ASTParser().parse('saved'));
+const originalRows = structuredClone(fs.propositions);
+const run = commands => {
+    hs.clear();
+    hs.fromCmd(new HSParser().parse(commands, 'cmds').nodes);
+    return [...hs.props];
+};
+const proof = run('a1 A (A→A);a1 A A;a2 A (A→A) A;mp 3 1;mp 4 2');
+const exported = projectLegacyProof(proof, gui);
+assert.equal(exported.length, 5);
+assert.deepEqual(exported[4], ['a>a', ['mp', [3,1], []]]);
+const original = originalSystem(false).fs, codec = new SavesParser();
+for (const row of exported) {
+    original.deduct(codec.deserializeProposition(row).from);
+    assert.deepEqual(codec.serializeProposition(original.propositions.at(-1)), row);
+}
+assert.deepEqual(projectLegacyProof(run('hyp A;hyp (A→B);mp 2 1'),gui).at(-1), ['b',['mp',[1,0],[]]]);
+assert.equal(projectLegacyProof([],gui),null);
+gui.deductions = ['mp','a1'];
+assert.equal(projectLegacyProof(proof,gui),null);
+assert.equal(projectLegacyProof(run('cond A;a1 A A;pop'),gui),null);
+assert.deepEqual(fs.propositions,originalRows);
+gui.deductions=['mp','a1','a2'];
+run('a1 $0 ($0→$0);a1 $0 $0;a2 $0 ($0→$0) $0;mp 3 1;mp 4 2');
+const identity=hs.m('IdentityLemma');
+run('IdentityLemma $0');
+const dependent=hs.m('IdentityAgain');
+const arr=[[],[],[],[],{},[...gui.deductions],[]];
+const local=projectLegacyRules([['IdentityAgain',dependent],['IdentityLemma',identity]],gui,arr);
+assert.deepEqual(Object.keys(arr[4]),['IdentityLemma','IdentityAgain']);
+assert.deepEqual(arr[5],[...gui.deductions,'IdentityLemma','IdentityAgain']);
+assert.equal(gui.formalSystem.deductions.IdentityLemma,undefined);
+const oldPlayer=originalSystem(false).fs;
+codec.deserializeArr(oldPlayer,structuredClone(arr));
+oldPlayer.deduct({deductionIdx:'IdentityAgain',conditionIdxs:[],replaceValues:[new ASTParser().parse('p')]},'deep');
+assert.equal(codec.serializeProposition(oldPlayer.propositions.at(-1))[0],'p>p');
+assert.deepEqual(projectLegacyProof(run('IdentityLemma A'),local),[['a>a',['IdentityLemma',[],['a']]]]);
+const kept=structuredClone(arr);
+projectLegacyRules([['IdentityLemma',dependent]],gui,arr);
+assert.deepEqual(arr,kept);
+// Construct both records here. Identical steps cannot justify an altered
+// conclusion, regardless of whether the record came from an old save.
+local.metarules=[];
+const validSnapshot=savedRuleSnapshot(local,'IdentityLemma');
+assert.equal(savedStepFormulae(validSnapshot).at(-1),'$0>$0');
+const damaged=structuredClone(validSnapshot);
+damaged.rule.conclusion=new ASTParser().parse('$0>~$0');
+assert.throws(()=>savedStepFormulae(damaged),/末行.*记录的规则结论/);
+console.log('2.0 的 A→A 在两套内核逐行重放，旧版载入全部五步。局部作用域或不可用规则保留原草稿。');
