@@ -111,6 +111,8 @@ export class ASTParser {
                         const type = this.type();
                         if (!type)
                             throw TR("不完整的表达式");
+                        if (this.tokens.length !== this.cursor - 1)
+                            throw TR("类型标注后还有多余的输入");
                         return {
                             type: token, name: "", nodes: [ret, {
                                     type: ":", name: "", nodes: [postfix, type]

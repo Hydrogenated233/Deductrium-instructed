@@ -15,7 +15,7 @@ try{
     await page.route('http://types.test/**',route=>{
         const path=new URL(route.request().url()).pathname.slice(1);
         if(!path)return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
-        if(!/^(?:(?:workbench|theme|engine\/original)\.css|theme\.js|engine\/[\w./-]+\.js)$/.test(path))return route.fulfill({status:404,body:''});
+        if(!/^(?:(?:styles\/(?:workbench|theme)|engine\/original)\.css|app\/theme\.js|engine\/[\w./-]+\.js)$/.test(path))return route.fulfill({status:404,body:''});
         return route.fulfill({path:fileURLToPath(new URL(path,guided))});
     });
     await page.goto('http://types.test/');

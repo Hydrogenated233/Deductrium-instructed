@@ -1,3 +1,4 @@
+import {previewSystem} from '../fs/proof-scope.js';
 import {ASTMgr} from '../fs/astmgr.js';
 import {HSParser} from '../v2/hs/core/parser.js';
 import {initialCreativeRules} from '../v2/hs/core/initial.js';
@@ -46,35 +47,26 @@ function checkNames(d, fs) {
         throw Error('定义式里有量词或集合表达式重复绑定了输入变量或所求变量。请把里面的约束变量换个名字。');
 }
 
-// The old kernel has a shared assertion checker. Keep its language signature
-// bound to the sandbox copy during validation and restore it on every exit.
 function derive(fs,d) {
     checkNames(d,fs);
-    const copy = Object.create(fs);
-    copy.deductions = {...fs.deductions};
-    const signature = ['consts','fns','verbs'], previous = signature.map(key => fs.assert[key]);
-    for (const key of signature) copy[key] = fs.assert[key] = new Set(fs[key]);
-    try {
-        const {kind,symbol,params,variable,body} = d;
-        const args = kind === 'prd' ? [atom(symbol),body,params.map(atom)] : [atom(symbol),atom(variable),body];
-        if (kind === 'f') args.push(params.map(atom));
-        const id = copy[kinds[kind].method](structuredClone(args),'元规则生成*');
-        const rule = copy.deductions[id];
-        // A lowercase classic constant can be quantified in HS. Check all
-        // constants in the resulting formula, including earlier definitions.
-        some(rule.conclusion,node => {
-            if (node.type !== 'replvar' || !copy.consts.has(node.name)) return false;
-            const spelling = translateClassicFormula(node,true);
-            if (/^[a-z$#]/.test(spelling)) throw Error('常数 '+node.name+' 在证明表中会被读成变量。');
-            return false;
-        });
-        const formula = translateClassicFormula(rule.conclusion);
-        const check = new HSParser().parse(formula,'wff');
-        check.checkWFF();
-        return {id,rule,formula,line:id+':ax:⊢'+formula};
-    } finally {
-        signature.forEach((key,i) => { fs.assert[key] = previous[i]; });
-    }
+    const copy = previewSystem(fs,fs.propositions.slice());
+    const {kind,symbol,params,variable,body} = d;
+    const args = kind === 'prd' ? [atom(symbol),body,params.map(atom)] : [atom(symbol),atom(variable),body];
+    if (kind === 'f') args.push(params.map(atom));
+    const id = copy[kinds[kind].method](structuredClone(args),'元规则生成*');
+    const rule = copy.deductions[id];
+    // A lowercase classic constant can be quantified in HS. Check all
+    // constants in the resulting formula, including earlier definitions.
+    some(rule.conclusion,node => {
+        if (node.type !== 'replvar' || !copy.consts.has(node.name)) return false;
+        const spelling = translateClassicFormula(node,true);
+        if (/^[a-z$#]/.test(spelling)) throw Error('常数 '+node.name+' 在证明表中会被读成变量。');
+        return false;
+    });
+    const formula = translateClassicFormula(rule.conclusion);
+    const check = new HSParser().parse(formula,'wff');
+    check.checkWFF();
+    return {id,rule,formula,line:id+':ax:⊢'+formula};
 }
 
 function descriptor(id,rule) {
@@ -120,11 +112,10 @@ function restore(gui) {
         }
     }
     if (!candidates.size) return {values,skipped};
-    const scratch = Object.create(fs);
-    scratch.propositions = [];
+    const scratch = previewSystem(fs,[]);
     scratch.deductions = Object.fromEntries(Object.entries(fs.deductions).filter(([,r]) => !r.from.endsWith('*')));
     for (const key of ['consts','fns','verbs'])
-        scratch[key] = new Set([...fs[key]].filter(name => !candidates.has(name) && !invalidSymbols.has(name)));
+        for (const name of fs[key]) if (candidates.has(name) || invalidSymbols.has(name)) scratch[key].delete(name);
     const done = new Set(), visiting = new Set();
     function replay({id,rule,d}) {
         if (done.has(d.symbol)) return;

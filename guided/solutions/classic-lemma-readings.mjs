@@ -55,7 +55,8 @@ const sharedLabels=new Map([
     ['bookInput779','对自然数 x≥2，若 x 整除自然数 y，则 x 不整除 y+1'],
 ]);
 
+import {numberLabels} from './number-labels.mjs';
 export function sharedRuleLabel(name,statement){
     const signature=statement?.replace(/^录得\s+/,'');
-    return classicLemmaReading(signature)?.[0]??sharedLabels.get(name);
+    return classicLemmaReading(signature)?.[0]??sharedLabels.get(name)??numberLabels[name];
 }

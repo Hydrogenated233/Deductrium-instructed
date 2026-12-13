@@ -50,6 +50,7 @@ for (const [hash, tile] of blockMap) {
 const added = [...after.keys()].filter(key => !before.has(key));
 // The inserted 1.0 branch uses stable book numbers, not physical map lines.
 const removed = catalog.filter(q => !after.has(q.hash)).map(q => q.sourceLine);
+import {courseTarget} from './number-corrections.mjs';
 const v1Only = catalog.filter(q => q.sourceLine >= 2782 && q.sourceLine <= 2855);
 function counts(rows) {
     const result = {p: 0, d: 0, t: 0, 't:=': 0};
@@ -97,9 +98,10 @@ for (const [hash, q] of before) {
     if (q.kind === 't:=') assert.equal(q.statement, statement, '具名定义题面已变 ' + q.sourceLine);
     const originalTarget = compact(statement);
     const hs = q.kind === 'p' || q.kind === 'd';
-    assert.equal(q.target, hs ? originalTarget.replaceAll('||','|') : originalTarget, '教材题面已变 ' + q.sourceLine);
+    const rawTarget = hs ? originalTarget.replaceAll('||','|') : originalTarget;
+    assert.equal(q.target, courseTarget(q.sourceLine,rawTarget), '教材题面已变 ' + q.sourceLine);
     const v2 = after.get(hash);
-    const originalAst = hs ? new ASTParser().parse(q.target) : null;
+    const originalAst = hs ? new ASTParser().parse(rawTarget) : null;
     if (!v2) continue;
     assert.equal(v2.name, renamed ? null : q.name, '2.0 地图名称已变 ' + q.sourceLine);
     if (renamed) nameChanges.push(q.sourceLine);

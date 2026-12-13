@@ -1,4 +1,5 @@
 import { ProofInspector } from "./proof-inspector.js";
+import { previewSystem, stageRules } from "./proof-scope.js";
 import { ASTMgr } from "./astmgr.js";
 import { FSCmd } from "./cmd.js";
 import { iniSysFnList, initFormalSystem } from "./initial.js";
@@ -567,7 +568,20 @@ export class FSGui {
                 this.cmd.onClickSubAst(pname, inserted);
             });
         }
-        list.scroll({ top: list.scrollHeight });
+        if (prefix !== "p") {
+            list.scroll({ top: list.scrollHeight });
+            return;
+        }
+        // Read the layout once before painting, even if several commands
+        // have appended rows during the same turn.
+        this.pendingScroll ??= new WeakSet();
+        if (!this.pendingScroll.has(list)) {
+            this.pendingScroll.add(list);
+            requestAnimationFrame(() => {
+                this.pendingScroll.delete(list);
+                list.scroll({ top: list.scrollHeight });
+            });
+        }
     }
     showWaitingAst(ast) {
         document.getElementById("copygateD").innerText = "";
@@ -577,7 +591,10 @@ export class FSGui {
         this.propositionList.querySelectorAll("div.p-match-failed").forEach(e => e.classList.remove("p-match-failed"));
     }
     getProps() {
-        return this.cmd.cmdBuffer[0] === "entr" ? this.cmd.cmdBuffer[2] ?? this.formalSystem.propositions : this.formalSystem.propositions;
+        return this.formalSystem.propositions;
+    }
+    displayProps() {
+        return this.cmd.views.at(-1)?.rows ?? this.getProps();
     }
     updateSysFnList() {
         if (this.skipRendering)
@@ -616,7 +633,8 @@ export class FSGui {
     updatePropositionList(refresh) {
         if (this.skipRendering)
             return;
-        this.updateGuiList("p", this.formalSystem.propositions, this.propositionList, (p) => true, (p, itInfo, it, pname) => {
+        const retained = refresh ? 0 : this.propositionList.children.length / 8;
+        this.updateGuiList("p", this.displayProps(), this.propositionList, (p) => true, (p, itInfo, it, pname) => {
             itInfo[0].addEventListener("click", () => {
                 if (this.cmd.cmdBuffer.length === 0) {
                     this.cmd.clearCmdBuffer();
@@ -639,8 +657,10 @@ export class FSGui {
             this.stringifyDeductionStep(itInfo[0], p.from);
         }, refresh);
         this.proofInspector ??= new ProofInspector(this);
-        this.proofInspector.refresh();
-        this.draggerP.attachIdxListener();
+        this.proofInspector.refresh(retained);
+        const cells = this.propositionList.children;
+        for (let j = retained * 8; j < cells.length; j += 8)
+            this.draggerP.attachIdxListener(cells[j]);
     }
     updateDeductionList() {
         if (this.skipRendering)
@@ -970,47 +990,58 @@ export class FSGui {
         }
         this.updateDeductionList();
     }
-    getDeduction(id) {
+    lookupRule(name) {
+        try {
+            const id = name === "." ? this.cmd.lastDeduction : name;
+            return id && this.getDeduction(id, stageRules(this.formalSystem, []));
+        } catch { return null; }
+    }
+    getDeduction(id, system = this.formalSystem) {
         if (id === ".")
-            return this.getDeduction(this.cmd.lastDeduction);
+            return this.getDeduction(this.cmd.lastDeduction, system);
         // Some derived rules are cached by the kernel. Check the operators
         // in the whole command before asking for a cached or new result.
-        const syntax = this.formalSystem.getDeductionTokens(id);
-        const allowed = this.formalSystem.fastmetarules;
+        const syntax = system.getDeductionTokens(id);
+        const allowed = system.fastmetarules;
+        const quantified = [];
         const canUse = ([op, ...args]) => {
             if (!args.length) return true;
             if (!args.every(canUse)) return false;
             if (allowed.includes(op)) return true;
             if (op !== "v" || !allowed.includes("q")) return false;
-            // q permits universal generalization only on axiom schemata.
-            try {
-                const source = this.formalSystem.generateDeductionByToken(args[0]);
-                return !!source && !source.conditions?.length && !source.steps?.length;
-            } catch {
-                return false;
-            }
+            // Resolve literal names through the normal workbench path before inspecting q.
+            quantified.push(args[0]);
+            return true;
         };
         if (!canUse(syntax))
             return null;
         const tokens = [];
-        this.formalSystem.getAtomDeductionTokens(id, tokens, syntax);
+        system.getAtomDeductionTokens(id, tokens, syntax);
         for (const it of tokens) {
             if (this.deductions.includes(it))
                 continue;
             // if .XX is locked, can't use it
-            if (it[0] === "." && !(this.formalSystem.fastmetarules.includes("#") && (this.formalSystem.generateNatLiteralOp(it) || this.formalSystem.generateNatLiteralIsNat(it)) ||
-                (this.formalSystem.fastmetarules.includes("Z") && (this.formalSystem.generateZLiteralIsZ(it) || this.formalSystem.generateZLiteralOp(it)))))
+            if (it[0] === "." && !(allowed.includes("#") && (system.generateNatLiteralOp(it) || system.generateNatLiteralIsNat(it)) ||
+                (allowed.includes("Z") && (system.generateZLiteralIsZ(it) || system.generateZLiteralOp(it)))))
                 return null;
             if (it[0] === "a" || it[0] === "d") {
-                if (!((this.formalSystem.fastmetarules.includes("#") && this.formalSystem.generateNatLiteralDef(it)) ||
-                    (this.formalSystem.fastmetarules.includes("z") && this.formalSystem.generateZLiteralDef(it)) ||
-                    (allowed.includes('R') && /^d(?:R[+-]?\d+(?:\.\d*)?r?|[+-]?\d+(?:r|\.\d*r?))$/.test(it) && this.formalSystem.generateRLiteralDef(it)) ||
-                    (allowed.includes('Q') && /^d(?:Q[+-]?\d+(?:\.\d*)?q?|[+-]?\d+(?:q|\.\d*q?))$/.test(it) && this.formalSystem.generateQLiteralDef(it))))
+                if (!((allowed.includes("#") && system.generateNatLiteralDef(it)) ||
+                    (allowed.includes("z") && system.generateZLiteralDef(it)) ||
+                    (allowed.includes('R') && /^d(?:R[+-]?\d+(?:\.\d*)?r?|[+-]?\d+(?:r|\.\d*r?))$/.test(it) && system.generateRLiteralDef(it)) ||
+                    (allowed.includes('Q') && /^d(?:Q[+-]?\d+(?:\.\d*)?q?|[+-]?\d+(?:q|\.\d*q?))$/.test(it) && system.generateQLiteralDef(it))))
                     return null;
             }
         }
         try {
-            return this.formalSystem.generateDeduction(id);
+            if (quantified.length) {
+                const probe = system === this.formalSystem ? previewSystem(system, []) : system;
+                for (const token of quantified) {
+                    const source = probe.generateDeductionByToken(token);
+                    if (!source || source.conditions?.length || source.steps?.length)
+                        return null;
+                }
+            }
+            return system.generateDeduction(id);
         }
         catch (e) {
             return null;

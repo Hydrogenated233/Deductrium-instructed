@@ -501,7 +501,7 @@
     "name": null,
     "sourceLine": 257,
     "kind": "p",
-    "target": "(~~a>~~a)>(~~a>a))"
+    "target": "(~~a>~~a)>(~~a>a)"
   },
   {
     "id": "exfalso2",
@@ -581,7 +581,7 @@
     "name": null,
     "sourceLine": 301,
     "kind": "p",
-    "target": "(~(a>~b)>c)<>(a>(b>c)))"
+    "target": "(~(a>~b)>c)<>(a>(b>c))"
   },
   {
     "id": "2,2,2,1,3",
@@ -4109,8 +4109,8 @@
     "name": ":=lenList",
     "sourceLine": 1602,
     "kind": "t:=",
-    "target": "请定义一个函数lenList :Pa:U,Pl:List a,nat输出列表中的元素个数如lenList False nil === 0lenList U (cons nat (cons True nil)) === 2",
-    "statement": "请定义一个函数lenList :\nPa:U,Pl:List a,nat\n输出列表中的元素个数\n如lenList False nil === 0\nlenList U (cons nat (cons True nil)) === 2"
+    "target": "请定义一个函数lenList :Pa:U,Pl:List a,nat输出列表中的元素个数如lenList False nil === 0lenList Bool (cons 1b (cons 0b nil)) === 2",
+    "statement": "请定义一个函数lenList :\nPa:U,Pl:List a,nat\n输出列表中的元素个数\n如lenList False nil === 0\nlenList Bool (cons 1b (cons 0b nil)) === 2"
   },
   {
     "id": ":=sumList",
@@ -4478,7 +4478,7 @@
     "name": null,
     "sourceLine": 2788,
     "kind": "d",
-    "target": "$x@Z,$y@Z,$z@Z,~$z=+0⊢Q(($x,$y))=Q(($x*$z,$y*$z))"
+    "target": "$x@Z,$y@Z,$z@Z,~$z=+0,~$y=+0⊢Q(($x,$y))=Q(($x*$z,$y*$z))"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,2",
@@ -4494,7 +4494,7 @@
     "name": null,
     "sourceLine": 2791,
     "kind": "d",
-    "target": "x1a@Z,x2a@Z\\{+0},x1b@Z,x2b@Z\\{+0},y1a@Z,y2a@Z\\{+0},y1b@Z,y2b@Z\\{+0},Q((x1a,x2a))=Q((x1b,x2b)),Q((y1a,y2a))=Q((y1b,y2b))⊢ Q((x1a*y2a+x2a*y2a, x2a*y2a))=Q((x1b*y2b+x2b*y2b, x2b*y2b))"
+    "target": "x1a@Z,x2a@Z\\{+0},x1b@Z,x2b@Z\\{+0},y1a@Z,y2a@Z\\{+0},y1b@Z,y2b@Z\\{+0},Q((x1a,x2a))=Q((x1b,x2b)),Q((y1a,y2a))=Q((y1b,y2b))⊢ Q((x1a*y2a+x2a*y1a, x2a*y2a))=Q((x1b*y2b+x2b*y1b, x2b*y2b))"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,3",
@@ -4526,7 +4526,7 @@
     "name": null,
     "sourceLine": 2802,
     "kind": "d",
-    "target": "$x@N, $y@N, $x>=$y ⊢Q((Z($x,0),Z($y,0))) >= 0q"
+    "target": "$x@N, $y@N, $x>=$y, ~$y=0 ⊢Q((Z(($x,0)),Z(($y,0)))) >= 0q"
   },
   {
     "id": "Q+<=",
@@ -4566,7 +4566,7 @@
     "name": null,
     "sourceLine": 2808,
     "kind": "p",
-    "target": "Vx:Vy:((x@Q&~x<=0&y@Q&~y<=0)>x>=y > 1q/x<=1q/y)"
+    "target": "Vx:Vy:((x@Q&~x<=0q&y@Q&~y<=0q)>x>=y > 1q/x<=1q/y)"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,4,1,2,4,4,1",
@@ -4606,7 +4606,7 @@
     "name": null,
     "sourceLine": 2814,
     "kind": "p",
-    "target": "Vp:((Prime(p)&p>=2) > ~Ex:(x@Q & x*x= Q(Z(p,0),+1)))"
+    "target": "Vp:((Prime(p)&p>=2) > ~Ex:(x@Q & x*x= Q((Z((p,0)),+1))))"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,4,1,2,3",
@@ -4662,7 +4662,7 @@
     "name": null,
     "sourceLine": 2836,
     "kind": "d",
-    "target": "x@R, y@R, x>=0r, y>=0r ⊢{z@Q|~Em:En:(m@Q\\x&n@Q\\y&z=m*n)}@R"
+    "target": "x@R, y@R, x>=0r, y>=0r ⊢{z@Q|(~0q<=z|Em:En:(m@x&n@y&0q<=m&0q<=n&~m*n<=z))}@R"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,3,4,4,3",
@@ -4734,7 +4734,7 @@
     "name": null,
     "sourceLine": 2849,
     "kind": "p",
-    "target": "Va:((a@Pow(R)&~a={}) > Vx:(x@a>x<=Union(a)))"
+    "target": "Va:((a@Pow(R)&~a={}) > Vx:(x@a>x<Union(a)))"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,3,4,4,2,1",
@@ -4742,7 +4742,7 @@
     "name": null,
     "sourceLine": 2850,
     "kind": "p",
-    "target": "Va:a<R&~a={}&Eu:(u@R&Vx:(x@a>x<=u))>Union(a)@R"
+    "target": "Va:(a<R&~a={}&Eu:(u@R&Vx:(x@a>x<=u))>Union(a)@R)"
   },
   {
     "id": "2,2,2,1,2,2,4,2,4,1,3,2,2,4,1,3,3,4,4,1",
@@ -4758,7 +4758,7 @@
     "name": null,
     "sourceLine": 2853,
     "kind": "p",
-    "target": "Cauchy({(n,Q(+1,Z(n+1,0)))|n@N})"
+    "target": "Cauchy({(n,Q((+1,Z((n+1,0)))))|n@N})"
   },
   {
     "id": "Cauchy2R@R",
@@ -4766,6 +4766,6 @@
     "name": "Cauchy2R@R",
     "sourceLine": 2855,
     "kind": "p",
-    "target": "Vx:(Cauchy(x)>Cauchy2R(x)@R)&Vr:(r@R>Ex:(Cauchy(x)&Cauchy2R(x)=r))"
+    "target": "Vx:((Cauchy(x)&Rising(x))>Cauchy2R(x)@R)&Vr:(r@R>Ex:(Cauchy(x)&Rising(x)&Cauchy2R(x)=r))"
   }
 ]

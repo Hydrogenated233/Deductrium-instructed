@@ -66,7 +66,10 @@ export class ASTParser {
             .replaceAll("∧", "&").replaceAll("∨", "|").replaceAll("ω", "omega").replaceAll("≤", "<=").replaceAll("≥", ">=").replaceAll("∣", "/|")
             .replaceAll("ℕ", "N").replaceAll("ℤ", "Z").replaceAll("ℚ", "Q").replaceAll("ℝ", "R").replaceAll("×", "*"));
         this.nextSym();
-        return this.meta();
+        const result = this.meta();
+        if (this.token !== undefined || this.cursor !== this.tokens.length + 1)
+            throw TR("语法错误：公式末尾有多余的符号") + this.token;
+        return result;
     }
     tokenise(s) {
         for (let i = 0; i < this.keywords.length; i++) {
@@ -96,7 +99,7 @@ export class ASTParser {
         if (word !== "") {
             arr.push(word);
         }
-        this.tokens = arr.map(token => token.startsWith("#keyword") ? this.keywords[token.slice(8)] : token);
+        this.tokens = arr.map(token => /^#keyword\d+$/.test(token) ? (this.keywords[token.slice(8)] ?? token) : token);
     }
     prevToken(index) {
         return this.tokens[this.cursor - index - 1];

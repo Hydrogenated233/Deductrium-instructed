@@ -1,7 +1,7 @@
 import {newBook} from '../course/library.mjs';
 import {initialTools,hasProofTool,requiredProofTools,unlocksAfter,proofUnlocks} from '../course/proof-unlocks.mjs';
 import {tolls,tollsFor,buyToll,canEnter,collectReward} from '../course/economy.mjs';
-import {mathematicalRewardsAfter,recordAchievement} from '../course/achievements.mjs';
+import {mathematicalRewardsAfter,recordAchievement,recordZFC,recoverAchievements} from '../course/achievements.mjs';
 
 const index=rows=>new Map(rows.flatMap(row=>[[row.id,row],[row.hash,row]]));
 const mode='survival';
@@ -12,6 +12,9 @@ export function planGuideRoute({library,catalog=[...library.byId.values()],rewar
         name&&!name.endsWith('-err-out')&&!/^(?:enable|disable)/.test(name)));
     const book=newBook(),done=new Set(),completed=new Set(),steps=[];
     let wallet=[[...initialTools],0,0,0];
+    // A new survival notebook already owns progL. Match the workbench's
+    // initial recovery before simulating the first purchase or proof.
+    recoverAchievements(wallet,tasks,native);
     const owns=(id,entries)=>entries.includes(id)||entries.includes(native.get(id)?.hash);
     const missingTools=(required,entries)=>required.filter(id=>!hasProofTool(id,key=>owns(key,entries)));
     function grant(ids,target){
@@ -23,6 +26,7 @@ export function planGuideRoute({library,catalog=[...library.byId.values()],rewar
             recordAchievement(entries,id);
             added.push(id);
         }
+        if(added.length)recordZFC(entries,id=>owns(id,entries));
         return added;
     }
     const rank=new Map(order.map((line,i)=>[line,i]));
@@ -92,7 +96,7 @@ export function planGuideRoute({library,catalog=[...library.byId.values()],rewar
         book.passed.push(question.id);
         wallet[0].push(question.id);
         wallet[3]++;
-        recordAchievement(wallet[0],question.id);
+        recordAchievement(wallet[0],question.id,sourceLine);
         collectReward(wallet,question);
         const grants=grant([...unlocksAfter(question,done),...mathematicalRewardsAfter(question,completed)],wallet);
         steps.push({question,sourceLine,prerequisites,required,purchases,grants,

@@ -5,7 +5,7 @@ const representatives=[
     'Q((y1a,y2a))=Q((y1b,y2b))'
 ];
 export const formalStatementLayouts = {
-    2791:[...representatives,'⊢ Q((x1a*y2a+x2a*y2a, x2a*y2a))','=Q((x1b*y2b+x2b*y2b, x2b*y2b))'],
+    2791:[...representatives,'⊢ Q((x1a*y2a+x2a*y1a, x2a*y2a))','=Q((x1b*y2b+x2b*y1b, x2b*y2b))'],
     2796:[...representatives,'⊢ Q((x1a*y1a, x2a*y2a))','=Q((x1b*y1b, x2b*y2b))'],
     479: [
         "V$4:E$3:V$2:E$0:V$x:#nf($1,$z) >",

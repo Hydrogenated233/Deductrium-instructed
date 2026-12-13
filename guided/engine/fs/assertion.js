@@ -6,6 +6,8 @@ const quantSyms = ["E", "E!", "V"];
 const verbSyms = ["@", "=", "<", "<=", ">=", "/|"];
 // const verbFns = ["Prime", "Equiv", "Order", "WellOrder", "Rel", "Point", "Line", "Plane", "Between", "Angle"];
 const fnSyms = ["U", "I", "S", "+", "-", "*", "X", "/", "\\"];
+const unarySymbols = new Set(["Union", "Pow", "S", "Pr1", "Pr2", "Z", "Q", "Q2R",
+    "sqrt", "Cauchy2R", "DdkCut", "Cauchy", "Rising"]);
 import { ASTParser } from "./astparser.js";
 const parser = new ASTParser;
 const T = 1;
@@ -42,6 +44,26 @@ function eq(name1, name2) {
     return F;
 }
 export class AssertionSystem {
+    #rules;
+    constructor(rules) {
+        this.#rules = rules;
+    }
+    // User definitions already encode their argument list as leading universal
+    // quantifiers. Read the active declaration, including in a definition trial.
+    arity(name, predicate) {
+        if (unarySymbols.has(name))
+            return 1;
+        const rule = this.#rules?.[(predicate ? "dv" : "df") + name];
+        if (!rule)
+            return;
+        let body = predicate ? rule.conclusion : rule.conclusion.nodes[0];
+        let count = 0;
+        while (body?.type === "sym" && body.name === "V") {
+            count++;
+            body = body.nodes[1];
+        }
+        return count;
+    }
     fns = new Set;
     verbs = new Set;
     consts = new Set;
@@ -95,36 +117,23 @@ export class AssertionSystem {
         return false;
     }
     getCrpParams(ast) {
-        if (ast.type !== "fn")
-            return false;
-        if (ast.name !== "#crp")
-            return false; //todo: vcrp??
-        let nth = ast.nodes[3]?.name;
-        let newnth;
-        if (isFinite(Number(nth)))
-            newnth = Number(nth) - 1;
-        let right = false;
-        if (newnth < -1) {
-            newnth = -(newnth + 2);
-            right = true;
-        }
-        return [ast.nodes[0], ast.nodes[1], ast.nodes[2], nth ? (newnth ?? nth) : -1, right];
+        return this.replacementParams(ast, "#crp");
     }
     getRpParams(ast) {
-        if (ast.type !== "fn")
+        return this.replacementParams(ast, "#rp");
+    }
+    replacementParams(ast, name) {
+        if (ast.type !== "fn" || ast.name !== name)
             return false;
-        if (ast.name !== "#rp")
-            return false;
-        let nth = ast.nodes[3]?.name;
-        let newnth;
-        if (isFinite(Number(nth)))
-            newnth = Number(nth) - 1;
-        let right = false;
-        if (newnth < -1) {
-            newnth = -(newnth + 2);
-            right = true;
-        }
-        return [ast.nodes[0], ast.nodes[1], ast.nodes[2], nth ? (newnth ?? nth) : -1, right];
+        const [body, src, dst, index] = ast.nodes;
+        if (!index)
+            return [body, src, dst, -1, false];
+        if (index.type === "replvar" && index.name.startsWith("$"))
+            return [body, src, dst, index.name, false];
+        const n = Number(index.name);
+        if (index.type !== "replvar" || !/^[+-]?\d+$/.test(index.name) || !Number.isSafeInteger(n))
+            throw TR("替换表达式中指定的匹配序号必须为整数");
+        return [body, src, dst, Math.abs(n) - 1, n < 0];
     }
     // check if assertions can't be propagated into ast's children nodes
     ignorePropagateAst(ast) {
@@ -280,64 +289,48 @@ export class AssertionSystem {
             throw TR(`替换表达式中指定的匹配序号`) + nth + TR('必须为整数');
         if (typeof nth === "number" && Math.floor(nth) !== nth)
             throw TR("替换表达式中指定的匹配序号") + nth + TR('必须为整数');
-        // item always can be replaced, so no need to check ast == src situation 
-        // update: added {x@y|P(x)}, this is not true
-        // if (this.getAstType(ast, varTypes)) return T;
-        // if src=dst, id T
         if (this.astEq(src, dst) === T)
             return T;
-        // todo: verify: if contains assertions, just match them exactly is ok?
-        const scopes = this.getSubAstMatchTimes(ast, src, Number(nth), dst, undefined, undefined, right);
-        if (!scopes)
-            return U; // can't decide
+        const scopes = this.getSubAstMatchTimes(ast, src, nth, dst, [], [], right);
+        return scopes ? this.checkScopes(scopes, dst, nth) : U;
+    }
+    checkScopes(scopes, dst, nth) {
+        let result = T;
         for (const [idx, scope] of scopes.entries()) {
-            // if not match all, just verify nth
-            if (typeof nth === "number") {
-                if (nth !== -1 && idx !== nth)
-                    continue;
-                if (nth > idx)
-                    break; // short circuit
-            }
-            let AllF = true;
-            let res = T;
-            for (const bv of scope) {
-                const bvName = this.getVarName(bv);
-                const bvIsNot = this.getVarIsNotList(bv);
-                const nf = this.nf(bvName, dst, [], bvIsNot);
-                res = and(res, nf);
-                if (res !== F)
-                    AllF = false;
-            }
-            if (typeof nth === "number") {
-                return res;
-            }
-            else {
-                // [U, F] => U
-                // [F, F] => F
-                // [T, T] => T
-                // [T, F] => U
-                return res === T ? T : AllF ? F : U;
+            if (typeof nth === "number" && nth !== -1 && idx !== nth)
+                continue;
+            for (const binder of scope) {
+                const safe = this.nf(this.getVarName(binder), dst, [], this.getVarIsNotList(binder));
+                result = and(result, safe);
             }
         }
-        // passed all scope checkments
-        return T;
+        // An unresolved index may later select a different occurrence.
+        return typeof nth === "string" && result !== T ? U : result;
     }
     // return a ReplvarTypeTable (or add to a existed one, throw error when conflits) for ast
-    getReplVarsType(ast, res = {}, isItem, resfn = {}) {
+    getReplVarsType(ast, res = {}, isItem, resfn = {}, scan) {
+        // Only system functions can expand or contain an assertion to collect.
+        // Track them during the mandatory role check. Never cache a mutable AST.
         if (ast.type === "replvar") {
-            res[ast.name] ??= isItem;
-            if (res[ast.name] !== isItem)
+            if (scan && ast.nodes) scan.system = true;
+            const role = res[ast.name];
+            if (role == null) res[ast.name] = isItem;
+            else if (role !== isItem)
                 throw TR(`变量`) + ast.name + TR('不能同时为项和公式');
             return res;
         }
-        if (ast.type === "fn" && !ast.name.startsWith("#")) {
-            resfn[ast.name] ??= isItem;
-            if (resfn[ast.name] !== isItem)
-                throw `Token ` + ast.name + TR('不能同时为函数和谓词');
-            // return res;
+        if (ast.type === "fn") {
+            if (ast.name.startsWith("#")) {
+                if (scan) scan.system = true;
+            } else {
+                const role = resfn[ast.name];
+                if (role == null) resfn[ast.name] = isItem;
+                else if (role !== isItem)
+                    throw `Token ` + ast.name + TR('不能同时为函数和谓词');
+            }
         }
-        for (const [idx, n] of ast.nodes.entries()) {
-            this.getReplVarsType(n, res, this.getSubAstType(ast, idx, isItem), resfn);
+        for (let idx = 0; idx < ast.nodes.length; idx++) {
+            this.getReplVarsType(ast.nodes[idx], res, this.getSubAstType(ast, idx, isItem), resfn, scan);
         }
         return res;
     }
@@ -496,105 +489,21 @@ export class AssertionSystem {
     // fussy search if subast exist in ast
     // return  matched positions's scopes, false if unknown
     getSubAstMatchTimes(ast, subAst, nth, dst, scope = [], res = [], right) {
-        if (scope.length) {
-            const vars = this.getVarNamesAndIsNots(subAst, {}, null);
-            for (const [v, vIsNot] of Object.entries(vars)) {
-                for (const bv of scope) {
-                    const nf = this.nf(v, bv, [], vIsNot);
-                    if (nf === F)
-                        return res; // can't match any bounded vars
-                    if (nf === U)
-                        return false; // can't decided
-                }
-            }
-        }
-        const eq = this.astEq(ast, subAst);
-        if (eq === T) {
-            res.push(scope);
-            return res;
-        } // matched whole ast one time
-        if (eq === U) {
-            if (nth === -1 && (this.astEq(ast, dst)))
-                return res;
-            return false; // unknown
-        }
-        // else not equal
-        if (!ast.nodes?.length)
-            return res; // end of node, find 0
-        const qp = this.getQuantParams(ast);
-        if (qp) {
-            // can't find free y in Vy:xxx
-            if (qp[0].name === subAst.name && subAst.type === "replvar")
-                return res;
-            scope.push(qp[0]);
-            return this.getSubAstMatchTimes(qp[1], subAst, nth, dst, scope, res, right);
-        }
-        if (ast.type === "sym" && (ast.name === "{|" || ast.name === "|}")) {
-            if ((!right) === (ast.name === "{|")) {
-                // {0@1|2}
-                const result = this.getSubAstMatchTimes(ast.nodes[1], subAst, nth, dst, scope.slice(0), res, right);
-                // if found exact nth
-                if (nth !== -1 && res.length === nth + 1)
-                    return res;
-                // unknown spread
-                if (result === false)
-                    return false;
-                scope.push(ast.nodes[0]);
-                return this.getSubAstMatchTimes(ast.nodes[2], subAst, nth, dst, scope, res, right);
-            }
-            else {
-                // {2|0@1}
-                const result = this.getSubAstMatchTimes(ast.nodes[2], subAst, nth, dst, [ast.nodes[0], ...scope], res, right);
-                // if found exact nth
-                if (nth !== -1 && res.length === nth + 1)
-                    return res;
-                // unknown spread
-                if (result === false)
-                    return false;
-                return this.getSubAstMatchTimes(ast.nodes[1], subAst, nth, dst, scope, res, right);
-            }
-        }
-        if (right) {
-            for (let n = ast.nodes.length - 1; n >= 0; n--) {
-                const result = this.getSubAstMatchTimes(ast.nodes[n], subAst, nth, dst, scope.slice(0), res, right);
-                // if found exact nth
-                if (nth !== -1 && res.length === nth + 1)
-                    return res;
-                // unknown spread
-                if (result === false)
-                    return false;
-            }
-        }
-        else {
-            for (const n of ast.nodes) {
-                // unknown spread
-                if (this.getSubAstMatchTimes(n, subAst, nth, dst, scope.slice(0), res, right) === false)
-                    return false;
-            }
-        }
-        return res;
+        // A dry run must use exactly the same binding scopes and occurrence order as #rp.
+        return this.getSubAstMatchTimesAndReplace(astmgr.clone(ast), subAst, dst,
+            typeof nth === "string" ? -1 : nth, scope, res, right);
     }
     getSubAstMatchTimesAndReplace(ast, subAst, newAst, nth, scope = [], res = [], right) {
         if (nth !== -1 && nth < res.length)
             return res; // completed, this short circuit is neccesary for later unknown $s 
-        if (scope.length) {
-            const vars = this.getVarNamesAndIsNots(subAst, {}, null);
-            for (const bv of scope) {
-                const nf = this.nf(bv.name, subAst, null, new Set(vars[bv.name] ?? []));
-                if (nf === U)
-                    return false;
-                if (nf === F)
-                    return res;
-            }
-            for (const [v, vIsNot] of Object.entries(vars)) {
-                for (const bv of scope) {
-                    const nf = this.nf(v, bv, [], vIsNot);
-                    if (nf === F)
-                        return res; // can't match any bounded vars
-                    if (nf === U)
-                        return false; // can't decided
-                }
-            }
+        // Only the free variables of the source term constrain a match.
+        // Its own quantifiers and comprehensions start in an empty scope.
+        for (const bv of scope) {
+            const nf = this.nf(this.getVarName(bv), subAst, [], this.getVarIsNotList(bv));
+            if (nf === U)
+                return false;
+            if (nf === F)
+                return res;
         }
         // x=x, x->y, 1
         const eq = this.astEq(ast, subAst);
@@ -650,13 +559,12 @@ export class AssertionSystem {
                 }
             }
             else {
-                let subres = this.getSubAstMatchTimesAndReplace(ast.nodes[2], subAst, newAst, nth, [ast.nodes[0], ...scope], res, right);
+                // The binder scopes over the body only, never the domain.
+                let subres = bounded === T ? res : this.getSubAstMatchTimesAndReplace(ast.nodes[2], subAst, newAst, nth, [ast.nodes[0], ...scope], res, right);
                 if (subres === false) {
                     astmgr.assign(ast, backup);
                     return false;
                 }
-                if (bounded === T)
-                    return res; // can't match bounded var
                 subres = this.getSubAstMatchTimesAndReplace(ast.nodes[1], subAst, newAst, nth, scope, res, right);
                 if (subres === false) {
                     astmgr.assign(ast, backup);
@@ -669,7 +577,7 @@ export class AssertionSystem {
                 const subName = this.getVarName(subAst);
                 if (!subName)
                     return false;
-                if (this.nf(subName, ast, [], this.getVarIsNotList(subAst)))
+                if (this.nf(subName, ast, [], this.getVarIsNotList(subAst)) === T)
                     return res;
                 return false;
             }
@@ -704,21 +612,19 @@ export class AssertionSystem {
         if (ast.type === "meta")
             return false;
         if (ast.type === "sym") {
-            if (ast.name === "{|")
-                return idx <= 1;
-            if (ast.name === "|}")
-                return true;
-            if (quantSyms.includes(ast.name))
-                return idx === 0;
-            return !logicSyms.includes(ast.name);
+            switch (ast.name) {
+                case "{|": return idx <= 1;
+                case "V": case "E": case "E!": return idx === 0;
+                case "<>": case ">": case "~": case "&": case "|": return false;
+                default: return true;
+            }
         }
         if (ast.type === "fn") {
             if (ast.name === "#array")
                 return false;
-            if (this.verbs.has(ast.name)) {
+            if (idx !== 0 || ast.name[0] !== "#" || this.verbs.has(ast.name))
                 return true;
-            }
-            if (ast.name.match(/^#v*nf/) || ast.name.match(/^#c?rp/)) {
+            if (/^#(v*nf|c?rp)/.test(ast.name)) {
                 // #v*nf( isItem, true, true ....);
                 // #c?rp( isItem, true, true ....);
                 return idx === 0 ? parentType : true;
@@ -744,7 +650,12 @@ export class AssertionSystem {
     // reduce and expand assertions in ast
     expand(ast, isItem, varLists) {
         // astmgr.assign(ast,astmgr.clone(ast)); // avoid inner inter refering
-        varLists ??= this.getReplVarsType(ast, {}, isItem);
+        if (varLists == null) {
+            const scan = { system: false };
+            varLists = this.getReplVarsType(ast, {}, isItem, {}, scan);
+            if (!scan.system)
+                return;
+        }
         // first, check all subnodes are consist and expand them
         if (ast.nodes?.length) {
             for (const [idx, n] of ast.nodes.entries()) {
@@ -950,47 +861,18 @@ export class AssertionSystem {
             // }
             const eq = this.astEq(sub, src);
             if (eq === T) {
-                astmgr.assign(ast, dst);
+                if (typeof nth === "number")
+                    astmgr.assign(ast, nth <= 0 ? dst : sub);
                 return;
-            } // exact match, todo: nth
+            }
             if (eq === U)
                 return;
             if (typeof nth === "string")
                 return;
             const scopes = this.getSubAstMatchTimesAndReplace(sub, src, dst, nth, undefined, undefined, right);
             if (scopes) {
-                for (const [idx, scope] of scopes.entries()) {
-                    // if not match all, just verify nth
-                    if (typeof nth === "number") {
-                        if (nth !== -1 && idx !== nth)
-                            continue;
-                        if (nth > idx)
-                            break; // short circuit
-                    }
-                    let AllF = true;
-                    let res = T;
-                    for (const bv of scope) {
-                        const bvName = this.getVarName(bv);
-                        const bvIsNot = this.getVarIsNotList(bv);
-                        const nf = this.nf(bvName, dst, [], bvIsNot);
-                        res = and(res, nf);
-                        if (res !== F)
-                            AllF = false;
-                    }
-                    let crp;
-                    if (typeof nth === "number") {
-                        crp = res;
-                    }
-                    else {
-                        // [U, F] => U
-                        // [F, F] => F
-                        // [T, T] => T
-                        // [T, F] => U
-                        crp = res === T ? T : AllF ? F : U;
-                    }
-                    if (crp !== T)
-                        throw TR("断言失败：#rp执行替换后自由变量将被量词约束");
-                }
+                if (this.checkScopes(scopes, dst, nth) !== T)
+                    throw TR("断言失败：#rp执行替换后自由变量将被量词约束");
                 astmgr.assign(ast, sub); // unwrap
             }
             ;
@@ -1000,12 +882,12 @@ export class AssertionSystem {
     equalWithAssertion(ast1, ast2, assertions) {
         if (ast1 === ast2)
             return true;
-        if (ast1.type === "fn" && ast1.name.match(/^#(v*nf|crp)/) && assertions) {
+        if (assertions && ast1.type === "fn" && /^#(v*nf|crp)/.test(ast1.name)) {
             const a = this.equalWithAssertion(ast1.nodes[0], ast2, assertions);
             assertions[parser.stringifyTight(ast1.nodes[0])] = astmgr.clone(ast1);
             return a;
         }
-        if (ast2.type === "fn" && ast2.name.match(/^#(v*nf|crp)/) && assertions) {
+        if (assertions && ast2.type === "fn" && /^#(v*nf|crp)/.test(ast2.name)) {
             const a = this.equalWithAssertion(ast1, ast2.nodes[0], assertions);
             assertions[parser.stringifyTight(ast2.nodes[0])] = astmgr.clone(ast2);
             return a;
@@ -1025,15 +907,15 @@ export class AssertionSystem {
         return true;
     }
     // replNameReg: rule for replace var
-    match(ast, pattern, replNameReg, isItem, result, varTable, astAssertions, patternAssertions) {
-        if (ast.type === "fn" && ast.name.match(/^#(v*nf|crp)/) && astAssertions) {
+    match(ast, pattern, replNameReg, isItem, result, varTable, astAssertions, patternAssertions, borrow) {
+        if (astAssertions && ast.type === "fn" && /^#(v*nf|crp)/.test(ast.name)) {
             // ignore assertions in ast, but collect them for later check
-            this.match(ast.nodes[0], pattern, replNameReg, isItem, result, varTable, astAssertions, patternAssertions);
+            this.match(ast.nodes[0], pattern, replNameReg, isItem, result, varTable, astAssertions, patternAssertions, borrow);
             // this way (Dict rather that Array) can avoid repeated assertions in ast
             astAssertions[parser.stringifyTight(ast.nodes[0])] = astmgr.clone(ast);
         }
         if (pattern?.type === "replvar" && pattern.name.match(replNameReg)) {
-            result[pattern.name] ??= astmgr.clone(ast);
+            result[pattern.name] ??= borrow ? ast : astmgr.clone(ast);
             this.getReplVarsType(ast, varTable, isItem);
             if (!this.equalWithAssertion(result[pattern.name], ast, astAssertions)) {
                 if ((!!this.getRpParams(ast)) !== (!!this.getRpParams(ast))) {
@@ -1043,8 +925,8 @@ export class AssertionSystem {
             }
             return;
         }
-        if (pattern?.type === "fn" && pattern.name.match(/^#(v*nf|crp)/)) {
-            this.match(ast, pattern.nodes[0], replNameReg, isItem, result, varTable, astAssertions, patternAssertions);
+        if (pattern?.type === "fn" && /^#(v*nf|crp)/.test(pattern.name)) {
+            this.match(ast, pattern.nodes[0], replNameReg, isItem, result, varTable, astAssertions, patternAssertions, borrow);
             // ignore assertions in pattern, but collect them for later check
             patternAssertions.push(astmgr.clone(pattern));
             return;
@@ -1059,7 +941,7 @@ export class AssertionSystem {
             throw TR("模式匹配失败");
         if (ast.nodes?.length) {
             for (let i = 0; i < ast.nodes.length; i++) {
-                this.match(ast.nodes[i], pattern?.nodes?.[i], replNameReg, this.getSubAstType(ast, i, isItem), result, varTable, astAssertions, patternAssertions);
+                this.match(ast.nodes[i], pattern?.nodes?.[i], replNameReg, this.getSubAstType(ast, i, isItem), result, varTable, astAssertions, patternAssertions, borrow);
             }
         }
     }
@@ -1180,7 +1062,7 @@ export class AssertionSystem {
             }
             else if (quantSyms.includes(ast.name)) {
                 if (type !== "p")
-                    return TR("意外出现了量词") + ast.name;
+                    throw TR("意外出现了量词") + ast.name;
                 const varName = this.getVarName(ast.nodes[0]);
                 if (!varName)
                     throw TR(`非变量表达式出现在了量词`) + ast.name + TR(`的约束变量中`);
@@ -1214,6 +1096,13 @@ export class AssertionSystem {
             }
         }
         if (ast.type === "fn") {
+            if (ast.name === "{" || ast.name === "(") {
+                if (type !== "i")
+                    throw TR("集合和有序组只能作为项");
+                for (const n of ast.nodes)
+                    this.checkGrammer(n, "i");
+                return;
+            }
             if (ast.name === "#rp" || ast.name === "#crp") {
                 if (ast.nodes?.length !== 3 && ast.nodes?.length !== 4)
                     throw TR('系统函数') + ast.name + TR(`的参数个数必须为三个或四个`);
@@ -1221,7 +1110,7 @@ export class AssertionSystem {
                 this.checkGrammer(ast.nodes[1], "i");
                 this.checkGrammer(ast.nodes[2], "i");
                 if (ast.nodes[3])
-                    this.checkGrammer(ast.nodes[3], "v");
+                    this.replacementParams(ast, ast.name);
                 return;
             }
             if (ast.name.match(/^#v*nf$/)) {
@@ -1274,14 +1163,15 @@ export class AssertionSystem {
                     this.checkGrammer(n, "i");
                 return;
             }
-            if (this.verbs.has(ast.name)) {
-                if (type !== "p")
-                    throw TR("意外出现谓词表达式");
-                return;
-            }
-            if (this.fns.has(ast.name)) {
-                if (type !== "i")
-                    throw TR("意外出现集合表达式");
+            // Both predicates and functions take terms. Only the role of
+            // their result differs. Check every argument recursively.
+            const predicate = this.verbs.has(ast.name);
+            if (predicate || this.fns.has(ast.name)) {
+                if (type !== (predicate ? "p" : "i"))
+                    throw predicate ? TR("意外出现谓词表达式") : TR("意外出现集合表达式");
+                const arity = this.arity(ast.name, predicate);
+                if (arity !== undefined && ast.nodes.length !== arity)
+                    throw ast.name + TR(" 的参数个数必须为") + arity;
                 for (const n of ast.nodes)
                     this.checkGrammer(n, "i");
                 return;

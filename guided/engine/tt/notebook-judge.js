@@ -3,20 +3,51 @@ import {Core,assignContext,wrapApply,wrapVar} from './core.js';
 import {TR} from '../lang.js';
 
 const parser=new ASTParser();
+
 export const courseSyntax=text=>text.replace(/≡|(?<!=)==(?!=)/g,"===")
     .replaceAll("ℕ","nat").replaceAll("ℤ","Z").replaceAll("𝒰","U").replaceAll("𝖶","W");
 
-// Structured cloning keeps the native cache's maps and sets, but not its
-// class methods. Restore them on both sides of the worker boundary.
-export function reviveDefinitionType(core,cache){
-    if(!cache)return cache;
-    if(!core.state.bondVarRel)core.clearState();
-    Object.setPrototypeOf(cache[1],Object.getPrototypeOf(core.state.inferTable));
-    Object.setPrototypeOf(cache[2],Object.getPrototypeOf(core.state.bondVarRel));
-    return cache;
+// A missing argument may disappear by beta reduction, e.g. a constant
+// function applied to a hole. A surviving hole cannot serve as an answer.
+export function hasComputedBody(core,name,unresolved){
+    try{
+        const body=Core.clone(core.state.userDefs[name]);
+        const reduced=core.checkType({type:'whnf',name:'',nodes:[body,wrapVar('_')]},[],true);
+        return !!reduced && ![...Core.getFreeVars(reduced)].some(key=>
+            key==='_'||key.startsWith('?')||unresolved.has(key));
+    }catch{return false;}
+}
+
+// Keep the calculation problems finite. Longer inputs with distinct ends,
+// repeated values and adjacent zeroes distinguish a recursive definition
+// from a projection or a function that only looks at the first few cells.
+const list=xs=>xs.reduceRight((tail,x)=>'(cons '+x+' '+tail+')','nil');
+const listCases=new Map([
+    ['lenList',['lenList Bool (cons 1b (cons 0b nil)) === 2']],
+    ['fillList',['fillList nat 7 5 === '+list([7,7,7,7,7])]],
+    ['joinList',['joinList nat '+list([3,0,5])+' '+list([2,1])+' === '+list([3,0,5,2,1])]]
+]);
+for(const xs of [[1,2,3,4],[0,0,2,0,3],[4,1,0,4,0,2]]){
+    const input=list(xs);
+    for(const [name,args,want] of [
+        ['sumList','',xs.reduce((x,y)=>x+y,0)],
+        ['lenList','nat ',xs.length],
+        ['count_0','',xs.filter(x=>x===0).length],
+        ['del_0','',list(xs.filter(x=>x!==0))],
+        ['invList','nat ',list([...xs].reverse())],
+        ['mapList','nat nat succ ',list(xs.map(x=>x+1))],
+        ['firstList','nat ','some '+xs.at(-1)],
+        ['lastList','nat ','some '+xs[0]]
+    ]){
+        if(!listCases.has(name))listCases.set(name,[]);
+        listCases.get(name).push(name+' '+args+input+' === '+want);
+    }
 }
 
 export function checkDefinitionPuzzle(core,name){
+    try{
+        for(const row of listCases.get(name)??[])core.checkType(parser.parse(row),[],false);
+    }catch{return false;}
     const def = core.state.userDefs[name];
     if (!def)
         return false;
@@ -25,16 +56,16 @@ export function checkDefinitionPuzzle(core,name){
         if (name === "code_nat") {
             const True = wrapVar("True");
             const False = wrapVar("False");
-            let testSet = ["0", "1", Math.round(Math.random() * 5 + 5).toString(), Math.round(Math.random() * 5 + 10).toString()];
-            for (let i = 0; i < testSet.length; i++) {
-                const A = wrapVar(testSet[i]);
-                core.checkType({ type: "===", name: "", nodes: [wrapApply(defvar, A, Core.clone(A)), True] }, [], false);
-            }
-            let testSet2 = [Math.round(Math.random() * 5 + 5).toString(), "0", "3", "16"];
-            for (let i = 0; i < testSet.length; i++) {
-                const A = wrapVar(testSet[i]);
-                const B = wrapVar(testSet2[i]);
-                core.checkType({ type: "===", name: "", nodes: [wrapApply(defvar, A, B), False] }, [], false);
+            // Check the union of the original possible draws. No definition
+            // can pass on one replay and fail on the next by chance.
+            const equalAt = (a,b,want) => core.checkType({type:"===",name:"",
+                nodes:[wrapApply(defvar,wrapVar(String(a)),wrapVar(String(b))),want]},[],false);
+            for (const i of [0,1,5,6,7,8,9,10,11,12,13,14,15]) equalAt(i,i,True);
+            equalAt(1,0,False);
+            for (let i=5;i<=10;i++) {
+                equalAt(0,i,False);
+                equalAt(i,3,False);
+                equalAt(i+5,16,False);
             }
         }
         else if (name === "what") {
@@ -132,8 +163,8 @@ export function checkDefinitionPuzzle(core,name){
         }
         else if (name === "factorial2") {
             const table = [1, 1, 2, 3, 8, 15, 48, 105, 384, 945, 3840, 10395, 46080, 135135, 645120, 2027025, 10321920, 34459425, 185794560, 654729075, 3715891200, 13749310575, 81749606400, 316234143225, 1961990553600, 7905853580625, 51011754393600, 213458046676875];
-            for (let i = Math.random() > 0.5 ? 2 : 1; i < 25; i += 3) {
-                ;
+            for (let i=1;i<25;i++) {
+                if (i%3===0) continue;
                 core.checkType(parser.parse(`factorial2 ${i} === ` + table[i]), [], false);
             }
         }
@@ -147,9 +178,7 @@ export function checkDefinitionPuzzle(core,name){
                 }
                 return res;
             };
-            for (let i = 0; i < 10; i++) {
-                const a = Math.round(Math.random() * 8);
-                const b = Math.round(Math.random() * a);
+            for (let a=0;a<=8;a++) for (let b=0;b<=a;b++) {
                 core.checkType(parser.parse(`Combin ${a} ${b} === ` + combin(a, b)), [], false);
             }
         }
@@ -163,7 +192,7 @@ export function checkDefinitionPuzzle(core,name){
 }
 
 export function judgeNotebookRow(core,source,{reserved,isIncomplete,register}){
-    let ast,duplicateName,judged=false,incomplete=false,error='';
+    let ast,duplicateName,definition,judged=false,incomplete=false,error='';
     const checkInfer = (ast) => {
         const _checkInfer = (ast, context, expandConsts, checkType) => {
             // if (checkType && ast.checked && !_checkInfer(ast.checked, context, expandConsts, false)) return false;
@@ -175,14 +204,21 @@ export function judgeNotebookRow(core,source,{reserved,isIncomplete,register}){
                     const t = ast.checked.type === ":" ? ast.checked.nodes[1] : ast.checked;
                     if (t.name === "U@")
                         return true;
-                    if (t.type === "apply" && t.nodes[0].name === "U")
-                        return true;
+                    // A type itself is evidence when the goal is a universe.
+                    // An unconstrained type hole is not a completed term.
                     // if ttt is not Universe or level number, we check xxx recursively
                     return ast.checked.type === ":" ? _checkInfer(ast.checked.nodes[0], context, expandConsts, checkType) : false;
                 }
                 if (!context.find(e => e[0] === ast.name)) {
                     // if this is a constant, check its value recursively
                     if (isIncomplete(ast.name)) {
+                        // Expansion can erase an annotation. A later alias
+                        // must not turn a draft with an unknown type into
+                        // evidence at a new, incompatible instantiation.
+                        // A self-contained template (e.g. refl ?x) can still
+                        // have all of its own parameters filled by this use.
+                        const declared=core.state.defTypes[ast.name]?.[0];
+                        if(declared&&[...Core.getFreeVars(declared)].some(isIncomplete))incomplete=true;
                         expandConsts.add(ast.name);
                     }
                 }
@@ -237,7 +273,7 @@ export function judgeNotebookRow(core,source,{reserved,isIncomplete,register}){
             }
             clearBondId(filled);
             const body=core.desugar(content.type===':'?filled.nodes[0]:filled,true);
-            register({name,body,type:core.state.defTypes[name],dependencies});
+            definition={name,body,type:core.state.defTypes[name],dependencies};
         }else{
             core.checkType(ast,[],false);
             judged=true;
@@ -259,6 +295,15 @@ export function judgeNotebookRow(core,source,{reserved,isIncomplete,register}){
             };
             if(!check(ast.nodes[1].nodes[0]))incomplete=true;
         }
-    }catch(e){error=String(e);}
+        // Do not let the next row use a definition that failed during
+        // expansion of an earlier template or the named computation tests.
+        if(definition)register({...definition,incomplete});
+    }catch(e){
+        if(definition){
+            delete core.state.defTypes[definition.name];
+            delete core.state.userDefs[definition.name];
+        }
+        error=String(e);
+    }
     return {ast,status:error?'error':incomplete?'incomplete':'ok',error,judged,duplicateName};
 }

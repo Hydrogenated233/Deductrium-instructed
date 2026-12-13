@@ -1,7 +1,6 @@
 import {sections as formal,lessonFor as formalLesson} from '../content/logic/fs.mjs';
 import {sections as types,lessonFor as typeLesson} from '../content/types/tt.mjs';
 import {buildLibrary} from '../course/library.mjs';
-import {numberSketches} from './number-sketches.mjs';
 
 async function json(path){
     const response=await fetch(new URL(path,import.meta.url));
@@ -18,7 +17,7 @@ export async function loadSolutions(){
     return assembleSolutions(full,partials,classic);
 }
 export function assembleSolutions(full,partials,classic){
-    const records=Object.assign({},numberSketches,...full);
+    const records=Object.assign({},...full);
     for(const [line,sections] of Object.entries(classic)){
         records[line]={sections,requires:sections.flatMap(part=>part.requires||[]),tools:sections.flatMap(part=>part.tools||[])};
     }

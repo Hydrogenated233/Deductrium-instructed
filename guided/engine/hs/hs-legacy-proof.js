@@ -23,7 +23,7 @@ export function legacyAst(n) {
     const nodes = n.nodes.map(legacyAst);
     if (n.type === NodeType.SEP) return {type:'sym', name:'{|', nodes};
     if (![NodeType.LOGIC, NodeType.QUANT, NodeType.FN, NodeType.PRED].includes(n.type))
-        throw new Error('该表达式没有对应的旧版记号');
+        throw new Error('这条表达式无法转换成可重放的记号');
     return {type:operators.has(name) ? 'sym' : 'fn', name, nodes};
 }
 

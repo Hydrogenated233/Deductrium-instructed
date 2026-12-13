@@ -49,10 +49,14 @@ const freeLessons=ordinary.filter(q=>!q.hints.length);
 const hintPrices=steps=>steps.length===1?money(steps[0].cost):
   steps.map(step=>money(step.cost)).join('、')+'（合计 '+money(steps.reduce((sum,step)=>sum+step.cost,0))+'）';
 const primeHints=hintStepsFor(byLine.get(780));
+const sourceNote='题号沿用教材编号。与 2026-12-12 生存地图行号不同时，括号里另列地图行号。';
+const generated='由[课程表生成脚本](../../tools/build/build-unlock-audit.mjs)生成。[更新方法](../engineering/项目结构与发布.md#更新课程对照表) · [返回首页](../../README.md)';
 const report=[
-  '# 构造、记号与推理素收费对照','',
-  '原题和收费位置均取自项目内的 Deductrium 生存地图。表中保留旧版教材编号，与 2026-12-12 地图行号不同时，在编号后标注实际行号。玩家在书内可通过「定理速查 → 解锁路线 → 构造与记号」查看数学说明，点击右上角的推理素余额可按章查看课程费用。','',
+  '# 推理素与收费','',
+  '点书页右上角的「当前推理素」可按章查费用。想知道完成一道题能用哪些新符号，请查[构造与记号](构造与记号.md)。'+sourceNote,'',
+  '[新档预算](#从零余额推进需要做多少选题) · [讲解价格](#选读讲解的价格) · [入口费用](#哪些练习入口需要推理素) · [原收费格](#原版的全部-'+nativeTolls.length+'-个收费格)','',
   '## 从零余额推进，需要做多少选题','',
+  '只做关键题，可能凑不够开通下一项工具的钱。下面按学习目标分别计算。完成全部普通题的累计收入、合证奖励和「临界质量」的余量见[成就收支表](成就与连续攻略.md#为什么定在-450-g)。','',
   '统计从生存新档开始，把开节题、后题要用的工具和具名定义逐层追到来源。全书共涉及 '+all.plan.length+' 道来源题及其前置。先假设能免费到达这些题，把它们的所有原额奖励连同已满足条件的合证奖金都加起来，收入上限是 **'+money(all.planIncome)+'**。只去做这些来源，在路上至少要付 '+money(keys.planCost)+'，已经差 '+money(keys.planCost-keys.planIncome)+'。若还要打开其余普通练习用到的入口和工具，支出为 **'+money(all.planCost)+'**，差 **'+money(all.planCost-all.planIncome)+'**。这两个差额都没有计算提示、自动化或装饰费用。','',
   '即便顺手做完能授予数学工具或取得选购资格的普通来源题，连同它们的前置共 '+upgrades.plan.length+' 题，也只收入 '+money(upgrades.planIncome)+'。在全书各章之间穿插推进的模拟中，按必做路线会在像集记号前遇到缺口，补做'+qlinks(funded.extra)+'就能付清。单学一条分支时，可用的奖励和到达关口的次序都会变。','',
   row('新档目标','至目标的入口、工具和选购提示','模拟中另做几题','提交目标前的余额','目标本身的奖励'),row('---','---:','---:','---:','---:'),
@@ -67,24 +71,28 @@ const report=[
   '集合论的 20 mg 像集记号有具体用途。整数集是自然数对在商映射下的像。从任意 X∈ℤ 取出代表元、再证明两个整数的和仍在这个像里，都会用到像集的成员刻画。比较给定的两对代表元可以更早开始。验证第二投影后，教材从“坐标唯一”引入“一族非空集合中各选一个”的选择公理。排除 a∈{{a}} 的正则性练习保留 '+money(model.questions.find(q=>q.line===522).reward)+' 选做奖励。','',
   '单元素集等势的 1.1 g、素数无上界的 999 mg 和良序定理的 420 g 仍按原额在验证后发放。做到这些题，可用奖金补贴数系章节的入口。例题 '+mapLink(780)+' 的奖金在表中最后一列，只能在证明完成后花。','',
   '所有常规入口和工具合计 '+money(ordinaryFees.reduce((s,g)=>s+g.cost,0))+'，其中包括可以自由选购的定理包、自动计算和显示工具。入口须满足前置条件，付费后一次开通。提示是选购项目，只在购买时扣款，练习的通过条件由题面和工作台决定。对应原收费格的 '+singleHints.length+' 个选读讲解共 '+money(singleHints.reduce((s,g)=>s+g.cost,0))+'，整数乘法的三档提示另计 1 mg。已购提示可以反复读，旧档认领相应的收据。导回原版时保留实际支出。','',
-  '## 构造题和随后出现的记号','',
-  '第四章数系部分沿用 0.1 g、0.2 g、1 g 三处原价。模拟先做非零公倍数与素数无上界，进入实数部分前再做单元素集等势。模拟只核对收支和工具，不表示已录成可重放的证明。乘积分割及其后继探索题不计入必做路线。','',
+  '第四章数系部分的三个入口分别收 0.1 g、0.2 g、1 g。模拟先做非零公倍数与素数无上界，进入实数部分前再做单元素集等势。这里检查收支和工具。39 道普通题的实际证明见[数系证明与分表](数系证明与分表.md)。',''
+];
+const symbols=[
+  '# 构造与记号','',
+  '在教材中打开「定理与术语速查 → 查找工具的解锁方法 → 构造与记号」可按章检索。入口、工具和提示的价格另见[推理素与收费](推理素与收费.md)。'+sourceNote,'',
+  '## 哪些证明能解锁记号','',
   '集合论中要分清三件事。存在性给出一个对象，外延性常用来说明两个候选对象相等。在商集上定义运算，还要说明更换代表元不会改变结果。类型层用 Σ 表达存在时，要给出一个对象，再证明它满足列出的条件，函数满足题给规律通常还不能推出这个函数唯一。','',
   '下表逐项标出每道题究竟做了什么。有些题后的公理和运算是课程接下来引入的工具。标为「随后学习的工具」时，可以在说明中查到该题实际证明的结论。',''
 ];
 const named=constructions.filter(namesAfterProof);
-report.push('**先证构造，再给记号**。共有 '+named.length+' 组以存在、唯一性、编码或良定义证明为来源，并授予后续可用记号的条目。一个条目可能给出多个记号，一组联合证明也可能含多道题。','');
+symbols.push('共有 '+named.length+' 组以存在、唯一性、编码或良定义证明为来源，并授予后续可用记号的条目。一个条目可能给出多个记号，一组联合证明也可能含多道题。','');
 for(const kind of ['unique','witness','well-defined']){
-  report.push('- '+constructionKinds[kind]+'　'+named.filter(c=>c.kind===kind).map(c=>c.symbol+' '+mapLink(c.line)).join('、'));
+  symbols.push('- '+constructionKinds[kind]+'　'+named.filter(c=>c.kind===kind).map(c=>c.symbol+' '+mapLink(c.line)).join('、'));
 }
-report.push('');
+symbols.push('');
 for(const chapter of chapters){
   const chapterSections=sections.filter(s=>s.chapter===chapter.id);
   const items=chapterSections.flatMap(s=>constructions.filter(c=>byLine.get(c.line).section===s.id));
   if(!items.length)continue;
-  report.push('### '+chapter.label+' · '+chapter.title,'',row('记号或对象','题目的作用','原题行','数学依据与用途'),row('---','---','---','---'));
-  for(const c of items)report.push(row(c.symbol,constructionKinds[c.kind],sourceLines(c).map(mapLink).join('、'),c.reason));
-  report.push('');
+  symbols.push('## '+chapter.label+' · '+chapter.title,'',row('记号或对象','题目的作用','题号','数学依据与用途'),row('---','---','---','---'));
+  for(const c of items)symbols.push(row(c.symbol,constructionKinds[c.kind],sourceLines(c).map(mapLink).join('、'),c.reason));
+  symbols.push('');
 }
 report.push('## 选读讲解的价格','',
   '点开提示，先看本题的免费设问。生存模式的 '+ordinary.length+' 道普通题中，'+(ordinary.length-freeLessons.length)+' 道的具体做法按需购买，'+qlinks(freeLessons.map(q=>q.line))+' 的入门示范免费。'+(model.questions.length-ordinary.length)+' 道探索题可免费展开判断与理由。价格较低的讲解通常解决一次代入、一个分支或一次方向判断。较长的讲解参考实际展开的引理和所在章的原版收入。下表列出单独编写、单独定价的讲解。','',
@@ -128,8 +136,10 @@ for(const g of [...tollAudit].sort((a,b)=>a.sourceLine-b.sourceLine)){
   }
   report.push(row(mapLink(g.sourceLine),g.title,money(original.cost),action+g.reason,qlinks(g.related)||'—'));
 }
-const output=report.join('\n')+'\n';
-const path=new URL('../../docs/reference/构造与收费对照.md',import.meta.url);
-if(process.argv.includes('--check'))assert.equal((await readFile(path,'utf8')).replaceAll('\r\n','\n'),output,'审计表需要重新生成');
-else await writeFile(path,output);
+for(const [name,lines] of [['构造与记号',symbols],['推理素与收费',report]]){
+  const output=lines.join('\n').trimEnd()+'\n\n'+generated+'\n';
+  const path=new URL('../../docs/course/'+name+'.md',import.meta.url);
+  if(process.argv.includes('--check'))assert.equal((await readFile(path,'utf8')).replaceAll('\r\n','\n'),output,name+'需要重新生成');
+  else await writeFile(path,output);
+}
 console.log(constructions.length+' 条数学说明，'+nativeTolls.length+' 个原版收费格。');

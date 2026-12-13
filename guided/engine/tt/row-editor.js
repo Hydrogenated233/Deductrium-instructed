@@ -8,7 +8,8 @@ export function colorUnlockedRules(rules, unlocked) {
     const names = {type: [], ctor: [], ind: [], def: []};
     for (const rule of rules) {
         const kind = kinds[rule.postfix];
-        const name = rule.ast.nodes?.[0]?.name;
+        const head = rule.ast.nodes?.[0];
+        const name = head?.type === 'var' ? head.name : null;
         if (kind && name && unlocked.has(rule.id) && !unlocked.has('// ' + name)) names[kind].push(name);
     }
     setTokenCategories(names);

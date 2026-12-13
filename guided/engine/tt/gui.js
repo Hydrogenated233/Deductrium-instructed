@@ -1,4 +1,4 @@
-import {judgeNotebookRow,checkDefinitionPuzzle,courseSyntax} from './notebook-judge.js';
+import {judgeNotebookRow,checkDefinitionPuzzle,hasComputedBody,courseSyntax} from './notebook-judge.js';
 import { TR } from "../lang.js";
 import { Assist } from "./assist.js";
 import { ASTParser, debugBoundVarId } from "./astparser.js";
@@ -17,7 +17,11 @@ const macro = new Set();
 const sysmacro = new Set();
 let consts = new Set;
 const allrules = initTypeSystem();
-const reservedConsts = new Set;
+// Only a named declaration reserves a constant. The x in Sx:A,B x or
+// Wx:A,B x is local to the displayed formation rule.
+const reservedConsts = new Set(allrules
+    .filter(({ast}) => (ast.type === ":" || ast.type === ":=") && ast.nodes[0].type === "var")
+    .map(({ast}) => ast.nodes[0].name));
 export class TTGui {
     puzzleDefs = new Set;
     skipRendering = true;
@@ -135,7 +139,8 @@ export class TTGui {
         const input = document.getElementById("tactic-input");
         this.tacticHighlight=attachTypeInputHighlight(input);
         input.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === "Escape") {
+            if (ev.key === "Enter" && !ev.isComposing) {
+                ev.preventDefault();
                 document.getElementById("tactic-begin").click();
             }
         });
@@ -227,7 +232,7 @@ export class TTGui {
     }
     updateTacticStateDisplay(assist, statediv) {
         if (!assist.goal.length) {
-            this.addSpan(statediv, TR("无目标，请输入qed结束"));
+            this.addSpan(statediv, TR("无目标，请输入qed结束")).className = "tactic-completion";
         }
         for (let count = assist.goal.length - 1; count >= 0; count--) {
             const g = assist.goal[count];
@@ -564,9 +569,6 @@ export class TTGui {
         for (const rule of allrules) {
             // register systype and sysdef in core
             const vname = rule.ast.nodes?.[0]?.name;
-            if (rule.ast.type !== "===") {
-                reservedConsts.add(vname);
-            }
             if (!terms.has(rule.id))
                 continue;
             this.core.state.disableSimpleEq = false;
@@ -674,7 +676,12 @@ export class TTGui {
         macro.clear();
         for (const s of sysmacro)
             macro.add(s);
-        this.core.state.userDefs = {};
+        const state=this.core.state;
+        state.disableSimpleFn=this.disableSimpleFn;
+        state.disableSimpleEq=this.disableSimpleEq;
+        state.userDefs={};
+        // A definition and its cached type have exactly the same scope.
+        state.defTypes=this.systemDefinitionTypes();
         const install = def => {
             const [name,body,metadata] = def;
             if (metadata?.dependencies.some(([key,prior]) => this.core.state.userDefs[key] !== prior)) return;
@@ -790,18 +797,23 @@ export class TTGui {
             }catch(error){normal.textContent=String(error)}
         };
         buffer.oninput=()=>{normal.textContent=""};
-        byId("type-editor-cancel").onclick = () => editor.close();
-        byId("type-editor-apply").onclick = () => {
-            const input = this.editingRow;
-            const value = buffer.value.replace(/[\r\n]+/g, " ").trim();
+        const closeEditor = () => {
             editor.close();
             this.editingRow = null;
-            if (input?.isConnected && (value !== input.value || !input.classList.contains("hide"))) {
-                input.needUpdate ||= input.value.includes(":=");
-                input.value = value;
-                input.onblur({});
-            }
-            if (search.value) find();
+            normal.textContent = "";
+            this.onStateChange();
+        };
+        byId("type-editor-cancel").onclick = closeEditor;
+        editor.oncancel = event => { event.preventDefault(); closeEditor(); };
+        byId("type-editor-apply").onclick = () => {
+            const input = this.editingRow;
+            const value = courseSyntax(buffer.value.replace(/[\r\n\t]+/g, " ").trim());
+            const apply = input?.isConnected && (value !== input.value || !input.classList.contains("hide"));
+            // close() restores focus synchronously. The row's Escape snapshot
+            // and syntax overlay must both see the just-applied text.
+            if (apply) input.value = value;
+            closeEditor();
+            if (apply) input.onblur({});
         };
         buffer.onkeydown = event => {
             if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -809,7 +821,33 @@ export class TTGui {
                 byId("type-editor-apply").click();
             }
         };
-        editor.onclose = () => { this.editingRow = null; normal.textContent=""; };
+    }
+    captureRowDraft() {
+        if (!this.editingRow?.isConnected) return null;
+        const buffer = document.getElementById("type-editor-text");
+        return {index: this.getInhabitatArray().indexOf(this.editingRow), text: buffer.value,
+            start: buffer.selectionStart, end: buffer.selectionEnd};
+    }
+    restoreRowDraft(draft) {
+        if (!Number.isSafeInteger(draft?.index) || typeof draft.text !== "string") return;
+        const row = this.rowInputs[draft.index];
+        if (!row) return;
+        this.editingRow = row;
+        const buffer = document.getElementById("type-editor-text");
+        buffer.value = draft.text;
+        if (Number.isSafeInteger(draft.start) && Number.isSafeInteger(draft.end))
+            buffer.setSelectionRange(draft.start, draft.end);
+    }
+    setRowEditorActive(active) {
+        if (!this.editingRow?.isConnected) return;
+        const editor = document.getElementById("type-editor");
+        // A hidden modal would still make the other workbench inert.
+        // Suspension keeps the buffer separate from the notebook source.
+        if (!active) editor.close();
+        else if (!editor.open) {
+            editor.showModal();
+            document.getElementById("type-editor-text").focus();
+        }
     }
     setTacticExpanded(expanded) {
         document.getElementById("tactic-div").hidden = !expanded;
@@ -840,13 +878,17 @@ export class TTGui {
         input.verifiedAst = null;
         input.parentElement.classList.add("pending");
         this.rowPreviews.pending(input);
+        this.onNotebookRow?.(input, "pending");
     }
     applyRowPresentation(input, ast, {status, detail, inferred}) {
         const wrapper = input.parentElement;
         wrapper.classList.remove("pending");
         wrapper.classList.toggle("error", status === "error");
         wrapper.classList.toggle("infering", status === "incomplete");
-        wrapper.classList.toggle("timed-out", Boolean(detail?.includes("超时")));
+        const timedOut = Boolean(detail?.includes("超时"));
+        wrapper.classList.toggle("timed-out", timedOut);
+        if (timedOut) document.getElementById("timeout").classList.remove("hide");
+        this.onNotebookRow?.(input, timedOut ? "timeout" : status);
         const row = this.rowPreviews.rows.get(wrapper);
         describeRow(row.feedback, status, detail || (inferred ? "类型　" + parser.stringify(inferred) : ""));
         if (!input.matches(":focus")) {
@@ -856,6 +898,7 @@ export class TTGui {
         this.rowPreviews.checked(wrapper, ast);
     }
     finishNotebookRow(input,{ast,status,error,judged,duplicateName},certificateDeps){
+        input.checkedSource=input.value;
         input.verifiedAst=status==='ok'?ast:null;
         input.courseCertificate=null;
         if(judged)input.dataset.judge='course';
@@ -881,18 +924,31 @@ export class TTGui {
                 this.rowPreviews.rows.get(input.parentElement).feedback.append(link);
             }
         }
-        if(error.includes("超时")){
-            input.parentElement.classList.add("timed-out");
-            document.getElementById("timeout").classList.remove("hide");
-        }
+    }
+    firstDeferredRow(){
+        return this.userDefinedConsts.findIndex(def=>def?.[2]?.type?.[1]?.defered.length);
+    }
+    systemDefinitionTypes(){
+        const {sysDefs,defTypes}=this.core.state;
+        return Object.fromEntries(Object.entries(defTypes).filter(([name])=>Object.hasOwn(sysDefs,name)));
     }
     notebookSignature(){
-        const {sysTypes,sysDefs,computeRules,defTypes}=this.core.state;
-        // User definitions are installed in notebook order, including their cached types.
-        const systemDefTypes=Object.fromEntries(Object.entries(defTypes).filter(([name])=>Object.hasOwn(sysDefs,name)));
+        const {sysTypes,sysDefs,computeRules}=this.core.state;
+        const systemDefTypes=this.systemDefinitionTypes();
         return {sysTypes,sysDefs,computeRules,defTypes:systemDefTypes,opaque:this.core.opaque,
             disableSimpleFn:this.disableSimpleFn,disableSimpleEq:this.disableSimpleEq,
             reserved:reservedConsts,puzzles:this.puzzleDefs};
+    }
+    hasPriorDefinition(source, bodies) {
+        const split = source.indexOf(":=");
+        if (split < 0) return false;
+        let head;
+        try { head = parser.parse(source.slice(0, split)); } catch { return false; }
+        return head?.type === "var" && (bodies.has(head.name) || Object.hasOwn(this.core.state.sysDefs, head.name));
+    }
+    isIncompleteDefinition(name) {
+        const index = this.userDefinedConsts.findIndex(def => def?.[0] === name);
+        return index >= 0 && this.rowInputs[index].parentElement.classList.contains("infering");
     }
     updateInhabitList(insertPos,folder,{focus=true}={}) {
         const input = document.createElement("textarea");
@@ -901,26 +957,29 @@ export class TTGui {
         const button = document.createElement("button");
         div.classList.add("inhabitat-div");
         div.classList.add("hide");
-        // updateDefs: true means update all inputs after it,
-        // otherwise, update all inputs iff ast is xx := xxxx
-        // todo: when remove a ":=", must be updated, so input must record value before edited
-        // todo: left btn is to drag order(click: add new line after it), if trim ast str is empty, then remove it aotomatically
         const checkInput = ev => {
             if (this.editingRow === input && !ev.batch) return;
             if (Core.timeoutOccured) {
                 document.getElementById("timeout").classList.remove("hide");
             }
-            if (!ev["updateDefs"])
-                ev["updateDefs"] = input["needUpdate"];
-            delete input["needUpdate"];
+            // Multiple commits can share one focus session after expanding.
+            const updateDefs = ev.updateDefs || input.checkedSource?.includes(":=");
             if (!ev.batch) this.onStateChange();
-            if(input.value.trim()&&this.deferNotebookEdit?.(input))return;
+            if(!ev.batch && input.value.trim() && this.deferNotebookEdit?.(input))return;
+            // Keep edits and deletions on the same replay path while a
+            // definition in the prefix still has deferred constraints.
+            const barrier=!ev.batch && this.invalidateAfter
+                ?this.firstDeferredRow():-1;
+            const edited=barrier>=0 && this.getInhabitatArray().indexOf(input)>barrier &&
+                (input.verifiedAst || updateDefs || wrapper.matches('.error,.infering') || wrapper.nextElementSibling?.classList.contains('wrapper'));
+            if(edited && input.value.trim()){
+                this.invalidateAfter(input);
+                return;
+            }
             input.parentElement.classList.remove("pending", "timed-out");
             const currentIdx = this.getHottDefCtxt(input);
             const inputsarr = this.getInhabitatArray();
             const nextInput = inputsarr[currentIdx + 1];
-            this.core.state.disableSimpleFn = this.disableSimpleFn;
-            this.core.state.disableSimpleEq = this.disableSimpleEq;
             wrapper.classList.remove("error");
             wrapper.classList.remove("infering");
             if (!input.value.trim()) {
@@ -931,9 +990,11 @@ export class TTGui {
                     wrapper.remove();
                 }
                 catch (e) { }
+                this.onNotebookRow?.(input, null);
                 if (removed)
                     macro.delete(removed[0]);
-                if (nextInput && (removed || ev["updateDefs"]))
+                if (edited) this.invalidateAfter(inputsarr[barrier]);
+                else if (!ev.batch && nextInput && (removed || updateDefs))
                     this.invalidateAfter?.(nextInput);
                 return;
             }
@@ -942,15 +1003,13 @@ export class TTGui {
             delete input.dataset.judge;
             this.userDefinedConsts[currentIdx] = null;
             input.value=courseSyntax(input.value.replace(/[\r\n\t]+/g," "));
+            if (!this.core.state.bondVarRel) this.core.clearState();
             const result=judgeNotebookRow(this.core,input.value,{
                 reserved:reservedConsts,
-                isIncomplete:name=>{
-                    const index=this.userDefinedConsts.findIndex(def=>def?.[0]===name);
-                    return index>=0 && inputsarr[index].parentElement.classList.contains('infering');
-                },
-                register:({name,body,type,dependencies})=>{
+                isIncomplete:name=>this.isIncompleteDefinition(name),
+                register:({name,body,type,dependencies,incomplete})=>{
                     const deps=dependencies.map(key=>[key,this.core.state.userDefs[key]]);
-                    if(this.puzzleDefs.has(name)){
+                    if(!incomplete&&this.puzzleDefs.has(name)){
                         // Test this row's candidate with only the preceding definitions in scope.
                         this.core.state.userDefs[name]=body;
                         if(!checkDefinitionPuzzle(this.core,name)){
@@ -965,7 +1024,7 @@ export class TTGui {
             });
             const {ast}=result;
             this.finishNotebookRow(input,result);
-            if (!ev.batch && nextInput && (ast?.type === ":=" || ev["updateDefs"])) {
+            if (!ev.batch && nextInput && (ast?.type === ":=" || updateDefs)) {
                 this.invalidateAfter?.(nextInput);
             }
         };
@@ -976,6 +1035,7 @@ export class TTGui {
                 return checkInput(ev);
             } finally {
                 Core.timeout = timeout;
+                if (!ev.batch) this.refreshNotebookSearch();
             }
         };
         div.addEventListener("click", () => {
@@ -986,7 +1046,6 @@ export class TTGui {
             }
             else {
                 input.classList.remove("hide");
-                input["needUpdate"] = input.value.includes(":=");
                 input.focus();
                 div.classList.add("hide");
             }
@@ -1011,6 +1070,7 @@ export class TTGui {
         wrapper.appendChild(button);
         wrapper.appendChild(input);
         attachRowEditor(input);
+        input.addEventListener("input", this.refreshNotebookSearch);
         if(folder===undefined && !this.skipRendering){
             folder=before?(before.dataset.folder||''):this.folderView.newRowFolder;
         }
@@ -1024,14 +1084,13 @@ export class TTGui {
         // Keep the native input active until its current contents are captured.
         expand.onmousedown = event => event.preventDefault();
         expand.onclick = () => {
-            const editor = document.getElementById("type-editor");
             const buffer = document.getElementById("type-editor-text");
             // An empty native row removes itself on blur. Keep the new row until
             // the expanded editor has either committed or been cancelled.
             this.editingRow = input;
             buffer.value = input.value;
-            editor.showModal();
-            buffer.focus();
+            this.setRowEditorActive(true);
+            this.onStateChange();
         };
         const actions = document.createElement("div");
         actions.className = "type-row-actions";
@@ -1054,7 +1113,7 @@ export class TTGui {
     // find whether user has inhabitat of given type
     queryType(typeStr, preferLast = false) {
         const rows = this.getInhabitatArray();
-        for(const row of rows)if(!row.classList.contains("hide")&&row.value.trim())row.onblur({batch:true});
+        // Submission reads committed rows. Editor events own all changes.
         this.getHottDefCtxt(rows.length);
         this.lastQueryReason = '';
         const bodies = Object.values(this.core.state.userDefs);
@@ -1065,12 +1124,12 @@ export class TTGui {
         }
         const cache = this.submissionCache.rows;
         const ref = parser.parse(typeStr);
-        if (preferLast) {
+        if (preferLast && this.firstDeferredRow() < 0) {
             const last = rows.findLastIndex(e => e.value.trim());
             if (last > 0) rows.unshift(...rows.splice(last, 1));
         }
         for (const e of rows) {
-            if (e.parentElement.classList.contains("pending")) continue;
+            if (e.checkedSource !== e.value || e.parentElement.classList.contains("pending")) continue;
             if (e.parentElement.classList.contains("error") || e.parentElement.classList.contains("infering"))
                 continue;
             if (e.verifiedAst && cache.get(e.verifiedAst)?.has(typeStr)) return true;
@@ -1116,8 +1175,52 @@ export class TTGui {
         return false;
     }
     queryDefPuzzle(name) {
-        this.getHottDefCtxt(this.getInhabitatArray().length);
+        const rows=this.getInhabitatArray();
+        this.getHottDefCtxt(rows.length);
+        const index=this.userDefinedConsts.findIndex(def=>def?.[0]===name);
+        const row=rows[index];
+        if(!row || row.checkedSource!==row.value || !this.core.state.userDefs[name])return false;
+        if(!row.verifiedAst){
+            if(!row.parentElement.classList.contains('infering'))return false;
+            const unresolved=new Set(this.userDefinedConsts.flatMap((def,i)=>
+                def&&!rows[i]?.verifiedAst?[def[0]]:[]));
+            if(!hasComputedBody(this.core,name,unresolved))return false;
+        }
         return checkDefinitionPuzzle(this.core,name);
+    }
+    checkTacticProof(assist) {
+        if (this.inhabitList.querySelector(".wrapper.pending"))
+            throw TR("笔记正在复核，请稍后再试。");
+        this.getHottDefCtxt(this.rowInputs.length);
+        const source = courseSyntax(parser.stringify(assist.elem) + ":" + parser.stringify(assist.theorem));
+        const budget = Core.timeout;
+        try {
+            Core.timeout = Math.max(budget, this.checkBudgetForRow?.(source) ?? 0);
+            const result = judgeNotebookRow(this.core, source, {
+                reserved: reservedConsts,
+                isIncomplete: name => this.isIncompleteDefinition(name)
+            });
+            if (result.status !== "ok" || result.ast.type !== ":")
+                throw TR("当前笔记无法验证策略证明。") + (result.error || TR("还有未补全的项。"));
+            return {source, result};
+        } finally {
+            Core.timeout = budget;
+        }
+    }
+    refreshCompletedTactic() {
+        const assist = this.mode?.[0];
+        if (assist?.goal?.length !== 0) return;
+        const label = document.querySelector("#tactic-state .tactic-completion");
+        if (!label) return;
+        document.getElementById("tactic-errmsg").textContent = "";
+        try {
+            this.checkTacticProof(assist);
+            label.textContent = TR("无目标，请输入qed结束");
+            this.autofillTactics(assist);
+        } catch (error) {
+            label.textContent = String(error);
+            document.getElementById("tactic-autofill").replaceChildren();
+        }
     }
     executeTactic(value) {
         try {
@@ -1173,17 +1276,19 @@ export class TTGui {
             const cmd = cmdPosPtr === -1 ? val : val.slice(0, cmdPosPtr);
             const param = cmdPosPtr === -1 ? null : val.slice(cmdPosPtr);
             let assist = this.mode[0];
-            this.getHottDefCtxt(this.getInhabitatArray().length);
             document.getElementById("tactic-errmsg").innerText = "";
             while (hint.firstChild)
                 hint.removeChild(hint.firstChild);
             try {
                 if (cmd === "qed") {
                     assist.qed();
+                    const {source, result} = this.checkTacticProof(assist);
                     this.updateInhabitList(null,this.folderView.newRowFolder,{focus:false});
-                    const output = this.getInhabitatArray().at(-1);
-                    output.value = parser.stringify(assist.elem) + ":" + parser.stringify(assist.theorem);
-                    output.onblur({});
+                    const index = this.rowInputs.length - 1;
+                    const output = this.rowInputs[index];
+                    output.value = source;
+                    this.userDefinedConsts[index] = null;
+                    this.finishNotebookRow(output, result);
                     input.classList.add("hide");
                     document.getElementById("tactic-remove").classList.add("hide");
                     document.getElementById("tactic-clear").classList.add("hide");
@@ -1194,9 +1299,11 @@ export class TTGui {
                     statediv.innerHTML = "";
                     document.getElementById("tactic-autofill").innerHTML = "";
                     document.getElementById("tactic-begin").focus({preventScroll:true});
+                    this.onStateChange();
                     return;
                 }
                 else if ((!this.unlockedTactics || this.unlockedTactics.has(cmd)) && typeof assist[cmd] === "function") {
+                    this.getHottDefCtxt(this.rowInputs.length);
                     // A tactic can change several goals or fill a hole before a later check fails.
                     // Clone the graph together so dependent goals still point into the same proof term.
                     const next = Object.assign(Object.create(Assist.prototype), structuredClone(assist));

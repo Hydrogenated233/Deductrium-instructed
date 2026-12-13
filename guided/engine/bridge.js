@@ -1,6 +1,7 @@
 import {createClassicGUI,attachClassicEditor} from './classic-editor.js';
 import {ClassicSheets} from './classic-sheets.js';
 import {readSavedTable,writeSavedTable,validateTable} from './proof-table.js';
+import {decodeWorkspace,escapeJson,packWorkspaces,unpackWorkspaces,validateWorkspace,validateLabs,wrongRoom} from './lab-save.js';
 import {TTGui} from './tt/gui.js';
 import {NotebookReplay} from './tt/notebook-replay.js';
 import {ASTParser as TypeParser} from './tt/astparser.js';
@@ -14,7 +15,7 @@ import {Unlocks} from './unlocks.js';
 import {experiment,extensionalityTools} from './tools-for.mjs';
 import {account,buyHintStep,buyToll,canEnter,collectReward,recognizeLegacyAccess,tolls,tollsFor} from '../course/economy.mjs';
 import {hasProofTool,initialTools,requiredProofTools,unlocksAfter} from '../course/proof-unlocks.mjs';
-import {earnedAchievements,mathematicalRewardsAfter,recordAchievement,recordZFC,recoverAchievements} from '../course/achievements.mjs';
+import {earnedAchievements,legacyAchievementEntries,mathematicalRewardsAfter,recordAchievement,recordZFC,recoverAchievements} from '../course/achievements.mjs';
 import {theoremPacks} from '../content/logic/theorem-packs.mjs';
 import {mulZAssistance,previousCancelOpp,workedRowsForNotebook} from '../content/types/mulz-assistance.mjs';
 
@@ -25,6 +26,11 @@ const [catalog,rewardList]=await Promise.all(['catalog','rewards'].map(async nam
 }));
 const indexed=rows=>new Map(rows.flatMap(row=>[[row.id,row],[row.hash,row],[row.name??row.id,row]]));
 const tasks=indexed(catalog), rewards=indexed(rewardList);
+// These rewards put entries on the rule shelf. Literal permissions dQn and
+// dRn are restored via fastmetarules before the shelf is deserialized.
+const numberRulePacks=['dZ+','dZop',...rewardList
+    .filter(r=>r.sourceLine>=2782&&r.sourceLine<=2856&&r.name&&!['dQn','dRn'].includes(r.id))
+    .map(r=>r.id)];
 const integerConstruction=catalog.find(q=>q.sourceLine===mulZAssistance.line);
 const workedRows=mulZAssistance.levels.at(-1).rows;
 const slowWorkedRows=new Set(workedRows.filter(row=>/^mz_(?:cancelOpp|mulZ_def_[12])\s*:=/.test(row)));
@@ -57,15 +63,22 @@ function getRaw(){
     const hsTable=proofTable?.save();
     if(hsTable && !zone){
         const packs=theoremPacks.filter(pack=>unlock.hasReward(pack.id)).map(pack=>pack.id);
+        for(const id of numberRulePacks)if(unlock.hasReward(id))packs.push(id);
         if(packs.length)hsTable.reconciledPacks=packs;
     }
     return {...doc,version:1,layer,id:selected?.id ?? null,fs:new FsSave().serialize(fs),tt:new TtSave().serialize(tt),
         favorites:[...favorites],hsTable,
-        ttDraft:ttDraft??doc.ttDraft??null,ttFolders:tt.folders.snapshot()};
+        ttDraft:ttDraft??doc.ttDraft??null,ttFolders:tt.folders.snapshot(),
+        ttEditor:tt.captureRowDraft()};
 }
 function snapshot(){
     return {version:1,current:getRaw(),base:baseState,labs,zone,route};
 }
+// The parent cannot await a message round-trip during pagehide. Use the
+// same serializer and return a detached value to the same-origin reader.
+window.addEventListener('guided-exit-snapshot',event=>{
+    if(!silent&&doc)event.detail.state=structuredClone(snapshot());
+});
 const campaignMode=()=>baseState?.mode ?? doc.mode;
 function hasWorkedProof(){
     return campaignMode()==='creative'||account(doc.global,rewards,tasks).hintLevels[integerConstruction.id]>=mulZAssistance.levels.length;
@@ -100,7 +113,16 @@ function validate(state){
     return state;
 }
 function decode(code){
-    code=String(code).replace(/^\uFEFF/,'').trim();
+    code=String(code).replace(/^\uFEFF/,'');
+    // Spaces can belong to a shuffled save. Only try stripping surrounding
+    // whitespace after trying the bytes as supplied, with and without EOL.
+    for(const candidate of new Set([code,code.replace(/^[\r\n]+|[\r\n]+$/g,''),code.trim()])){
+        const state=decodeExact(candidate);
+        if(state)return state;
+    }
+    throw new Error('不能识别此存档，原有工作区已保留。');
+}
+function decodeExact(code){
     for(const mode of ['survival','creative']){
         try{
             const parts=new LegacyCodec(mode).deserializeStr(code).split(delimiter);
@@ -110,7 +132,6 @@ function decode(code){
             return validate({...blank(),mode,global,hsTable,ttFolders,hy:parts[1],fs:JSON.stringify(fsData),fsTail:fsData.slice(7),tt:parts[3],extra:parts.slice(4)});
         }catch{}
     }
-    throw new Error('不能识别此存档，原有工作区已保留。');
 }
 // Legacy saves made inside a wrong-axiom room may still contain its proof
 // library. Preserve that notebook in the matching experiment and remove the
@@ -167,25 +188,30 @@ function isolateLegacy(state,keepWrong=''){
     return {...state,hsTable,fs:JSON.stringify(arr),...(!keepWrong?{nativeLab:bad.has('apn5x')?'apn5':'asep'}:{})};
 }
 function encode(withDetails=false){
-    let raw=zone?{...baseState,global:doc.global}:getRaw();
-    if(zone==='apn5'||zone==='asep'){
-        // The original game enforces the inconsistent axiom only inside its room.
-        raw={...baseState,...getRaw()};
-        const id=zone+'-err-out',global=structuredClone(raw.global);
-        if(!global[0].includes(id))global[0].push(id);
-        const hash=rewards.get(id)?.hash;
-        raw={...raw,global,hy:raw.nativeRoom===zone?raw.hy:hash+':1.000,0.000,0.000,0.000:'};
-    }else if(!zone && raw.nativeLab && doc.initialFs===raw.fs && labs[raw.nativeLab]){
-        raw={...raw,fs:labs[raw.nativeLab].fs};
+    const live=getRaw(),normal=baseState??live;
+    const records=zone?{...labs,[zone]:live}:labs;
+    // A direct re-export of an imported room should reopen it in the map.
+    // Once an ordinary problem is selected, export the ordinary proof.
+    const reopen=!zone&&!live.id&&wrongRoom(live.nativeLab)&&live.initialFs===live.fs&&records[live.nativeLab];
+    const primary=wrongRoom(zone)?zone:reopen?live.nativeLab:'';
+    const {current,table,system}=packWorkspaces(normal,records,primary);
+    const legacy=[legacyAchievementEntries(live.global[0]),...live.global.slice(1)];
+    let hy=current.hy;
+    if(primary){
+        const id=primary+'-err-out';
+        if(!legacy[0].includes(id)){
+            legacy[0].push(id);
+            table.workspaces.temporaryFlag=true;
+        }
+        if(current.nativeRoom!==primary)hy=rewards.get(id).hash+':1.000,0.000,0.000,0.000:';
     }
-    const fsArray=JSON.parse(raw.fs);
-    let table=zone?baseState?.hsTable:raw.hsTable,note='';
-    const labTables=Object.fromEntries(Object.entries(labs).filter(([,v])=>v.hsTable).map(([k,v])=>[k,v.hsTable]));
-    if(zone)labTables[zone]=proofTable.save();
-    if(Object.keys(labTables).length)table={...table,labTables};
-    note='当前表的 '+fsArray[6].length+' 行已写入原版证明区。其他推理表随存档保留。';
-    const global=writeTypeFolders(writeSavedTable(raw.global,table),raw.ttFolders,raw.tt);
-    const text=new LegacyCodec(campaignMode()).serializeStr([JSON.stringify(global),raw.hy,JSON.stringify([...fsArray.slice(0,7),...(raw.fsTail||[])]),raw.tt,...(raw.extra||[])].join(delimiter));
+    const global=writeTypeFolders(writeSavedTable(legacy,table),current.ttFolders,current.tt);
+    // The native codec splits before parsing JSON and expands backtick
+    // tokens without checking whether they came from the player's text.
+    const fsText=JSON.stringify([...system.slice(0,7),...(normal.fsTail||[])]);
+    const text=new LegacyCodec(campaignMode()).serializeStr([escapeJson(JSON.stringify(global)),hy,
+        escapeJson(fsText),escapeJson(current.tt),...(normal.extra||[])].join(delimiter));
+    const note='当前表的 '+system[6].length+' 行已写入存档的当前证明区。其他推理表随存档保留。';
     return withDetails?{text,note}:text;
 }
 function markPending(start=0){
@@ -202,23 +228,35 @@ function renderTypes(){
         markPending();
     }
 }
+const notebookPending=()=>tt.getInhabitatArray().some(e=>e.parentElement.classList.contains('pending'));
 function restoreTactic(){
-    const draft=doc.ttDraft;
-    if(!draft||layer!=='tt')return;
-    if(tt.getInhabitatArray().some(e=>e.parentElement.classList.contains('pending'))){
-        return;
+    const saved=doc.ttDraft;
+    if(!saved||layer!=='tt'||notebookPending())return false;
+    // Leave the saved transcript intact until *every* step has replayed.
+    // A transcript never contains qed, which would append a notebook row.
+    try{
+        tt.executeTactic(saved.goal);
+        if(!Array.isArray(tt.mode))throw Error();
+        for(const [i,step] of saved.steps.entries()){
+            if(typeof step!=='string'||/^qed(?:\s|$)/.test(step.trim()))throw Error();
+            byId('tactic-input').value=step;tt.addTactic(false);
+            if(tt.mode?.length!==i+2)throw Error();
+        }
+        byId('tactic-input').value=saved.input||'';
+        doc.ttDraft=null;
+        return true;
+    }catch{
+        if(Array.isArray(tt.mode))byId('tactic-clear').click();
+        byId('tactic-errmsg').textContent='策略所依赖的环境已发生变化。已保留原草稿，请先检查前面的定义。';
+        return false;
     }
-    doc.ttDraft=null;
-    tt.executeTactic(draft.goal);
-    if(!tt.mode){doc.ttDraft=draft;return;}
-    for(const step of draft.steps){byId('tactic-input').value=step;tt.addTactic(false);}
-    byId('tactic-input').value=draft.input||'';
 }
 function setLayer(value){
     layer=value==='tt'?'tt':'fs';
+    if(layer!=='tt')tt.setRowEditorActive(false);
     byId('panel-1').classList.toggle('show',layer==='fs');
     byId('panel-2').classList.toggle('show',layer==='tt');
-    if(layer==='tt'){renderTypes();restoreTactic();}
+    if(layer==='tt'){renderTypes();restoreTactic();tt.setRowEditorActive(true);}
     notebookReplay.setActive(layer==='tt');
 }
 function boot(raw){
@@ -263,8 +301,10 @@ function boot(raw){
         // Restore a collected pack even when an old notebook omitted some of
         // its rules. Only append missing entries so existing folders stay intact.
         if(!creative && !permitted){
-            for(const reward of rewardList){
-                if(reward.sourceLine>=2782&&reward.name&&unlock.hasReward(reward.id)&&!['dQn','dRn'].includes(reward.id))unlock.grant(reward.id);
+            // An older notebook replaces the visible shelf after earned tools were granted.
+            // Restore just the missing mathematical entries once, preserving any later edits.
+            for(const id of numberRulePacks){
+                if(!raw.hsTable?.reconciledPacks?.includes(id)&&unlock.hasReward(id))unlock.grant(id);
             }
             for(const pack of theoremPacks){
                 if(!doc.global[0].includes(pack.id)&&!doc.global[0].includes(rewards.get(pack.id).hash))continue;
@@ -280,8 +320,10 @@ function boot(raw){
                 }
             }
         }
+        if(zone==='apn5'||zone==='asep')fs.cmd.addWrongDeduction(zone==='apn5'?'apn5x':'asepx');
         new TtSave().deserialize(tt,raw.tt);
         tt.folders.restore(raw.ttFolders);
+        tt.restoreRowDraft(raw.ttEditor);
         tt.skipRendering=false;
         tt.onStateChange=changed;
         renderedTypes=false;
@@ -390,9 +432,7 @@ function setExperiment(q,nextRoute){
     // A new experiment begins without imported lemmas or tactics. The normal notebook stays intact.
     const record=labs[key]||{...blank(),mode:'survival',global:structuredClone(doc.global),tt:'[]',layer:q.kind==='d'?'fs':'tt'};
     boot({...record,global:structuredClone(baseState.global)});
-    if(name==='apn5'||name==='asep'){
-        fs.cmd.addWrongDeduction(name==='apn5'?'apn5x':'asepx');
-    }else{
+    if(name!=='apn5'&&name!=='asep'){
         tt.skipRendering=true;
         unlock.grant('disablefnext');
         unlock.grant(nextRoute==='I'?'disableua':'disableI');
@@ -415,7 +455,16 @@ function select(q,preview=false){
         if(zone && (!active || !zone.startsWith(active)))closeExperiment();
         setExperiment(q,route);
     }
-    selected=q;const context=byId('workspace-context');context?.remove();
+    selected=q;
+    showExperiment(q);
+    setLayer(q.kind==='t'||q.kind==='t:='?'tt':'fs');
+    showTarget(q);
+    changed();
+    return {...status(),layer};
+}
+function showExperiment(q){
+    byId('workspace-context')?.remove();
+    const active=experiment(q);
     if(active&&zone.startsWith(active)){
         const div=document.createElement('div');div.id='workspace-context';
         div.textContent=active==='extensionality'?'函数外延实验 · 当前路线 ':'错误公理实验 · 推导与普通定理库隔离';
@@ -428,10 +477,6 @@ function select(q,preview=false){
         }
         byId('panel').prepend(div);
     }
-    setLayer(q.kind==='t'||q.kind==='t:='?'tt':'fs');
-    showTarget(q);
-    changed();
-    return {...status(),layer};
 }
 function recheckLibrary(){
     verified.clear();
@@ -504,6 +549,7 @@ function check(q,explain=false){
         valid=proofTable.check(q);
     }else{
         renderTypes();
+        if(tt.editingRow?.isConnected)throw new Error('请先应用或取消正在展开编辑的公式，再提交证明。');
         const focused=document.activeElement;
         if(focused?.matches('#inhabit-list :is(.type-source,input)'))focused.blur();
         if(tt.getInhabitatArray().some(e=>e.parentElement.classList.contains('pending'))){
@@ -519,7 +565,7 @@ function check(q,explain=false){
             doc.global[3]++;
         }
         const trackAchievements=campaignMode()==='survival';
-        if(trackAchievements)recordAchievement(doc.global[0],q.id);
+        if(trackAchievements)recordAchievement(doc.global[0],q.id,q.sourceLine);
         collectReward(doc.global,q,trackAchievements);
         const newTools=collectProofUnlock(q);
         if(newTools.length)emit('unlocked',{newTools});
@@ -529,12 +575,18 @@ function check(q,explain=false){
 }
 function restore(state){
     if(!state?.current||state.version!==1)throw new Error('不支持的教学存档版本');
-    validate(state.current);if(state.base)validate(state.base);
+    const key=state.zone??'';
+    if(typeof key!=='string'||!!key!==!!state.base||key.startsWith('extensionality:')&&key!=='extensionality:'+state.route)
+        throw Error('实验室与存档中的工作区不一致。');
+    validateWorkspace(state.current,key,validate);
+    if(state.base)validateWorkspace(state.base,'',validate,true);
+    validateLabs(state.labs??{},validate);
     route=state.route==='ua'?'ua':'I';zone=state.zone||'';labs=state.labs||{};baseState=state.base||null;
     boot(state.current);
     if(zone.startsWith('extensionality')){
         unlock.grant('disablefnext');unlock.grant(route==='I'?'disableua':'disableI');
     }
+    showExperiment(selected);
 }
 async function replaceAtomically(replacement){
     const backup=snapshot();
@@ -555,22 +607,26 @@ function draft(){
     return {version:1,id:selected.id,zone,
         ...(['p','d'].includes(selected.kind)?{proof:proofTable.captureDraft()}:{}),ttDraft:mode};
 }
-function resumeDraft(saved){
+function resumeDraft(saved,protect=false){
     if(!saved||saved.version!==1||saved.id!==selected?.id||saved.zone!==zone)throw new Error('草稿属于其他题目或公理环境。');
     if(['p','d'].includes(selected.kind)){
-        if(saved.proof)proofTable.resumeDraft(saved.proof);
+        if(saved.proof){
+            const rebound=proofTable.resumeDraft(saved.proof,protect);
+            if(rebound)return rebound;
+        }
         else if(Array.isArray(saved.props)){
             proofTable.resumeDraft({rows:saved.props,name:'恢复的草稿',input:saved.commandText});
         }
     }else{
+        if(saved.ttDraft&&(layer!=='tt'||notebookPending()))
+            throw Error('请切到类型层，等待笔记复核结束后再恢复策略草稿。');
         const previous=draft().ttDraft;
+        if(protect&&previous&&JSON.stringify(previous)!==JSON.stringify(saved.ttDraft))
+            throw Error('助手里还有其他策略。请先完成当前证明，再恢复本题草稿。');
         try{
             if(Array.isArray(tt.mode))byId('tactic-clear').click();
             doc.ttDraft=saved.ttDraft||null;
-            if(doc.ttDraft&&!tt.getInhabitatArray().some(e=>e.parentElement.classList.contains('pending'))){
-                restoreTactic();
-                if(!tt.mode||tt.mode.length!==saved.ttDraft.steps.length+1)throw Error('策略所依赖的环境已发生变化。');
-            }
+            if(doc.ttDraft&&!restoreTactic())throw Error('策略所依赖的环境已发生变化。');
         }catch(error){
             if(Array.isArray(tt.mode))byId('tactic-clear').click();
             doc.ttDraft=previous;restoreTactic();throw error;
@@ -610,20 +666,22 @@ async function handle(message){
         case 'status':return status();
         case 'snapshot':return snapshot();
         case 'draft':return draft();
-        case 'resumeDraft':return resumeDraft(message.draft);
+        case 'resumeDraft':return resumeDraft(message.draft,message.protect===true);
         case 'export':return encode();
         case 'exportDetails':return encode(true);
         case 'import':{
-            const state=decode(message.code);
-            const labTables=state.hsTable?.labTables||{};
-            if(state.hsTable)delete state.hsTable.labTables;
+            const state=decodeWorkspace(message.code,decode);
+            const saved=unpackWorkspaces(state,blank);
             const restored=await replaceAtomically(()=>{
-                zone='';baseState=null;labs={};
-                const normal=isolateLegacy(state);
-                for(const [room,table] of Object.entries(labTables)){
-                    if(['asep','apn5','extensionality:I','extensionality:ua'].includes(room))
-                        labs[room]={...(labs[room]||blank()),hsTable:table};
+                zone='';route='I';baseState=null;labs={};
+                const normal=saved.primary?saved.normal:isolateLegacy(saved.normal);
+                for(const [room,record] of Object.entries(saved.labs)){
+                    // A native save may have advanced since the old parallel
+                    // labTables/labSystems extension was written.
+                    labs[room]=labs[room]?{...labs[room],hsTable:record.hsTable}:record;
                 }
+                validateWorkspace(normal,'',validate);
+                validateLabs(labs,validate);
                 boot(normal);
                 if(doc.nativeLab)doc.initialFs=new FsSave().serialize(fs);
             });

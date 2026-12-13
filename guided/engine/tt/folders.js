@@ -228,7 +228,9 @@ export class TypeFolders{
             const all=this.gui.getInhabitatArray();
             const first=all.findIndex(el=>this.selection.has(el));
             for(const el of all.reverse())if(this.selection.has(el)){el.value='';el.onblur({batch:true})}
-            const next=this.gui.getInhabitatArray()[first];
+            // A removed suffix can have renamed variables in a surviving definition.
+            const remaining=this.gui.getInhabitatArray();
+            const next=remaining[first]??remaining[this.gui.firstDeferredRow()];
             if(next)this.gui.invalidateAfter?.(next);
             this.selection.clear();this.anchor=null;this.changed();this.render();
         });

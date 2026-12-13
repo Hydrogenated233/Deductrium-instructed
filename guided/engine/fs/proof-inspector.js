@@ -1,11 +1,5 @@
-// Run the same proof rules on an independent proposition list for a read-only view.
-export function previewSystem(system, propositions) {
-    return Object.assign(Object.create(system), {
-        propositions, deductions: {...system.deductions},
-        consts: new Set(system.consts), verbs: new Set(system.verbs), fns: new Set(system.fns),
-        checkingBinders: new Set()
-    });
-}
+import {previewSystem} from './proof-scope.js';
+export {previewSystem};
 
 export function expandInvocation(system, rows, index) {
     const {from} = rows[index];
@@ -79,11 +73,15 @@ export class ProofInspector {
             }
         });
     }
-    refresh() {
+    refresh(retained=0) {
         this.close(false);
-        const rows=this.gui.formalSystem.propositions;
+        const rows=this.gui.displayProps();
+        const previous=this.uses;
         this.uses=references(rows);
         for(let i=0;i<rows.length;i++){
+            // Retained cells only need an update when the row gains its
+            // first reference or loses its last one.
+            if(i<retained && previous?.[i] && Boolean(previous[i].length)===Boolean(this.uses[i].length))continue;
             const start=i*8;
             for(let j=0;j<8;j++){
                 const cell=this.list.children[start+j];
@@ -110,12 +108,12 @@ export class ProofInspector {
                 if(cell){cell.dataset.proofLink=kind;this.marked.push(cell)}
             }
         };
-        for(const n of this.gui.formalSystem.propositions[index]?.from?.conditionIdxs||[])mark(n,'premise');
+        for(const n of this.gui.displayProps()[index]?.from?.conditionIdxs||[])mark(n,'premise');
         for(const n of this.uses[index]||[])mark(n,'use');
         mark(index,'current');
     }
     open(index) {
-        const rows=this.gui.formalSystem.propositions;
+        const rows=this.gui.displayProps();
         if(!rows[index])return;
         this.rootIndex=index;
         this.scroller=this.list.closest('.lane-scroll');

@@ -78,6 +78,8 @@ const round=value=>{
 // These prizes are exceptional even within the same chapter. They still set
 // the price; the fraction reflects what the hint supplies and earlier income.
 const prizeExceptions=new Map([
+    [2855,0.025], // 10 g 的奖金要等两向表示都完成后才能领取
+    [2788,0.10],[2802,0.08],[2808,0.12],[2814,0.20],[2836,0.15],[2849,0.025],[2850,0.08],[2853,0.08],
     [2785,0.1],[2787,0.08],[2790,0.05],[2791,0.15],[2800,0.06],[2816,0.04],[2838,0.04],[2852,0.04],
     [344,0.20],   // early optional 3 mg prize in a chapter paying mostly µg
     [775,0.40],   // first large number-theory prize, before the prime theorem
@@ -116,7 +118,7 @@ export function lessonHint(q){
     const directLine=direct.get(line);
     const price=directLine?{cost:tollAt.get(directLine),reference:directLine,basis:'toll'}:quote(line);
     const brief=short.has(line),sketch=sketches.has(line),method=construction.has(line);
-    const title=sketch?'证明路线和还需补出的引理':brief?'这一步的代入和结果':method?'关键构造和分步推导':'本题的分步解法';
+    const title=sketch?'证明思路与关键引理':brief?'这一步的代入和结果':method?'关键构造和分步推导':'本题的分步解法';
     const result=[{line,...price,title,local:true,nativeHint:directLine}];
     cache.set(line,result);return result;
 }

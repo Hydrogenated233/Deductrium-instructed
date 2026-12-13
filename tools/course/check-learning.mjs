@@ -58,7 +58,7 @@ const itemAt=line=>[...library.byId.values()].find(q=>q.sourceLine===line);
 assert.deepEqual(library.namedInputs.get(itemAt(1044).id).map(q=>q.name),[':=ftr']);
 assert.deepEqual(library.namedInputs.get(itemAt(1572).id).map(q=>q.name),[':=Fin']);
 assert(library.usesOfDefinition.get(itemAt(1569).id).includes(itemAt(1572)));
-const counterexamplesAndBlockedGates=[337,338,353,360,807,809,810,1085,1144,1375,1379,1467,1469,1512,1522,1562,2782,2788,2802,2808,2814,2830,2836,2839,2841,2843,2844,2845,2846,2848,2849,2853,2855];
+const counterexamplesAndBlockedGates=[337,338,353,360,807,809,810,1085,1144,1375,1379,1467,1469,1512,1522,1562,2782];
 assert.deepEqual([...library.byId.values()].filter(q=>q.challenge).map(q=>q.sourceLine).sort((a,b)=>a-b),counterexamplesAndBlockedGates);
 // Proven later, long proofs and correctly scoped wrong-axiom experiments are ordinary exercises.
 for(const line of [344,356,657,780,790,794,1410])assert.equal(explorationFor({sourceLine:line}),null);

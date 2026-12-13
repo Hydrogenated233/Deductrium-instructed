@@ -36,6 +36,7 @@ export function attachClassicEditor(gui, {favorites, changed, fsData, creative, 
 
     gui.cmd.deleteFromLibrary = name => library.deleteItems([name]);
     gui.cmd.renameInLibrary = (name,title) => library.renameItem(library.tree.nodes.get(name),title);
+    gui.cmd.libraryCheckpoint = () => library.commandCheckpoint();
 
     const updateRules = gui.updateDeductionList.bind(gui);
     gui.updateDeductionList = () => {
@@ -50,16 +51,16 @@ export function attachClassicEditor(gui, {favorites, changed, fsData, creative, 
 
     const clickAst = gui.cmd.onClickSubAst.bind(gui.cmd);
     gui.cmd.onClickSubAst = (name, formula) => {
+        gui.cmd.resetFailure();
         const isRule = gui.deductions.includes(name);
         if (isRule && gui.cmd.cmdBuffer.length === 1 && ['del','rename'].includes(gui.cmd.cmdBuffer[0])) {
-            gui.cmd.cmdBuffer.push(name);
-            gui.cmd.execCmdBuffer();
+            gui.cmd.submit(name);
             return;
         }
         if (isRule && (!gui.cmd.cmdBuffer.length ||
             (gui.cmd.cmdBuffer.length === 1 && gui.cmd.cmdBuffer[0] === 'd'))) {
-            gui.cmd.cmdBuffer = ['d', name];
-            gui.cmd.execCmdBuffer();
+            if (!gui.cmd.cmdBuffer.length) gui.cmd.cmdBuffer.push('d');
+            gui.cmd.submit(name);
             onRuleUsed?.();
             return;
         }
@@ -112,6 +113,8 @@ export function attachClassicEditor(gui, {favorites, changed, fsData, creative, 
             gui.onStateChange = previousChange;
             gui.cmd.onClickSubAst = clickAst;
             delete gui.cmd.deleteFromLibrary;
+            delete gui.cmd.renameInLibrary;
+            delete gui.cmd.libraryCheckpoint;
         }
     };
 }

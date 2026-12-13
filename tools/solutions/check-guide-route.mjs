@@ -4,12 +4,12 @@ import {buildLibrary,chapters,newBook} from '../../guided/course/library.mjs';
 import {sections as fs,lessonFor as fsLesson} from '../../guided/content/logic/fs.mjs';
 import {sections as tt,lessonFor as ttLesson} from '../../guided/content/types/tt.mjs';
 import {groupSpecs} from '../../guided/content/curriculum.mjs';
-import {numberSketches} from '../../guided/solutions/number-sketches.mjs';
 import {typeSolutionFiles} from '../../guided/solutions/catalog.mjs';
 import {planGuideRoute} from '../../guided/solutions/proof-route.mjs';
 import {initialTools,hasProofTool,requiredProofTools,unlocksAfter} from '../../guided/course/proof-unlocks.mjs';
 import {tolls,tollsFor,buyToll,canEnter,collectReward,buyHintStep,hintStepsFor} from '../../guided/course/economy.mjs';
-import {mathematicalRewardsAfter} from '../../guided/course/achievements.mjs';
+import {nativeRewards,nativeRewardGroups} from '../../guided/data/economy-map.mjs';
+import {achievementRows,criticalMass,unlistedAchievements,earnedAchievements,recoverAchievements,mathematicalRewardsAfter} from '../../guided/course/achievements.mjs';
 
 const json=async name=>JSON.parse(await readFile(new URL('../../guided/'+name+'.json',import.meta.url),'utf8'));
 const [catalog,rewards,classic,partials,...types]=await Promise.all([
@@ -17,7 +17,7 @@ const [catalog,rewards,classic,partials,...types]=await Promise.all([
     ...typeSolutionFiles.map(s=>'solutions/types/'+s)
 ].map(json));
 const library=buildLibrary(catalog,[...fs,...tt],fsLesson,ttLesson);
-const solutions=Object.assign({},numberSketches,partials,...types);
+const solutions=Object.assign({},partials,...types);
 for(const [line,parts] of Object.entries(classic)){
     solutions[line]={sections:parts,tools:parts.flatMap(p=>p.tools||[]),requires:parts.flatMap(p=>p.requires||[])};
 }
@@ -32,6 +32,18 @@ const definitionOwners=new Map([...library.byId.values()]
 const firstDefinitions=new Set();
 const index=rows=>new Map(rows.flatMap(r=>[[r.id,r],[r.hash,r]]));
 const native=index(rewards),tasks=index(catalog),book=newBook(),wallet=[[...initialTools],0,0,0],done=new Set();
+// Independently reconstruct the wall from the tools, passed gates and
+// balances in this replay, with all existing achievement flags removed.
+const trace=process.argv.includes('--achievements');
+const firstAward=new Map();
+function reconcile(step){
+    const rebuilt=[wallet[0].filter(id=>!id.startsWith('[ach]')),...wallet.slice(1)];
+    recoverAchievements(rebuilt,tasks,native);
+    const names=earnedAchievements(rebuilt[0]);
+    for(const name of names)if(!firstAward.has(name))firstAward.set(name,step);
+    return new Set(names);
+}
+if(trace)reconcile('新档');
 const owns=id=>wallet[0].includes(id)||wallet[0].includes(native.get(id)?.hash);
 const allowedTool=id=>id&&rewards.some(row=>row.name===id)&&!id.endsWith('-err-out')&&!/^(?:enable|disable)/.test(id);
 const addTools=tools=>{
@@ -120,6 +132,7 @@ for(const step of route.steps){
     assert.equal(wallet[1]-step.balanceBeforeProof,step.reward);
     assert.deepEqual(addTools([...unlocksAfter(q,done),...mathematicalRewardsAfter(q,new Set(book.passed))]),step.grants);
     assert.equal(wallet[1],step.balanceAfter);
+    if(trace)reconcile('攻略第 '+done.size+' 题，教材 '+line);
 }
 if(funding){
     // This literal subset checks the marked curriculum keys. The economic
@@ -141,6 +154,38 @@ if(funding){
 }
 assert.equal(wallet[1],route.state.balance);
 assert.equal(wallet[2],route.state.spent);
+const earned=reconcile('完成主线');
+assert.deepEqual(new Set(earnedAchievements(route.state.tools)),earned,'攻略的逐项发奖与从完成记录重建的成就不一致');
+const wall=achievementRows.flat(),missing=wall.filter(name=>!earned.has(name));
+const extra=unlistedAchievements.filter(name=>earned.has(name));
+assert.equal(wall.length,96);
+assert.deepEqual(missing,[],'有成就无法通过普通题攻略获得');
+// Count each available coin exactly once. The separate 999 kg exploration
+// bounty must never be used to set a target for the ordinary route.
+const coins=new Map();
+for(const [line,rewards] of nativeRewards)if(done.has(line)){
+    for(const coin of rewards)coins.set(coin.id,coin.amount);
+}
+for(const group of nativeRewardGroups)if(group.lines.every(line=>done.has(line)))coins.set(group.id,group.amount);
+const maximum=[...coins.values()].reduce((sum,amount)=>sum+amount,0);
+assert(Math.abs(maximum-wallet[1]-wallet[2])<1e-5,'攻略没有收齐可达奖励');
+assert(!done.has(2782)&&maximum>criticalMass,'临界质量应能由普通题达到并留有余量');
+assert.deepEqual(extra,['吹气球(S2)']);
+if(trace){
+    for(const [name,source] of firstAward)console.log(source+'　'+name);
+    // Check the published 16 × 6 lookup table against this run.
+    const doc=await readFile(new URL('../../docs/course/成就与连续攻略.md',import.meta.url),'utf8');
+    const published=doc.split(/\r?\n/).filter(line=>/^\| \d+ \|/.test(line))
+        .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()));
+    const expected=achievementRows.map((row,i)=>[String(i+1),...row.map(name=>{
+        const source=firstAward.get(name);
+        return source==='新档'?source:source.match(/^攻略第 (\d+) 题/)[1];
+    })]);
+    assert.deepEqual(published,expected,'请同步修订成就文档的首次解锁表');
+    console.log('成就墙 '+(wall.length-missing.length)+' / '+wall.length+'，墙外 '+extra.join('、')+(missing.length?'，未获得 '+missing.join('、'):'，已全部取得'));
+    console.log('普通题可获 '+maximum+' µg，临界质量 '+criticalMass+' µg，余量 '+(maximum-criticalMass).toFixed(1)+' µg。');
+    console.log('累计收入 '+(wallet[1]+wallet[2])+' µg，支出 '+wallet[2]+' µg，余额 '+wallet[1]+' µg。');
+}
 assert.equal(route.appendixAccess.size,route.partials.length+route.refuted.length+route.explorations.length);
 for(const [line,access] of route.appendixAccess){
     assert(!done.has(line),'附录不得计入主路线 '+line);
@@ -152,16 +197,9 @@ for(const [line,access] of route.appendixAccess){
         assert.equal(fee.shortfall,Math.max(0,fee.cost-wallet[1]));
     }
 }
-if(route.appendixAccess.has(1359)&&!done.has(1350)){
-    const access=route.appendixAccess.get(1359);
-    assert.deepEqual(access.tools,['ttS3'],'1359 需要尚未取得的三维球面');
-    assert(access.toolSources.find(({tool})=>tool==='ttS3').exercises.some(lines=>lines.includes(1350)));
-    assert.deepEqual([...route.appendixAccess.values()].filter(row=>row.tools.includes('ttS3'))
-        .map(row=>row.sourceLine),[1359],'只有使用三维球面的附录证明需要 ttS3');
-}
-if(route.appendixAccess.has(1356)){
-    const access=route.appendixAccess.get(1356);
-    assert.deepEqual([access.tools,access.prerequisites,access.gates],[[],[],[]]);
+for(const earlier of [1350,1356]){
+    assert(done.has(earlier)&&done.has(1359)&&[...done].indexOf(earlier)<[...done].indexOf(1359),
+        '1359 之前必须已经解锁三维球面并且保留 Hopf 见证');
 }
 const appendixQuestion=route.partials.find(question=>partials[question.sourceLine]);
 const paidToolGate=tolls.find(gate=>gate.grants.includes('omit-fn'));
@@ -189,6 +227,6 @@ if(process.argv.includes('--details'))for(const step of route.blocked)console.lo
 if(process.argv.includes('--details'))for(const [line,{question,...access}] of route.appendixAccess){
     if(access.tools.length||access.prerequisites.length||access.gates.length)console.log('附录',line,JSON.stringify(access));
 }
-assert.deepEqual(route.lockedSections.map(s=>s.id),['arith-cuts','arith-limits'],'连续攻略中仍缺入口证明的小节');
+assert.deepEqual(route.lockedSections.map(s=>s.id),[],'连续攻略中仍缺入口证明的小节');
 assert.deepEqual(route.blocked.map(q=>q.sourceLine),[],'已有解法却无法取得其前置条件');
 if(process.argv.includes('--require-complete'))assert.equal(route.partials.length,0,'仍有普通题缺少完整解法');

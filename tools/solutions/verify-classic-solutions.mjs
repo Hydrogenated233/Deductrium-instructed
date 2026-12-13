@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {installProfiler,referenceSource} from '../engine/profile-core.mjs';
 import {fileURLToPath} from 'node:url';
 import {proofUnlocks,requiredProofTools} from '../../guided/course/proof-unlocks.mjs';
 
@@ -12,6 +13,9 @@ const catalog=JSON.parse(await read('data/catalog.json'));
 const examples=JSON.parse(await read('content/classic-walkthroughs.json'));
 const markup=(await read('workbench.html')).replace('<script type="module" src="engine/bridge.js"></script>','');
 const selected=new Set(process.argv.slice(2).filter(id=>/^\d+$/.test(id)).map(Number));
+const reference=process.argv.includes('--reference-core');
+const profile=reference||process.argv.includes('--profile-core');
+if(profile&&!selected.size)throw Error('内核对照需要指定单独验算的题号');
 const layout=process.argv.includes('--layout');
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PACKAGE||'playwright');
 const browser=await chromium.launch();
@@ -21,9 +25,16 @@ try{
         const file=new URL(route.request().url()).pathname.slice(1);
         if(!file)return route.fulfill({body:markup,contentType:'text/html;charset=utf-8'});
         if(!/\.(m?js)$/.test(file))return route.abort();
+        const body=reference&&await referenceSource(file);
+        if(body)return route.fulfill({body,contentType:'text/javascript;charset=utf-8'});
         return route.fulfill({path:fileURLToPath(new URL(file,root)),contentType:'text/javascript'});
     });
     await page.goto('http://classic.test/');
+    if(profile){
+        console.log('CORE '+(reference?'reference':'guided'));
+        await page.evaluate(installProfiler);
+    }
+    if(profile||process.argv.includes('--timing'))page.on('console',message=>{if(message.text().startsWith('TIMING '))console.log(message.text());});
     await page.evaluate(async()=>{
         const {createClassicGUI,attachClassicEditor}=await import('/engine/classic-editor.js');
         const {ClassicSheets}=await import('/engine/classic-sheets.js');
@@ -32,7 +43,9 @@ try{
         const template=document.body.cloneNode(true);
         for(const [tool,command,goal] of [
             ['dQn','dQ0.375','0.375=Q((+375,+1000))'],
-            ['dRn','dR3','3r={x@Q|x<=3&~x=3}']
+            ['dRn','dR3','3r={x@Q|x<=3q&~x=3q}'],
+            ['dRn','dR0','0r={x@Q|x<=0q&~x=0q}'],
+            ['dQn','dQ0.00','0.00=Q((+0,+100))']
         ]){
             document.body.replaceWith(template.cloneNode(true));
             const gui=createClassicGUI(false);
@@ -58,20 +71,27 @@ try{
             if(layout)attachClassicEditor(gui,{creative:false});
             const sheets=new ClassicSheets(gui,null,()=>{});
             let recordedRows;
-            const record=gui.formalSystem.addMacro.bind(gui.formalSystem);
-            gui.formalSystem.addMacro=(...args)=>{
+            const record=gui.formalSystem.addMacro;
+            gui.formalSystem.addMacro=function(...args){
                 if(args[1]==='录制*')recordedRows=gui.getProps().slice();
-                return record(...args);
+                return record.apply(this,args);
             };
+            const measured=window.profileCore?.(gui.formalSystem,['deduct','generateDeduction','addHypothese','addMacro']);
+            const start=performance.now();
+            let slow=0,partTitle,rowsChecked=0;
             for(const [i,part] of sections.entries()){
                 if(i)sheets.add();
                 recordedRows=null;
                 const count=part.commands.filter(c=>/^(d|hyp) /.test(c)).length;
                 const inputs=q.sourceLine===208?part.commands:[part.commands.join('\n')];
+                const t=performance.now();
                 for(const input of inputs){
                     gui.actionInput.value=input;
                     gui.cmd.actionInputKeydown({key:'Enter'});
                 }
+                const elapsed=performance.now()-t;
+                if(elapsed>slow){slow=elapsed;partTitle=part.title;}
+                rowsChecked+=part.commands.length;
                 const rows=recordedRows||gui.getProps();
                 if(rows.length!==count||gui.cmd.cmdBuffer.includes('## error')){
                     return part.title+' / '+rows.length+' 行 / '+gui.hintText.textContent;
@@ -92,7 +112,10 @@ try{
                     if(!actual||tight(actual)!==expected)return '末行或末次录制没有给出题面要求的结论和前提';
                 }
             }
-            return sheets.check(q)?null:'最后一张表未通过题目检查';
+            const before=performance.now(),pass=sheets.check(q),end=performance.now();
+            console.log('TIMING '+JSON.stringify({line:q.sourceLine,pass,...measured?.(),total:end-start,gate:end-before,
+                slow,part:partTitle,unit:'sheet',rows:rowsChecked}));
+            return pass?null:'最后一张表未通过题目检查';
         };
     });
     const errors=[];
@@ -117,6 +140,7 @@ try{
         });
         if(error){errors.push(q.sourceLine+' '+error);console.error(errors.at(-1));}
     }
+    if(profile)assert.equal(count,selected.size,'题号未全部匹配');
     assert(count>0,'没有匹配的证明');
     assert.equal(errors.length,0,errors.join('\n'));
     console.log(count+' 道推理题在空工作台逐表输入后通过。');

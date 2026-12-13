@@ -9,7 +9,7 @@ list: `
 1597|定义 firstList|先在纸上写下放入 3、再放入 9 的顺序。|递归求尾部最早值，若得到 some v 就保留；若得到 none 则当前 x 是第一项。|空表返回 none。firstList nat (cons 9 (cons 3 nil)) 应为 some 3。
 1598|最早元素与空表|碰到 cons x l 时，firstList 先查 l 的结果 u。若 u=none，整张表返回 some x；若 u=some v，整张表返回 some v。两条支路都不会产生 none。|要把“不会是 none”写成证明，可以令 Option 上的类型族在 some 处取 True、在 none 处取 False。任何 some v=none 都会把 true 搬进 False。|按列表分类，nil 分支给自反。在 cons 分支，对尾表的查询结果 u 分类，两种情况都能从假设推出矛盾，再用空消去。
 1599|查询为空与列表为空|上一题已给出从 firstList a l=none 到 l=nil 的函数。反方向可对 l=nil 作用 firstList a。现在问的是这两个证明类型是否等价，还要给出往返等式。|若 l=cons x t，两种证明都无法存在，任取一份就能推出 False。若 l=nil，一边是 none=none，一边是 nil=nil；两端各有自反路径。|元素类型 a 可能存在非平凡路径，不能直接宣布 List a 是集合。只需证明 nil 和 none 各自的自环唯一。列表的比较类型在 nil 处取 True，在 cons 处取 False。用路径归纳证明路径编码后再解码能恢复原路径。对 Option 同样区分 none 与 some。
-1602|定义 lenList|返回值只依赖构造了几次 cons。|空表返回 0；扩展一项使尾部结果取 succ。|空表、多元素表、元素类型为 U 的列表，都应遵循同一递归式。
+1602|定义 lenList|长度只看用了几次 cons。|空表 nil 的长度是 0。每多一层 cons，就把尾表的长度加一。|把 a 从 Bool 换成 nat，就要传入自然数列表。只要 cons 的次数相同，长度就相同。
 1603|定义 sumList|加法的单位元适合作哪一个分支？|空表返回 0；将新元素与尾的和相加。|例如 cons 3 (cons 4 nil) 的中间结果是 4。注意选择的相加顺序会影响后续证明所需的交换律。
 1604|加一个新元素的总和|展开 sumList 的 cons 分支，看你定义时把 n 放在哪一侧。|若与题目方向相同可直接自反；交换方向则借自然数加法交换。|在工作台比较 add (sumList l) n 与分支计算出来的具体表达式。
 1606|把表头换到末尾，总和怎么计算|反转 cons x l 会先反转 l，再把 x 接到它的末端。归纳假设只说 l 与 invList l 的和相等，并没有告诉你末尾添 x 后怎样求和。|先单证一条引理：在任意表 t 的末端添 x，所得总和是 add (sumList t) x。遇到表头 v 时，两边会出现“先加 v 再加 x”和“先加 x 再加 v”，用结合律及交换律对齐。|回到原题，将尾表的归纳等式送进 s↦add s x。末端增项引理用在 invList l 上，就能接到所求的右端。

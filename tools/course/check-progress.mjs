@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {chapters,buildLibrary} from '../../guided/course/library.mjs';
 import {sections as fs,lessonFor as fsLesson} from '../../guided/content/logic/fs.mjs';
 import {sections as tt,lessonFor as ttLesson} from '../../guided/content/types/tt.mjs';
-import {achievementRows,unlistedAchievements} from '../../guided/course/achievements.mjs';
+import {achievementRows,unlistedAchievements,earnedAchievements} from '../../guided/course/achievements.mjs';
 
 export async function checkProgress(page,save){
   const catalog=JSON.parse(await readFile(new URL('../../guided/data/catalog.json',import.meta.url),'utf8'));
@@ -36,7 +36,7 @@ export async function checkProgress(page,save){
 
   await panel.getByRole('button',{name:'成就',exact:true}).click();
   const wall=page.locator('#achievement-progress');
-  const earned=new Set(save.engine.current.global[0].filter(id=>id.startsWith('[ach]')).map(id=>id.slice(5)));
+  const earned=new Set(earnedAchievements(save.engine.current.global[0]));
   assert.equal(await wall.locator('.achievement-row').count(),achievementRows.length);
   const cells=await wall.locator('.achievement-row').evaluateAll(rows=>rows.map(row=>[...row.children].map(cell=>[cell.dataset.state,cell.lastChild.textContent])));
   achievementRows.forEach((names,i)=>{

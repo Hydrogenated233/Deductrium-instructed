@@ -8,6 +8,9 @@ export function wrapVar(v) {
 function wrapU(v) {
     return { type: "apply", name: "", nodes: [wrapVar("U"), wrapVar(v)] };
 }
+function isGlobal(ast, name) {
+    return ast?.type === "var" && !ast.bondVarId && ast.name === name;
+}
 export function wrapLambda(type, param, paramType, body) {
     return { type, name: param, nodes: [paramType, body] };
 }
@@ -19,6 +22,233 @@ export function wrapApply(...terms) {
     }
     return ast;
 }
+// A fresh table only grows during one synchronous check. Never carry a
+// lower bound across checks: callers may remove names between cache loads.
+const nameCursors = new WeakMap();
+// Ordinary external access always gets a mutable native Map. Only private
+// tables built by checkType/registConstType reserve deferred ranges.
+const privateLists = new WeakMap();
+const listOf = it => privateLists.get(it) ?? it.list;
+function exposeList(table) {
+    const list = privateLists.get(table);
+    // A retained Map can mutate shared contexts even after another cache opt-in.
+    if (list.aliases) list.aliases.exposed = true;
+    const map = new Map();
+    for (const event of list.events) {
+        if ('key' in event) map.set(event.key,event.context);
+        else for (let i=0; i<event.count; ++i) {
+            const key = String(event.start+i);
+            map.set(key,list.get(key));
+        }
+    }
+    Object.defineProperty(table,'list',{writable:true,enumerable:true,configurable:true,value:map});
+    privateLists.delete(table);
+    return map;
+}
+function installList(table,list) {
+    privateLists.set(table,list);
+    Object.defineProperty(table,'list',{
+        get(){ return exposeList(this); },
+        set(value){
+            privateLists.delete(this);
+            Object.defineProperty(this,'list',{writable:true,enumerable:true,configurable:true,value});
+        },enumerable:true,configurable:true
+    });
+}
+function beginList(it) {
+    const list=new Slots();
+    for (const [k,v] of it.list) list.set(k,v);
+    list.begin();
+    installList(it,list);
+}
+function numericKey(key) {
+    const n=Number(key);
+    return n>=0 && Number.isSafeInteger(n) && String(n)===key ? n : -1;
+}
+function upperBound(array,n,field) {
+    let l=0,r=array.length;
+    while(l<r){
+        const m=(l+r)>>>1;
+        if(array[m][field]<=n)l=m+1;else r=m;
+    }
+    return l;
+}
+class Slots {
+    events=[];
+    direct=new Map();
+    ranges=[];
+    length=0;
+    begin(){
+        this.holes=Array.from(this.direct.keys(),numericKey).filter(n=>n>=0).sort((a,b)=>a-b);
+        this.hole=0;
+    }
+    copy(){
+        const n=new Slots();
+        // Share only the exposure flag. Each clone still has its own key set
+        // and snapshot. No clone needs to retain its siblings.
+        n.aliases=this.aliases??={exposed:false};
+        n.events=this.events.slice();
+        n.direct=new Map(this.direct);
+        n.ranges=this.ranges.slice();
+        n.length=this.length;
+        n.holes=this.holes;
+        n.hole=this.hole;
+        return n;
+    }
+    set(key,context) {
+        // Direct allocations are fresh and always append, just as Map.set.
+        const e={key,context,index:this.length++};
+        this.events.push(e);
+        this.direct.set(key,e);
+    }
+    range(n){
+        const e=this.ranges[upperBound(this.ranges,n,'start')-1];
+        return e && n<e.start+e.count?e:undefined;
+    }
+    locate(key) {
+        const e=this.direct.get(key);
+        if(e)return e.index;
+        const n=numericKey(key),r=this.range(n);
+        return r?r.index+(n-r.start):-1;
+    }
+    has(key){ return this.direct.has(key) || !!this.range(numericKey(key)); }
+    get(key){
+        const e=this.direct.get(key);
+        if(e)return e.context;
+        const n=numericKey(key),r=this.range(n);
+        if(!r)return;
+        const j=n-r.start;
+        if(!r.used.has(j))r.used.set(j,r.recipe.read(r.offset+j,r.outer));
+        return r.used.get(j);
+    }
+    reserve(table,recipe,context,count) {
+        let n=nameCursors.get(table),i=0;
+        const parts=recipe.parts,outer=context.slice();
+        while (i<count) {
+            while(this.holes[this.hole]<=n){
+                if(this.holes[this.hole]===n)n++;
+                this.hole++;
+            }
+            const len=Math.min(count-i,(this.holes[this.hole]??Infinity)-n);
+            const block={index:this.length,start:n,count:len,offset:i,recipe,outer,used:new Map()};
+            parts.push({offset:i,start:n});
+            this.ranges.push(block);
+            this.events.push(block);
+            this.length+=len;
+            i+=len;
+            n+=len;
+        }
+        nameCursors.set(table,n);
+    }
+}
+// A load snapshots only mutable boundaries. Old recipes are immutable DAGs.
+// A context already observed by the checker may have been modified, and
+// overrides the original recipe. Clones share each used map, as new Map(list)
+// shares the original values. Each import still creates its own fresh copies.
+// A notebook definition is closed for editing. Later rows may only
+// import its contexts. Editing the definition creates a new table. Keep
+// the general mutable Core interface on the non-memoized path.
+const notebookTables = new WeakMap();
+export function cacheNotebookContexts(type) {
+    const it=type?.[1], list=privateLists.get(it);
+    if(list && !list.aliases?.exposed && !it.defered.length)notebookTables.set(list,null);
+    return type;
+}
+function freezeSlots(list) {
+    // Never alter an earlier import's snapshot. After exposure each new
+    // import captures the live boundary again, still leaving ranges lazy.
+    const snapshot=list.aliases?.exposed ? undefined : notebookTables.get(list);
+    if(snapshot)return snapshot;
+    const copies=new Map();
+    function capture(context) {
+        return context.map(([name,t,id])=>{
+            if(t && !copies.has(t))copies.set(t,Core.clone(t));
+            return [name,t?copies.get(t):null,id];
+        });
+    }
+    const out=new Slots();
+    for(const e of list.events){
+        if('key' in e) out.set(e.key,capture(e.context));
+        else{
+            const block={...e,outer:capture(e.outer),used:new Map()};
+            for(const [i,ct] of e.used)block.used.set(i,capture(ct));
+            out.ranges.push(block);
+            out.events.push(block);
+            out.length+=e.count;
+        }
+    }
+    if(snapshot===null)notebookTables.set(list,out);
+    return out;
+}
+class Renaming {
+    parts=[];
+    constructor(source,solved,shift) {
+        this.slots=freezeSlots(source);
+        this.shift=shift;
+        const skip=[];
+        for(const k of solved){
+            if(k[0]!=='?')continue;
+            const index=source.locate(k.slice(1));
+            if(index>=0)skip.push(index);
+        }
+        skip.sort((a,b)=>a-b);
+        this.skip=skip;
+        this.length=source.length-skip.length;
+    }
+    get(key) {
+        const pos=this.slots.locate(key);
+        if(pos<0)return;
+        let l=0,r=this.skip.length;
+        while(l<r){
+            const m=(l+r)>>>1;
+            if(this.skip[m]<pos)l=m+1;else r=m;
+        }
+        if(this.skip[l]===pos)return;
+        const i=pos-l,part=this.parts[upperBound(this.parts,i,'offset')-1];
+        return String(part.start+i-part.offset);
+    }
+    sourceIndex(i) {
+        let l=0,r=this.skip.length;
+        while(l<r){
+            const m=(l+r)>>>1;
+            if(this.skip[m]-m<=i)l=m+1;else r=m;
+        }
+        return i+l;
+    }
+    read(i,outer) {
+        // Stop at the nearest captured context, then apply imports inside out.
+        const path=[];
+        let recipe=this, context;
+        for(;;){
+            const index=recipe.sourceIndex(i), events=recipe.slots.events;
+            const e=events[upperBound(events,index,'index')-1];
+            if('key' in e){ context=e.context; break; }
+            const j=index-e.index;
+            context=e.used.get(j);
+            if(context!=null)break;
+            path.push(e);
+            recipe=e.recipe;
+            i=e.offset+j;
+        }
+        while(path.length){
+            const e=path.pop();
+            context=e.recipe.renameContext(context,e.outer);
+        }
+        return this.renameContext(context,outer);
+    }
+    renameContext(context,outer) {
+        const ctxt=Core.cloneContext(context);
+        for(const entry of ctxt){
+            if(entry[1]){
+                Core.prototype.increaseBondVarIdsBy(entry[1],this.shift);
+                InferTable.mapInferVal(entry[1],this);
+            }
+            entry[2]+=this.shift;
+        }
+        ctxt.push(...outer);
+        return ctxt;
+    }
+}
 export class InferTable {
     list = new Map;
     rel = {};
@@ -26,12 +256,20 @@ export class InferTable {
     defered = [];
     // find new name, and add it to list. param is just a ref value for finding
     addNewName(n = 0, ctxt) {
+        const cursor = nameCursors.get(this);
         if (!n)
-            n = 0;
-        while (this.list.has(String(n++)))
+            n = cursor ?? 0;
+        const contiguous = n === cursor;
+        const list=listOf(this);
+        // Outside a check the caller also retains the supplied context.
+        if (cursor === undefined && list instanceof Slots)
+            (list.aliases ??= {}).exposed = true;
+        while (list.has(String(n++)))
             ;
         const name = String(n - 1);
-        this.list.set(name, ctxt);
+        list.set(name, ctxt);
+        if (contiguous)
+            nameCursors.set(this, n);
         if (name === window["dbg2"]) {
             console.log("hqho");
         }
@@ -39,7 +277,9 @@ export class InferTable {
     }
     clone() {
         const n = new InferTable;
-        n.list = new Map(this.list);
+        const slots=privateLists.get(this);
+        if(slots)installList(n,slots.copy());
+        else n.list = new Map(this.list);
         n.rel = Object.fromEntries(Object.entries(this.rel).map(([k, v]) => {
             const nv = Core.clone(v, true);
             nv.origin = v.origin;
@@ -103,13 +343,125 @@ export class InferTable {
         }
     }
 }
-// for finding bondvars
-class DisjointSet {
-    parent;
-    size;
+// A recursive check can add relations while an outer solve is in progress.
+// All relation keys start with '?', so Set order matches Object.entries order.
+const pendingRelations = new WeakMap();
+// Same tests as findInferVal and findInferVals, but only existence is
+// observed, not the context or collection order.
+function unresolved(ast,solved,baseName) {
+    const name=ast.name;
+    if(name?.[0]==='?'){
+        const key=baseName?'?'+name.replace(/^\?([^\:]+)\:*$/, "$1"):name;
+        if(!solved.has(key))return true;
+    }
+    if(ast.nodes)for(const child of ast.nodes)
+        if(unresolved(child,solved,baseName))return true;
+    return false;
+}
+function substitute(node,key,value) {
+    if(node.checked)substitute(node.checked,key,value);
+    if(node.type==='var'){
+        if(node.name!==key)return false;
+        Core.assign(node,value);
+        if(value.checked)node.checked=Core.clone(value.checked);
+        return true;
+    }
+    if(node.nodes?.length!==2)return false;
+    const first=substitute(node.nodes[0],key,value);
+    return node.nodes[1] ? substitute(node.nodes[1],key,value)||first : first;
+}
+function setRelation(table, key, value) {
+    table.rel[key] = value;
+    const pending = pendingRelations.get(table);
+    if (pending && !table.solved.has(key))
+        pending.add(key);
+}
+// Most binder IDs are small positive integers. Sparse pages keep memory
+// proportional to the ranges touched. Other keys and values (including
+// undefined and Infinity) retain Map semantics.
+class BondIndex {
+    // Zero denotes a missing entry. -1 redirects to the Map for values outside the positive int32 range.
+    pages = [];
+    other = new Map();
+    get(k) {
+        if (k > 0 && (k | 0) === k) {
+            const v = this.pages[k >>> 10]?.[k & 1023];
+            if (v !== -1)
+                return v || undefined;
+        }
+        return this.other.get(k);
+    }
+    has(k) {
+        return this.get(k) !== undefined || this.other.has(k);
+    }
+    set(k, v) {
+        if (k > 0 && (k | 0) === k) {
+            const page = this.pages[k >>> 10] ??= new Int32Array(1024);
+            const offset = k & 1023;
+            if (v > 0 && (v | 0) === v) {
+                if (page[offset] === -1)
+                    this.other.delete(k);
+                page[offset] = v;
+                return;
+            }
+            page[offset] = -1;
+        }
+        this.other.set(k, v);
+    }
+    delete(k) {
+        if (k > 0 && (k | 0) === k) {
+            const page = this.pages[k >>> 10];
+            if (page)
+                page[k & 1023] = 0;
+        }
+        if (this.other.size)
+            this.other.delete(k);
+    }
+    clone() {
+        const copy = new BondIndex();
+        copy.pages = this.pages.map(page => page.slice());
+        copy.other = new Map(this.other);
+        return copy;
+    }
+}
+// Only private, unobserved sets use the index. Reading either public field
+// (including structured clone for the notebook worker) exposes both original
+// Maps permanently, so references, edits and revived caches keep working.
+const bondIndexes = new WeakMap();
+function exposeBonds(ds) {
+    realize(ds);
+    const index = bondIndexes.get(ds);
+    const parent = new Map(), size = new Map();
+    // Each add inserts into both Maps. A root removed from size never
+    // becomes a root again, so size order is a subsequence of parent order.
+    for (const k of index.order) {
+        parent.set(k, index.parent.get(k));
+        if (index.size.has(k))
+            size.set(k, index.size.get(k));
+    }
+    bondIndexes.delete(ds);
+    Object.defineProperties(ds, {
+        parent: { value: parent, writable: true, enumerable: true, configurable: true },
+        size: { value: size, writable: true, enumerable: true, configurable: true }
+    });
+    return ds;
+}
+const bondFields = {
+    parent: {
+        enumerable: true, configurable: true,
+        get() { return exposeBonds(this).parent; },
+        set(value) { exposeBonds(this).parent = value; }
+    },
+    size: {
+        enumerable: true, configurable: true,
+        get() { return exposeBonds(this).size; },
+        set(value) { exposeBonds(this).size = value; }
+    }
+};
+class EagerBonds {
     constructor() {
-        this.parent = new Map();
-        this.size = new Map();
+        bondIndexes.set(this, { parent: new BondIndex(), size: new BondIndex(), order: [] });
+        Object.defineProperties(this, bondFields);
     }
     dbg() {
         const bucket = [];
@@ -121,26 +473,35 @@ class DisjointSet {
         return bucket.filter(e => e.size > 1).map(e => Array.from(e).join("=")).join("  ");
     }
     clone() {
-        const n = new DisjointSet;
+        const n = new EagerBonds;
+        const index = bondIndexes.get(this);
+        if (index) {
+            bondIndexes.set(n, { parent: index.parent.clone(), size: index.size.clone(), order: index.order.slice() });
+            return n;
+        }
         n.parent = new Map(this.parent);
         n.size = new Map(this.size);
         return n;
     }
     add(x) {
-        if (!this.parent.has(x)) {
-            this.parent.set(x, x);
-            this.size.set(x, 1);
+        const index = bondIndexes.get(this);
+        const { parent, size } = index ?? this;
+        if (!parent.has(x)) {
+            index?.order.push(x);
+            parent.set(x, x);
+            size.set(x, 1);
         }
     }
     find(x) {
-        if (!this.parent.has(x)) {
+        const { parent } = bondIndexes.get(this) ?? this;
+        if (!parent.has(x)) {
             this.add(x);
             return x;
         }
-        const p = this.parent.get(x);
+        const p = parent.get(x);
         if (p !== x) {
             const root = this.find(p);
-            this.parent.set(x, root);
+            parent.set(x, root);
             return root;
         }
         return x;
@@ -154,41 +515,337 @@ class DisjointSet {
         if (rootX === rootY) {
             return;
         }
-        const sizeX = this.size.get(rootX);
-        const sizeY = this.size.get(rootY);
+        const { parent, size } = bondIndexes.get(this) ?? this;
+        const sizeX = size.get(rootX);
+        const sizeY = size.get(rootY);
         if (sizeX < sizeY) {
-            this.parent.set(rootX, rootY);
-            this.size.set(rootY, sizeX + sizeY);
-            this.size.delete(rootX);
+            parent.set(rootX, rootY);
+            size.set(rootY, sizeX + sizeY);
+            size.delete(rootX);
         }
         else {
-            this.parent.set(rootY, rootX);
-            this.size.set(rootX, sizeX + sizeY);
-            this.size.delete(rootY);
+            parent.set(rootY, rootX);
+            size.set(rootX, sizeX + sizeY);
+            size.delete(rootY);
         }
     }
     eq(x, y) {
         return this.find(x) === this.find(y);
     }
     merge(ds, increment) {
-        const rootMap = new Map();
-        for (const oldId of ds.parent.keys()) {
+        const index = bondIndexes.get(this);
+        const rootMap = new BondIndex();
+        for (const oldId of bondIndexes.get(ds)?.order ?? ds.parent.keys()) {
             const newId = oldId + increment;
-            // 将新 id 添加到当前实例（若已存在则跳过，但因为偏移保证不冲突，这里实际会新增）
-            // this.add(newId);
             const oldRoot = ds.find(oldId);
-            if (rootMap.has(oldRoot)) {
-                // 将该新 id 合并到已记录的该等价类代表元素
-                this.union(newId, rootMap.get(oldRoot));
+            const first = rootMap.get(oldRoot);
+            if (first !== undefined) {
+                // Two new singleton IDs tie: union inserts the left one
+                // first, keeps it as root and deletes the right size entry.
+                if (index && newId > 0 && first > 0 && newId !== first &&
+                    !index.parent.has(newId) && !index.parent.has(first)) {
+                    index.order.push(newId, first);
+                    index.parent.set(newId, newId);
+                    index.parent.set(first, newId);
+                    index.size.set(newId, 2);
+                }
+                else {
+                    this.union(newId, first);
+                }
             }
             else {
                 // 第一个遇到的该等价类元素，记为代表
                 rootMap.set(oldRoot, newId);
-                // 此时 newId 已经是根，无需额外操作
             }
         }
     }
 }
+// Only eq and union are used during checking. For a fresh offset range,
+// merge induces exactly the source equivalence relation, including implicit
+// singletons. Query it through a frozen range; never guess a public root.
+// The original implementation replays the ordered operations for observable
+// roots, iteration, snapshots, overlapping imports or nonstandard IDs.
+const lazyBonds = new WeakMap();
+function bondState(from) {
+    return from ? {
+        blocks: from.blocks.slice(), parent: new Map(from.parent), max: from.max,
+        ops: from.ops.slice(), compressed: from.compressed
+    } : { blocks: [], parent: new Map(), max: 0, ops: [], compressed: true };
+}
+function freezeBonds(s) {
+    // Only the partition lookup memo can change in a frozen block.
+    // Its public parent map is always reconstructed from the operation log.
+    return s.frozen ??= bondState(s);
+}
+function importBlock(s, x) {
+    if (!Number.isSafeInteger(x) || x <= 0 || x > s.max) return;
+    const blocks = s.blocks;
+    let i = 0, j = blocks.length;
+    while (i < j) {
+        const mid = (i + j) >>> 1;
+        if (blocks[mid].end < x) i = mid+1;
+        else j = mid;
+    }
+    const b = blocks[i];
+    if (b && x > b.start) return b;
+}
+function partitionRoot(s, x) {
+    const original = x;
+    let path;
+    let p = s.parent.get(x);
+    while (p === undefined) {
+        const b = importBlock(s,x);
+        // Every level visited so far lacks a local parent for this ID.
+        if (!b) return original;
+        (path ??= []).push(s,b.start);
+        s = b.source;
+        x -= b.start;
+        p = s.parent.get(x);
+    }
+    for (;;) {
+        let root = p;
+        while (s.parent.has(root)) root = s.parent.get(root);
+        if (root !== p || path) s.parent.set(x,root);
+        if (!path?.length) return root;
+        // The imported root may itself have been joined in the outer state.
+        const start = path.pop();
+        s = path.pop();
+        x += start;
+        p = root + start;
+    }
+}
+function replayBonds(state) {
+    const stack = [{ops:state.ops,i:0,result:new EagerBonds()}];
+    for (;;) {
+        const frame = stack[stack.length-1];
+        const {ops,i,result} = frame;
+        if (i >= ops.length) {
+            stack.pop();
+            if (!stack.length) return result;
+            stack[stack.length-1].result.merge(result,frame.shift);
+            continue;
+        }
+        frame.i += 3;
+        const x=ops[i+1], y=ops[i+2];
+        switch (ops[i]) {
+            case 0: result.eq(x,y); break;
+            case 1: result.union(x,y); break;
+            case 2: stack.push({ops:x.ops,i:0,result:new EagerBonds(),shift:y}); break;
+            case 3:
+                for (const id of bondIndexes.get(result).order) result.find(id);
+                break;
+        }
+    }
+}
+function realize(ds) {
+    const s = lazyBonds.get(ds);
+    if (s) {
+        const material = replayBonds(s);
+        bondIndexes.set(ds,bondIndexes.get(material));
+        lazyBonds.delete(ds);
+    }
+}
+function validId(x) { return Number.isSafeInteger(x) && x > 0; }
+class DisjointSet extends EagerBonds {
+    constructor() {
+        super();
+        lazyBonds.set(this,bondState());
+    }
+    clone() {
+        const s = lazyBonds.get(this);
+        if (!s) return super.clone();
+        const n = new DisjointSet();
+        lazyBonds.set(n,bondState(s));
+        return n;
+    }
+    find(x) {
+        realize(this);
+        return super.find(x);
+    }
+    add(x) {
+        realize(this);
+        super.add(x);
+    }
+    eq(x,y) {
+        const s = lazyBonds.get(this);
+        if (!s) return super.eq(x,y);
+        if ((!validId(x) && x !== undefined && x !== Infinity) ||
+            (!validId(y) && y !== undefined && y !== Infinity)) {
+            realize(this);
+            return super.eq(x,y);
+        }
+        // find is idempotent until a union changes the partition. Preserve
+        // first-visit order, including the insertion of isolated IDs.
+        const seen=s.seen ??= new Set();
+        if (!seen.has(x) || !seen.has(y)) {
+            s.ops.push(0,x,y);
+            s.frozen=null;
+            seen.add(x);
+            seen.add(y);
+        }
+        if (x > s.max && x !== Infinity) s.max = x;
+        if (y > s.max && y !== Infinity) s.max = y;
+        return partitionRoot(s,x) === partitionRoot(s,y);
+    }
+    union(x,y) {
+        const s = lazyBonds.get(this);
+        if (!s || !validId(x) || !validId(y)) {
+            realize(this);
+            return super.union(x,y);
+        }
+        s.frozen=null;
+        s.seen?.clear();
+        s.ops.push(1,x,y);
+        if (x > s.max) s.max=x;
+        if (y > s.max) s.max=y;
+        const a = partitionRoot(s,x), b = partitionRoot(s,y);
+        if (a !== b) {
+            s.parent.set(b,a);
+            s.compressed = false;
+        }
+    }
+    merge(ds, increment) {
+        const s=lazyBonds.get(this), src=lazyBonds.get(ds);
+        if (!s || !src || ds===this || !Number.isSafeInteger(increment) ||
+            increment<s.max || !Number.isSafeInteger(increment+src.max)) {
+            realize(ds); realize(this);
+            return super.merge(ds,increment);
+        }
+        // All source IDs are visited by native merge, which compresses
+        // every source path. Compression does not affect the partition.
+        if (!src.compressed) {
+            src.frozen=null;
+            src.ops.push(3,0,0);
+            src.compressed=true;
+        }
+        if (!src.max) return;
+        const source = freezeBonds(src);
+        s.seen?.clear();
+        s.frozen=null;
+        s.blocks.push({source,start:increment,end:increment+src.max});
+        s.ops.push(2,source,increment);
+        s.max=increment+src.max;
+    }
+}
+
+// Internal postMessage wire format. Use a fresh Map at each end of each
+// ordered stream. Without a session each payload is self-contained.
+// Only immutable historical blocks are interned; live ASTs, contexts,
+// relations and deferred constraints cross the boundary on every send.
+// As with postMessage itself, the snapshot is taken by structured clone.
+export function serializeDefType(type, session = new Map()) {
+    if (!type) return type;
+    const [ast,it,ds,cap]=type, records=[];
+    function events(list) {
+        return list.events.map(e=>'key' in e ? e : {
+            ...e, recipe:session.get(e.recipe)
+        });
+    }
+    function bonds(s) {
+        const ops=s.ops.slice();
+        for(let i=0;i<ops.length;i+=3)
+            if(ops[i]===2) ops[i+1]=session.get(ops[i+1]);
+        return [s.max,s.compressed,s.parent,ops];
+    }
+    // Emit dependencies in the original left-to-right postorder. The live
+    // root is sent inline every time, even when all its children are known.
+    function encode(root,rootKind) {
+        const stack=[{obj:root,kind:rootKind,next:0}];
+        while(stack.length) {
+            const frame=stack[stack.length-1], {obj,kind}=frame;
+            if(kind===0) {
+                if(!session.has(obj.slots)) {
+                    stack.push({obj:obj.slots,kind:2,next:0});
+                    continue;
+                }
+            } else if(kind===1) {
+                if(frame.next<obj.ops.length) {
+                    const i=frame.next, child=obj.ops[i+1];
+                    frame.next+=3;
+                    if(obj.ops[i]===2 && !session.has(child))
+                        stack.push({obj:child,kind:1,next:0});
+                    continue;
+                }
+            } else if(frame.next<obj.events.length) {
+                const e=obj.events[frame.next++];
+                if(!('key' in e) && !session.has(e.recipe))
+                    stack.push({obj:e.recipe,kind:0,next:0});
+                continue;
+            }
+            const payload=kind===0 ? [obj.shift,obj.skip,obj.parts,session.get(obj.slots)]
+                : kind===1 ? bonds(obj) : events(obj);
+            stack.pop();
+            if(!stack.length) return payload;
+            session.set(obj,session.size);
+            records.push([kind,payload]);
+        }
+    }
+    const slots=privateLists.get(it), index=lazyBonds.get(ds);
+    const wire={version:1,start:session.size,records,ast,cap,solved:it.solved,rel:it.rel,defered:it.defered};
+    if(slots) wire.events=encode(slots,2);
+    else wire.list=it.list;
+    if(index) wire.bonds=encode(index,1);
+    else wire.maps=[ds.parent,ds.size];
+    return wire;
+}
+
+export function deserializeDefType(wire, session = new Map()) {
+    if (!wire) return wire;
+    if(wire.version!==1 || wire.start!==session.size)
+        throw Error('Definition cache packet is out of sequence');
+    function deref(id) {
+        if (!session.has(id)) throw Error('Missing definition cache block '+id);
+        return session.get(id);
+    }
+    function slots(events) {
+        const list=new Slots();
+        for(const e of events) {
+            if('key' in e) list.set(e.key,e.context);
+            else {
+                const r={...e,recipe:deref(e.recipe)};
+                list.ranges.push(r);
+                list.events.push(r);
+                list.length+=r.count;
+            }
+        }
+        list.begin();
+        return list;
+    }
+    function bonds([max,compressed,parent,log]) {
+        const ops=log.slice(),blocks=[];
+        for(let i=0;i<ops.length;i+=3) {
+            if(ops[i]!==2)continue;
+            const source=deref(ops[i+1]),start=ops[i+2];
+            ops[i+1]=source;
+            blocks.push({source,start,end:start+source.max});
+        }
+        return {max,compressed,parent,ops,blocks};
+    }
+    for(const [kind,payload] of wire.records) {
+        let obj;
+        if(kind===0) {
+            const [shift,skip,parts,events]=payload;
+            const frozen=deref(events);
+            obj=Object.assign(Object.create(Renaming.prototype),{
+                shift,skip,parts,slots:frozen,length:frozen.length-skip.length
+            });
+        } else if(kind===1) obj=bonds(payload);
+        else if(kind===2) obj=slots(payload);
+        else throw Error('Unknown definition cache block');
+        session.set(session.size,obj);
+    }
+    const it=new InferTable();
+    it.rel=wire.rel;
+    it.solved=wire.solved;
+    it.defered=wire.defered;
+    if(wire.events) installList(it,slots(wire.events));
+    else it.list=wire.list;
+    const ds=new DisjointSet();
+    if(wire.bonds) lazyBonds.set(ds,bonds(wire.bonds));
+    else [ds.parent,ds.size]=wire.maps;
+    return [wire.ast,it,ds,wire.cap];
+}
+
 /** return a cloned Context */
 export function assignContext(added, oldContext) {
     const n = oldContext.slice(0);
@@ -237,7 +894,9 @@ export class Core {
             type: ast.type, name: ast.name, checked, err: ast.err, bondVarId: ast.bondVarId
         };
         if (ast.nodes) {
-            newast.nodes = ast.nodes.map(p => this.clone(p, cloneChecked));
+            newast.nodes = ast.nodes.length===2 && ast.nodes[0] && ast.nodes[1]
+                ? [this.clone(ast.nodes[0],cloneChecked),this.clone(ast.nodes[1],cloneChecked)]
+                : ast.nodes.map(p => this.clone(p, cloneChecked));
         }
         return newast;
     }
@@ -249,7 +908,7 @@ export class Core {
         if (ast.type === "var" && ast.name.match(regexp)) {
             if (!res[ast.name])
                 return false;
-            this.assign(ast, this.clone(res[ast.name]));
+            this.assign(ast, res[ast.name]);
             return true;
         }
         else if (ast.nodes?.length) {
@@ -316,6 +975,8 @@ export class Core {
             if (ast.bondVarId)
                 return ast;
             ast.bondVarId = context.find(e => e[0] === ast.name)?.[2];
+            if (ast.bondVarId && ast.name[0] === "?")
+                ast.name = "*" + ast.bondVarId;
         }
         else if (ast.type === "L" || ast.type === "P" || ast.type === "W" || ast.type === "S") {
             if (ast.bondVarId)
@@ -325,6 +986,11 @@ export class Core {
                 ast.name = "*" + ast.bondVarId;
             this.markBondVars(ast.nodes[0], context);
             this.markBondVars(ast.nodes[1], assignContext([ast.name, ast.nodes[0], ast.bondVarId], context));
+            // Resolve the original spelling first. Give a local ?x the
+            // same internal name as an anonymous binder before inference
+            // scans the tree for free metavariables.
+            if (ast.name[0] === "?")
+                ast.name = "*" + ast.bondVarId;
         }
         else if (ast.nodes?.length) {
             this.markBondVars(ast.nodes[0], context);
@@ -422,10 +1088,20 @@ export class Core {
         if (stop)
             throw msg;
     }
+    // Checking a term and registering the same annotated definition must
+    // establish both the type equality and its universe equality.
+    checkTypeAssertion(ast, context) {
+        const type = this.check(ast.nodes[0], context, true);
+        const checked = this.check(ast.nodes[1], context, true);
+        const checkedT = this.check(type, context, false);
+        if (!this.equal(type, ast.nodes[1], context) || !this.equal(checkedT, checked, context))
+            this.error(ast, TR("类型断言失败"), true);
+        ast.checked = ast.nodes[1];
+    }
     checkType(ast, context, allowModify) {
         let errmsg;
         this.state.errormsg = [];
-        this.state.time = new Date().getTime();
+        this.state.time = Date.now();
         this.state.bondVarId = 1;
         this.state.bondVarRel = new DisjointSet();
         this.state.root = ast;
@@ -440,28 +1116,18 @@ export class Core {
         }
         ast = this.markBondVars(this.desugar(ast, allowModify), context);
         this.state.inferTable = new InferTable(ast, context);
-        const checkTypeIs = (ast) => {
-            const type = this.check(ast.nodes[0], context, true);
-            const checked = this.check(ast.nodes[1], context, true);
-            const checkedT = this.check(type, context, false);
-            const assertion = this.equal(type, ast.nodes[1], context);
-            if (!assertion) {
-                this.error(ast, TR("类型断言失败"), true);
-            }
-            const assertionType = this.equal(checkedT, checked, context);
-            if (!assertionType) {
-                this.error(ast, TR("类型断言失败"), true);
-            }
-            ast.checked = ast.nodes[1];
-        };
+        beginList(this.state.inferTable);
+        const table = this.state.inferTable;
+        nameCursors.set(table, 0);
+        pendingRelations.set(table,new Set());
         try {
             // Type assertion
             if (ast.type === ":") {
-                checkTypeIs(ast);
+                this.checkTypeAssertion(ast, context);
             }
             else if (ast.type === ":=") {
                 if (ast.nodes[1].type === ":") {
-                    checkTypeIs(ast.nodes[1]);
+                    this.checkTypeAssertion(ast.nodes[1], context);
                 }
                 else {
                     this.check(ast.nodes[1], context, true);
@@ -496,13 +1162,16 @@ export class Core {
             }
             this.solveInferRel();
             for (const [k, v] of Object.entries(this.state.inferTable.rel)) {
-                this.whnf(v, this.state.inferTable.list.get(k.replace(/\:+$/, "").slice(1)), true);
+                this.whnf(v, listOf(this.state.inferTable).get(k.replace(/\:+$/, "").slice(1)), true);
             }
             this.fillInfered(ast);
             this.solveInferDefered();
         }
         catch (e) {
             errmsg = e;
+        }
+        finally {
+            pendingRelations.delete(table);
         }
         // console.log("^", parser.stringify(ast));
         // console.log("$", Array.from(this.state.inferTable.list.keys()).filter(e => !this.state.inferTable.solved.has("?" + e)).join(","));
@@ -512,6 +1181,10 @@ export class Core {
         }
         catch (e) {
             errmsg = e;
+        }
+        finally {
+            // Rechecking the inferred arguments can import definitions too.
+            nameCursors.delete(table);
         }
         const alphaConversionIds = new Set;
         this.reduce(ast, context, false, alphaConversionIds);
@@ -590,10 +1263,11 @@ export class Core {
             }
             // then check whether there is the same name
             // if the same name occur in inner context, it must be renamed, we added it to a array then solve it latter
-            const boundedIdx = context.filter((e, subidx) => subidx < idx && e[0] === (idx === Infinity ? ast.name : context[idx][0]));
-            for (const [a, b, c] of boundedIdx) {
-                if (c)
-                    alphaConversionIds.add(c);
+            const name = idx === Infinity ? ast.name : context[idx][0];
+            for (let i=0; i<idx && i<context.length; i++) {
+                const entry=context[i];
+                if (entry[0]===name && entry[2])
+                    alphaConversionIds.add(entry[2]);
             }
             if (isFinite(idx))
                 ast.name = context[idx][0];
@@ -666,6 +1340,18 @@ export class Core {
             str += JSON.stringify(Object.entries(it.rel).map(([k, v]) => [k, parser.stringify(v)]));
         console.log(str);
     }
+    // A type's sort may itself be an alias or a redex. Only reduce on
+    // demand, and never rewrite the domain shared with the local context.
+    #universe(type, context) {
+        if (UniverseLevel.get(type) !== false)
+            return type;
+        if (!type)
+            return;
+        const reduced = Core.clone(type);
+        this.whnf(reduced, context, false);
+        if (reduced.type === "apply" && UniverseLevel.get(reduced) !== false)
+            return reduced;
+    }
     check(ast, context, ignoreErr) {
         // no pick cache
         if (ast.checked)
@@ -713,8 +1399,8 @@ export class Core {
         if (ast.type === "L" || ast.type === "P" || ast.type === "W" || ast.type === "S") {
             const bondVarId = this.getBondVarId(ast);
             const domain = ast.nodes[0];
-            const Udomain = UniverseLevel.get(this.check(domain, context, ignoreErr));
-            if (Udomain === false)
+            const Udomain = this.#universe(this.check(domain, context, ignoreErr), context);
+            if (!Udomain)
                 this.error(domain, TR(`函数参数类型不合法`), ignoreErr);
             const subCtxt = assignContext([ast.name, domain, bondVarId], context);
             const codomain = this.check(ast.nodes[1], subCtxt, ignoreErr);
@@ -725,11 +1411,11 @@ export class Core {
                 ast.checked.bondVarId = ast.bondVarId;
             }
             else if (ast.type === "P" || ast.type === "W" || ast.type === "S") {
-                const Ucodomain = UniverseLevel.get(codomain);
-                if (Ucodomain === false)
+                const Ucodomain = this.#universe(codomain, subCtxt);
+                if (!Ucodomain)
                     this.error(ast.nodes[1], TR(`函数返回类型不合法`), ignoreErr);
                 this.check(ast.nodes[0], context, ignoreErr);
-                ast.checked = UniverseLevel.max(domain.checked, codomain);
+                ast.checked = UniverseLevel.max(this.#universe(domain.checked, context), Ucodomain);
             }
             return ast.checked;
         }
@@ -767,7 +1453,7 @@ export class Core {
                     ap.name = "?" + n;
                 }
                 ast.checked = Core.clone(ap);
-                if (Array.from(InferTable.findInferVals(ap)).filter(e => !this.state.inferTable.solved.has(e)).length) {
+                if (unresolved(ap,this.state.inferTable.solved,false)) {
                     if (!(ap.type === "var" && ap.name[0] === "?" && !this.state.inferTable.rel[ap.name]))
                         this.solveInferRel();
                 }
@@ -951,7 +1637,7 @@ export class Core {
                 ast.checked = t;
                 return;
             }
-            for (const [k, v] of this.opaque) {
+            if (fn?.[0]==='@') for (const [k, v] of this.opaque) {
                 if (ali[0].name === "@" + k && args === v) {
                     const t = ast.checked;
                     Core.assign(ast, wrapVar(k));
@@ -974,6 +1660,11 @@ export class Core {
         }
         return ast;
     }
+    // Global signatures and bodies are closed over the notebook, never
+    // over the binders at their use site. Freshen only their own binders.
+    #instantiateGlobal(ast) {
+        return this.markBondVars(Core.clone(ast), []);
+    }
     checkConst(n, context) {
         if (n.startsWith("?")) {
             return this.state.inferTable.rel[n + ":"] || wrapVar(n + ":");
@@ -981,7 +1672,7 @@ export class Core {
         // sys types
         let res = this.state.sysTypes[n];
         if (res)
-            return this.markBondVars(Core.clone(res), context);
+            return this.#instantiateGlobal(res);
         // sys/user Defs
         res = this.state.sysDefs[n] || this.state.userDefs[n];
         if (res) {
@@ -989,7 +1680,7 @@ export class Core {
             if (cache) {
                 return this.loadConstTypeCache(context, ...cache);
             }
-            return this.check(this.markBondVars(Core.clone(res), context), context, false);
+            return this.check(this.#instantiateGlobal(res), context, false);
         }
         // literal:
         // @i : U@
@@ -1013,7 +1704,7 @@ export class Core {
         if ((fn === "add" || fn === "mul" || fn === "pow") && list.length === 3) {
             this.whnf(list[1], context, skipExpand);
             this.whnf(list[2], context, skipExpand);
-            if (list[2].nodes?.[0]?.name === "succ" && !list[2].nodes?.[0]?.bondVarId) {
+            if (isGlobal(list[2].nodes?.[0], "succ")) {
                 // add a succ(b) -> succ(add a b)
                 if (fn === "add") {
                     Core.assign(ast, wrapApply(wrapVar("succ"), wrapApply(list[0], list[1], list[2].nodes[1])));
@@ -1030,7 +1721,7 @@ export class Core {
                     return true;
                 }
             }
-            if (list[2].name === "0") {
+            if (isGlobal(list[2], "0")) {
                 // add a 0 -> a
                 if (fn === "add") {
                     Core.assign(ast, list[1]);
@@ -1046,7 +1737,7 @@ export class Core {
                     return true;
                 }
             }
-            if (list[2].name === "1") {
+            if (isGlobal(list[2], "1")) {
                 // add a 1 -> succ a
                 if (fn === "add") {
                     Core.assign(ast, wrapApply(wrapVar("succ"), list[1]));
@@ -1098,10 +1789,14 @@ export class Core {
     }
     alwaysSkip = new Set(["add", "mul", "pow"]);
     // here we always skip def of add/mul/pow, expansion is triggered when cmp fn === ind_nat xxx
+    // A failed rule can still change its argument. Invalidate local WHNF
+    // observations on every rewrite and before possible union-find effects.
+    reductionVersion = 0;
     whnf(ast, context, skipExpand) {
         while (true) {
             // eta-reduction
             while (ast.type === "L" && ast.nodes[1].type === "apply" && ast.nodes[1].nodes[1].type === "var") {
+                this.reductionVersion++;
                 if (this.state.bondVarRel.eq(ast.bondVarId, ast.nodes[1].nodes[1].bondVarId) && !this.hasBondVar(ast.nodes[1].nodes[0], ast.bondVarId)) {
                     Core.assign(ast, ast.nodes[1].nodes[0], true);
                 }
@@ -1112,6 +1807,7 @@ export class Core {
                 this.whnf(ast.nodes[0], context, skipExpand);
                 const [fn, ap] = ast.nodes;
                 if (fn.type === "L") {
+                    this.reductionVersion++;
                     const id = this.getBondVarId(fn);
                     // let bondedInfer = false;
                     // for (const k of new InferTable(fn.nodes[1]).list.keys()) {
@@ -1136,7 +1832,8 @@ export class Core {
                     let expand;
                     // f a => (....) a
                     if (!this.alwaysSkip.has(fn.name) && (expand = this.state.sysDefs[fn.name]) || this.state.userDefs[fn.name]) {
-                        Core.assign(fn, this.markBondVars(Core.clone(expand), context), true);
+                        this.reductionVersion++;
+                        Core.assign(fn, this.#instantiateGlobal(expand), true);
                     }
                     // if compute rule modified, then go on loop
                     if (!this.iotaHead(ast, context, skipExpand))
@@ -1151,7 +1848,8 @@ export class Core {
                 let expand;
                 // f a => (....) a
                 if (expand = this.state.sysDefs[ast.name] || this.state.userDefs[ast.name]) {
-                    Core.assign(ast, this.markBondVars(Core.clone(expand), context), true);
+                    this.reductionVersion++;
+                    Core.assign(ast, this.#instantiateGlobal(expand), true);
                 }
                 else
                     return;
@@ -1164,11 +1862,11 @@ export class Core {
         const applyList = [];
         let sub = ast;
         while (sub.type === "apply") {
-            applyList.unshift(sub.nodes[1]);
+            applyList.push(sub.nodes[1]);
             sub = sub.nodes[0];
         }
-        applyList.unshift(sub);
-        return applyList;
+        applyList.push(sub);
+        return applyList.reverse();
     }
     // exprs containning @max and @succ can reduced by @max(xx:m+,xx:n,xxx+++,xx); where "+" stands for @succ, :m for bondvar id
     getUmaxItems(ast) {
@@ -1206,6 +1904,11 @@ export class Core {
         if (applyList[0].bondVarId)
             return false;
         const fn = applyList[0].name;
+        // Arithmetic and universe rules can mutate subterms even if the
+        // outer application remains unchanged.
+        if (fn === "add" || fn === "mul" || fn === "pow" || fn === "pred" ||
+            fn === "succ" || fn === "@succ" || fn === "@max")
+            this.reductionVersion++;
         if (this.tryDirectCompute(ast, applyList, fn, context, skipExpand))
             return true;
         // @succ @n => @n+1
@@ -1299,12 +2002,19 @@ export class Core {
         let rule = this.state.computeRules[fn];
         if (!rule?.length)
             return false;
-        for (const rle of rule) {
-            const { pattern, result } = rle;
+        // Registered rules are dense arrays. Keep the native iterator check
+        // for other entries (e.g. names inherited from Object.prototype).
+        if (!Array.isArray(rule)) rule = [...rule];
+        // Several constructor patterns often inspect the very same argument.
+        // Keep only an observation from this loop, under this context and
+        // expansion mode. No entry survives a new call or an input edit.
+        const repeat = rule.length > 1 ? {term:null, version:-1, allocated:0} : null;
+        for (let r = 0; r < rule.length; r++) {
+            const { pattern, result } = rule[r];
             let tail = applyList.length - pattern.length;
             if (tail < 0)
                 continue;
-            const res = this.markBondVars(Core.clone(result), []);
+            const res = this.#instantiateGlobal(result);
             const matchTable = {};
             let matchFail = false;
             for (let i = 0; i < pattern.length; i++) {
@@ -1313,8 +2023,22 @@ export class Core {
                     continue;
                 const it = applyList[i];
                 // when do match, the term must be whnf to get head ctor
-                if (i && p.name[0] !== "?")
-                    this.whnf(it, context, skipExpand);
+                if (i && p.name[0] !== "?") {
+                    if (!repeat) {
+                        this.whnf(it, context, skipExpand);
+                    } else if (it === repeat.term && repeat.version === this.reductionVersion &&
+                        Number.isSafeInteger(this.state.bondVarId + repeat.allocated)) {
+                        // Even failed patterns allocate binder IDs on their
+                        // private result copies. Preserve that exact advance.
+                        if (repeat.allocated) this.state.bondVarId += repeat.allocated;
+                    } else {
+                        const start = this.state.bondVarId;
+                        repeat.version = this.reductionVersion;
+                        this.whnf(it, context, skipExpand);
+                        repeat.term = it;
+                        repeat.allocated = this.state.bondVarId - start;
+                    }
+                }
                 if (!this.matchWithWhnf(it, p, /^\?/, context, skipExpand, matchTable)) {
                     matchFail = true;
                     break;
@@ -1322,6 +2046,7 @@ export class Core {
             }
             if (matchFail)
                 continue;
+            this.reductionVersion++;
             Core.replaceByMatch(res, matchTable, /^\?/);
             let replaceAst = ast;
             while (tail--)
@@ -1340,6 +2065,10 @@ export class Core {
             }
             return res;
         }
+        // A fixed constructor in a computation rule cannot match a
+        // local variable. Pattern variables above still match either.
+        if (ast.type === "var" && ast.bondVarId)
+            return null;
         if (NatLiteral.is(ast) && pattern.nodes?.[0].name === "succ") {
             if (ast.name !== "0")
                 return this.matchWithWhnf(wrapVar(String(BigInt(ast.name) - 1n)), pattern.nodes[1], regexp, context, skipExpand, res);
@@ -1364,7 +2093,7 @@ export class Core {
         if (name === window["dbgid"]) {
             console.log("fg");
         }
-        const ctxt = this.state.inferTable.list.get(name.slice(1).replaceAll(":", "")) ?? [];
+        const ctxt = listOf(this.state.inferTable).get(name.slice(1).replaceAll(":", "")) ?? [];
         let a = ctxt.length - 1, b = context.length - 1;
         const rel = this.state.bondVarRel;
         this.whnf(ast, context, true);
@@ -1442,7 +2171,7 @@ export class Core {
                 return false;
             }
         }
-        this.state.inferTable.rel[name] = ast;
+        setRelation(this.state.inferTable, name, ast);
         return true;
     }
     solveInferDefered() {
@@ -1459,22 +2188,35 @@ export class Core {
     }
     solveInferRel() {
         const it = this.state.inferTable;
+        const active = pendingRelations.get(it);
+        if (active)
+            return this.solvePending(it, active);
+        const pending = new Set(Object.keys(it.rel).filter(k => !it.solved.has(k)));
+        pendingRelations.set(it, pending);
+        try {
+            return this.solvePending(it, pending);
+        }
+        finally {
+            pendingRelations.delete(it);
+        }
+    }
+    solvePending(it, pending) {
         const solved = it.solved;
         while (true) {
             let replaceKey = null;
-            for (const [k, v] of Object.entries(it.rel)) {
+            for (const k of pending) {
+                const v = it.rel[k];
                 // if this is not a inferval's type, && its value is solved, we replace all other occurences
-                if (!solved.has(k) && !k.endsWith(":") && !Array.from(new InferTable(v).list.keys()).filter(e => !solved.has("?" + e)).length) {
+                if (!solved.has(k) && !k.endsWith(":") && !unresolved(v,solved,true)) {
                     solved.add(k);
+                    pending.delete(k);
                     replaceKey = k;
                     const kt = k + ":";
                     const astT = it.rel[kt];
-                    const ctxt = it.list.get(k.slice(1)) ?? [];
+                    const ctxt = listOf(it).get(k.slice(1)) ?? [];
                     if (astT) {
-                        for (const [k, v] of Object.entries(it.rel)) {
-                            if (!solved.has(k)) {
-                                this.replaceVar(v, kt, -1, astT);
-                            }
+                        for (const key of pending) {
+                            substitute(it.rel[key], kt, astT);
                         }
                         this.whnf(v, ctxt, true);
                         if (!this.equal(this.check(v, ctxt, false), astT, ctxt))
@@ -1482,17 +2224,17 @@ export class Core {
                     }
                     it.rel[kt] = this.check(v, ctxt, false);
                     solved.add(kt);
+                    pending.delete(kt);
                     break;
                 }
             }
             if (replaceKey) {
                 let changed = false;
                 let canceledLoops = new Set;
-                for (const [k, v] of Object.entries(it.rel)) {
+                for (const k of pending) {
                     // replace all other occurences
-                    if (solved.has(k))
-                        continue;
-                    const ch = this.replaceVar(v, replaceKey, -1, it.rel[replaceKey]);
+                    const v = it.rel[k];
+                    const ch = substitute(v, replaceKey, it.rel[replaceKey]);
                     changed ||= ch;
                     if (v.name === k && v.type === "var")
                         canceledLoops.add(k);
@@ -1501,8 +2243,10 @@ export class Core {
                     solved.add(replaceKey);
                 }
                 else {
-                    for (const k of canceledLoops)
+                    for (const k of canceledLoops) {
                         delete it.rel[k];
+                        pending.delete(k);
+                    }
                 }
             }
             else {
@@ -1511,7 +2255,7 @@ export class Core {
         }
     }
     fillInfered(ast) {
-        if (this.state.time && new Date().getTime() - this.state.time > Core.timeout) {
+        if (this.state.time && Date.now() - this.state.time > Core.timeout) {
             Core.timeoutOccured = true;
             this.error(ast, TR("类型推断超时"), true);
         }
@@ -1521,13 +2265,16 @@ export class Core {
         }
         if (ast.nodes) {
             let modified = false;
-            for (const n of ast.nodes) {
-                modified = this.fillInfered(n) || modified;
-            }
+            for (let i=0;i<ast.nodes.length;i++)
+                modified = this.fillInfered(ast.nodes[i]) || modified;
             return modified;
         }
         else {
-            return Core.replaceByMatch(ast, it.rel, /^\?/);
+            if(ast.type!=="var" || ast.name[0]!=="?") return;
+            const value=it.rel[ast.name];
+            if(!value)return false;
+            Core.assign(ast,value);
+            return true;
         }
     }
     equal(a, b, context) {
@@ -1536,7 +2283,7 @@ export class Core {
         if (a.type === b.type && a.type === "var" && this.isBondVarIdEqual(a.bondVarId, b.bondVarId))
             return true;
         // type "U@" and "U@:" are equal
-        if (a.name?.startsWith("U@") && b.name?.startsWith("U@"))
+        if ((isGlobal(a, "U@") && isGlobal(b, "U@:")) || (isGlobal(b, "U@") && isGlobal(a, "U@:")))
             return true;
         // ?f x = U  => f = Lx.U  
         // ?f (c x) = ?g (c x)  => f = Lx.?g x  
@@ -1622,7 +2369,7 @@ export class Core {
         // recurse
         if (a.type === b.type && a.name == b.name && a.nodes?.length && a.nodes?.length === b.nodes?.length && ((a.nodes[0].name === "U") === (b.nodes[0].name === "U"))) {
             let breaked = false;
-            if (a.nodes[0].nodes?.[0]?.name === "@max" || b.nodes[0].nodes?.[0]?.name === "@max") {
+            if (isGlobal(a.nodes[0].nodes?.[0], "@max") || isGlobal(b.nodes[0].nodes?.[0], "@max")) {
                 this.state.inferTable.defered.push([a, b, context]);
                 // console.log("can't determine @max(?,?) === xxx, ignore");
                 return true;
@@ -1655,17 +2402,17 @@ export class Core {
             }
             let expand;
             if (!a.bondVarId && (expand = this.state.sysDefs[a.name] || this.state.userDefs[a.name])) {
-                Core.assign(a, this.markBondVars(Core.clone(expand), context));
+                Core.assign(a, this.#instantiateGlobal(expand));
                 return this.equal(a, b, context);
             }
             // number === succ (n:nat)
-            if (a.name !== "0" && NatLiteral.is(a) && b.type === "apply" && b.nodes[0].name === "succ") {
+            if (a.name !== "0" && NatLiteral.is(a) && b.type === "apply" && isGlobal(b.nodes[0], "succ")) {
                 return this.equal(wrapVar(String(BigInt(a.name) - 1n)), b.nodes[1], context);
             }
-            if (this.alwaysSkip.has(a.name) && b.type === "apply") {
+            if (!a.bondVarId && this.alwaysSkip.has(a.name) && b.type === "apply") {
                 const n = this.flattenApplyList(b)[0].name;
                 if (n === "ind_nat" || n === "@ind_nat" || n === "ind_Z" || n === "@ind_Z")
-                    return this.equal(b, this.markBondVars(Core.clone(this.state.sysDefs[a.name]), context), context);
+                    return this.equal(b, this.#instantiateGlobal(this.state.sysDefs[a.name]), context);
             }
         }
         if (b.type === "var") {
@@ -1675,17 +2422,17 @@ export class Core {
             }
             let expand;
             if (!b.bondVarId && (expand = this.state.sysDefs[b.name] || this.state.userDefs[b.name])) {
-                Core.assign(b, this.markBondVars(Core.clone(expand), context));
+                Core.assign(b, this.#instantiateGlobal(expand));
                 return this.equal(a, b, context);
             }
             // number eta-like conversion: n = succ x -> succ (n-1) = succ x
-            if (b.name !== "0" && NatLiteral.is(b) && a.type === "apply" && a.nodes[0].name === "succ") {
+            if (b.name !== "0" && NatLiteral.is(b) && a.type === "apply" && isGlobal(a.nodes[0], "succ")) {
                 return this.equal(wrapVar(String(BigInt(b.name) - 1n)), a.nodes[1], context);
             }
-            if (this.alwaysSkip.has(b.name) && a.type === "apply") {
+            if (!b.bondVarId && this.alwaysSkip.has(b.name) && a.type === "apply") {
                 const n = this.flattenApplyList(a)[0].name;
                 if (n === "ind_nat" || n === "@ind_nat" || n === "ind_Z" || n === "@ind_Z")
-                    return this.equal(a, this.markBondVars(Core.clone(this.state.sysDefs[b.name]), context), context);
+                    return this.equal(a, this.#instantiateGlobal(this.state.sysDefs[b.name]), context);
             }
         }
         // fn eta conversion: Lx:a.b = f  ->  Lx:a.b = Lx:a.f x
@@ -1705,7 +2452,7 @@ export class Core {
             // they are both bond vars, test whether they are equal by alpha/beta conversion
             return this.state.bondVarRel.eq(a.bondVarId, b.bondVarId);
         }
-        if (a?.nodes?.[0]?.nodes?.[0]?.name === "@max" || b?.nodes?.[0]?.nodes?.[0]?.name === "@max") {
+        if (isGlobal(a.nodes?.[0]?.nodes?.[0], "@max") || isGlobal(b.nodes?.[0]?.nodes?.[0], "@max")) {
             this.state.inferTable.defered.push([a, b, context]);
             // console.log("can't determine @max(?,?) === xxx, ignore");
             return true;
@@ -1752,7 +2499,7 @@ export class Core {
             return true;
         if (ast1.type !== ast2.type)
             return false;
-        if (ast1.type === "var" && ast1.bondVarId && ast1.bondVarId !== ast2.bondVarId) {
+        if (ast1.type === "var" && (ast1.bondVarId || ast2.bondVarId) && ast1.bondVarId !== ast2.bondVarId) {
             return false;
         }
         if (ast1.name != ast2.name)
@@ -1769,27 +2516,55 @@ export class Core {
     }
     // count: [position to expand, current position]
     expandDef(ast, context, n, count = [0, 1]) {
+        // Rechecking an expanded term builds a new InferTable. Reserve the
+        // caller's holes, including those introduced by earlier expansions.
+        const reserved = new InferTable(ast);
+        for (const [, type] of context)
+            if (type) reserved.findInferVal(type);
+        let next = 0;
+        const drafts = new Map();
+        const isHole = node => node?.type === "var" && node.name[0] === "?";
+        const rename = (name, body) => {
+            // A missing term (a := _) or a wholly undetermined type is one
+            // draft. Its uses must agree even when the cache accepts each
+            // use separately. Parameters inside a template are per instance.
+            const names = drafts.get(name) ?? new Map();
+            if (isHole(body) || isHole(this.state.defTypes[name]?.[0]))
+                drafts.set(name, names);
+            InferTable.mapInferVal(body, {get(key) {
+                if (!names.has(key)) {
+                    while (reserved.list.has(String(next))) next++;
+                    names.set(key, String(next++));
+                }
+                return names.get(key);
+            }});
+        };
+        return this.#expandDef(ast, context, n, count, rename);
+    }
+    #expandDef(ast, context, n, count, rename) {
         let found = false;
         if (ast.type === "~=" && (n === "eqv" || (typeof n === "object" && n.has("eqv")))) {
             const expr = this.state.sysDefs["eqv"];
             if (count[0] === 0 || Math.abs(count[0]) === count[1]) {
                 Core.assign(ast, wrapApply(Core.clone(expr), ...ast.nodes));
                 count[1]++;
-                this.expandDef(ast.nodes[0].nodes[1], context, n, count);
-                this.expandDef(ast.nodes[1], context, n, count);
+                this.#expandDef(ast.nodes[0].nodes[1], context, n, count, rename);
+                this.#expandDef(ast.nodes[1], context, n, count, rename);
                 return true;
             }
             else {
                 count[1]++;
-                found = this.expandDef(ast.nodes[0].nodes[1], context, n, count) || found;
-                found = this.expandDef(ast.nodes[1], context, n, count) || found;
+                found = this.#expandDef(ast.nodes[0].nodes[1], context, n, count, rename) || found;
+                found = this.#expandDef(ast.nodes[1], context, n, count, rename) || found;
                 return found;
             }
         }
         if (ast.type === "var" && !ast.bondVarId && (ast.name === n || (typeof n === "object" && n.has(ast.name))) && !context.find(e => e[0] === ast.name)) {
             const expr = this.state.sysDefs[ast.name] || this.state.userDefs[ast.name];
             if (count[0] === 0 || Math.abs(count[0]) === count[1]) {
-                Core.assign(ast, this.markBondVars(Core.clone(expr), context));
+                const body = this.#instantiateGlobal(expr);
+                if (!this.state.sysDefs[ast.name]) rename(ast.name, body);
+                Core.assign(ast, body, true);
                 count[1]++;
                 return true;
             }
@@ -1803,15 +2578,15 @@ export class Core {
                 if (ast.type === "P" || ast.type === "L" || ast.type === "W" || ast.type === "S") {
                     context = assignContext([ast.name, ast.nodes[0], 0], context);
                 }
-                found = this.expandDef(ast.nodes[1], context, n, count) || found;
-                found = this.expandDef(ast.nodes[0], context, n, count) || found;
+                found = this.#expandDef(ast.nodes[1], context, n, count, rename) || found;
+                found = this.#expandDef(ast.nodes[0], context, n, count, rename) || found;
             }
             else {
-                found = this.expandDef(ast.nodes[0], context, n, count) || found;
+                found = this.#expandDef(ast.nodes[0], context, n, count, rename) || found;
                 if (ast.type === "P" || ast.type === "L" || ast.type === "W" || ast.type === "S") {
                     context = assignContext([ast.name, ast.nodes[0], 0], context);
                 }
-                found = this.expandDef(ast.nodes[1], context, n, count) || found;
+                found = this.#expandDef(ast.nodes[1], context, n, count, rename) || found;
             }
         }
         return found;
@@ -1822,18 +2597,31 @@ export class Core {
         this.state.bondVarRel = new DisjointSet();
         ast = this.markBondVars(this.desugar(Core.clone(ast), false), []);
         this.state.inferTable = new InferTable(ast); // it must add environment ctxt in infertable
-        if (ast.type === ":") {
-            const context = [];
-            const type = this.check(ast.nodes[0], context, true);
-            const checked = this.check(ast.nodes[1], context, true);
-            const checkedT = this.check(type, context, false);
-            const assertion = this.equal(type, ast.nodes[1], context);
-            ast.checked = ast.nodes[1];
+        beginList(this.state.inferTable);
+        const table = this.state.inferTable;
+        nameCursors.set(table, 0);
+        pendingRelations.set(table,new Set());
+        try {
+            if (ast.type === ":") {
+                this.checkTypeAssertion(ast, []);
+            }
+            else {
+                this.check(ast, [], false);
+            }
         }
-        else {
-            this.check(ast, [], false);
+        catch (error) {
+            nameCursors.delete(table);
+            throw error;
         }
-        this.markAndCheckInferedValue(ast, [], true);
+        finally {
+            pendingRelations.delete(table);
+        }
+        try {
+            this.markAndCheckInferedValue(ast, [], true);
+        }
+        finally {
+            nameCursors.delete(table);
+        }
         if (ast.checked)
             this.reduce(ast.checked, [], true);
         // remained : appear in ast type, not solved
@@ -1885,6 +2673,8 @@ export class Core {
             for (const td of todel)
                 delete this.state.inferTable.rel[td];
         }
+        if (this.state.errormsg.length)
+            throw this.state.errormsg[0].msg;
         this.state.defTypes[name] = [ast.type === ":" ? ast.nodes[1] : ast.checked, this.state.inferTable.clone(), this.state.bondVarRel.clone(), this.state.bondVarId];
         return ast;
     }
@@ -1895,8 +2685,12 @@ export class Core {
         this.state.bondVarId = bondVarId + bondvarIdBase;
         this.increaseBondVarIdsBy(ast, bondvarIdBase);
         // find all non-resolved infer ids
-        const newInfered = Array.from(inferTable.list.keys()).filter(e => !inferTable.solved.has("?" + e));
-        const map = new Map();
+        const dest = this.state.inferTable;
+        const slots = privateLists.get(inferTable), receiving = privateLists.get(dest);
+        const lazy = slots && receiving && nameCursors.has(dest) && dest!==inferTable;
+        const newInfered = lazy ? [] : Array.from(inferTable.list.keys()).filter(e => !inferTable.solved.has("?" + e));
+        const map = lazy ? new Renaming(slots,inferTable.solved,bondvarIdBase) : new Map();
+        if(lazy)receiving.reserve(dest,map,context,map.length);
         const mapInv = new Map();
         // Each insertion takes the first free number. No name is removed during
         // this loop, so all numbers below the one just returned remain occupied.
@@ -1915,25 +2709,27 @@ export class Core {
             map.set(inf, ninf);
             mapInv.set(ninf, inf);
         }
+        // A definition owns its own unknowns. Transfer every occurrence in
+        // an equation and its context to the new namespace, never the source.
         for (const [a, b, ct] of inferTable.defered) {
             const ctxt = Core.cloneContext(ct);
-            const na = Core.clone(a);
-            InferTable.mapInferVal(a, map);
-            const nb = Core.clone(b);
-            InferTable.mapInferVal(b, map);
-            this.increaseBondVarIdsBy(na, bondvarIdBase);
-            this.increaseBondVarIdsBy(nb, bondvarIdBase);
-            // first we remark bondvar id in the context of infer vars
-            for (let i = 0; i < ctxt.length; i++) {
-                if (ctxt[i][1])
-                    this.increaseBondVarIdsBy(ctxt[i][1], bondvarIdBase);
-                ctxt[i][2] += bondvarIdBase;
+            for (const entry of ctxt) {
+                if (entry[1]) {
+                    this.increaseBondVarIdsBy(entry[1], bondvarIdBase);
+                    InferTable.mapInferVal(entry[1], map);
+                }
+                entry[2] += bondvarIdBase;
             }
-            this.state.inferTable.defered.push([na, nb, ctxt]);
+            const na = Core.clone(a), nb = Core.clone(b);
+            for (const side of [na, nb]) {
+                this.increaseBondVarIdsBy(side, bondvarIdBase);
+                InferTable.mapInferVal(side, map);
+            }
+            dest.defered.push([na, nb, ctxt]);
         }
         // map infervalues in list map, then merge environment context
-        for (const [inf, ninf] of map.entries()) {
-            let ct = this.state.inferTable.list.get(ninf);
+        for (const [inf, ninf] of lazy ? [] : map.entries()) {
+            let ct = listOf(dest).get(ninf);
             for (const [n, t, i] of ct) {
                 if (t)
                     InferTable.mapInferVal(t, map);
@@ -1950,7 +2746,7 @@ export class Core {
             const nv = Core.clone(v);
             this.increaseBondVarIdsBy(nv, bondvarIdBase);
             InferTable.mapInferVal(nv, map);
-            this.state.inferTable.rel[k.replace(/^\?[^\:]+(:*)$/, "?" + ninf + "$1")] = nv;
+            setRelation(this.state.inferTable, k.replace(/^\?[^\:]+(:*)$/, "?" + ninf + "$1"), nv);
         }
         // then we merge bondVarRel
         this.state.bondVarRel.merge(bondVarRel, bondvarIdBase);
@@ -1971,7 +2767,7 @@ export class NatLiteral {
     static is(ast) {
         if (!ast)
             return false;
-        return typeof ast === "string" ? ast === "0" || ast.match(/^[1-9][0-9]*$/) : ast.type === "var" && (ast.name === "0" || ast.name.match(/^[1-9][0-9]*$/));
+        return typeof ast === "string" ? ast === "0" || ast.match(/^[1-9][0-9]*$/) : ast.type === "var" && !ast.bondVarId && (ast.name === "0" || ast.name.match(/^[1-9][0-9]*$/));
     }
 }
 class UniverseLevel {

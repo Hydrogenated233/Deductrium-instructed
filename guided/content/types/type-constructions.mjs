@@ -78,7 +78,7 @@ export const typeConstructions = [
     userDefinition(1595,'重复填充列表 fillList','沿长度 n 递归。从 nil 开始，每走一个后继就把同一个 x 添到表头。元素的类型和值都由调用者提供。'),
     userDefinition(1596,'最近放入的元素 lastList','cons x xs 中最近放进去的是外层的 x，直接返回 some x。对 nil 返回 none，Option 的两种标签能区分空表和有结果的表。'),
     userDefinition(1597,'最早放入的元素 firstList','在 cons x xs 中先看 xs 的查询结果。若尾表已有最早的元素，就保留它；若尾表为空，才取 x。后面要从查询结果为 none 推回原表为空。'),
-    userDefinition(1602,'列表长度 lenList','nil 长度为零，每遇到一个 cons 就把尾表长度加一。因为这个递归用不到表头的值，同一个定义适用于任意元素类型。'),
+    userDefinition(1602,'列表长度 lenList','nil 长度为零，每遇到一个 cons 就把尾表长度加一。递归时用不到表头的值。只要 a 属于 U，就能用同一个定义计算 List a 的长度。'),
     userDefinition(1603,'自然数表的总和 sumList','空表返回零，遇到 cons 就把表头与尾表的和相加。接着可以证明反转列表或删去零都保持这个总和。'),
     userDefinition(1608,'列表映射 mapList','给出 f:a→b，把每个表头 x 换成 f x，并把同一操作递归用于尾表。用 sumList 映射一张由多张小表组成的表，可以检验元素类型是否一起变了。'),
     userDefinition(1614,'统计列表中的零 count_0','逐个查看自然数表的表头。遇到零就给尾表的计数加一，遇到后继则沿用尾表的计数。'),

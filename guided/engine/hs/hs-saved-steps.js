@@ -70,7 +70,7 @@ export function showSavedSteps(gui,name,host){
     }
     function failed(reason){
         stop();
-        status.textContent='用旧版规则重放这条记录时遇到了问题。'+reason;
+        status.textContent='这条记录未能通过工作台复核。'+reason;
     }
     evaluate.onclick=()=>{
         try{

@@ -119,8 +119,11 @@ function generate(q,packs,steps){
 
 const onlyFlag=process.argv.indexOf('--only');
 const selected=onlyFlag<0?null:new Set(process.argv.slice(onlyFlag+1).filter(n=>/^\d+$/.test(n)).map(Number));
-const building=q=>!selected||selected.has(q.sourceLine);
-const output=selected?await read('../../guided/content/classic-walkthroughs.json'):{};
+const building=q=>q.sourceLine<2785&&(!selected||selected.has(q.sourceLine));
+// Number theory has a dedicated compiler. Keep its previously checked entries
+// when rebuilding the independent logic and set-theory worksheets.
+const publishedBook=await read('../../guided/content/classic-walkthroughs.json');
+const output=selected?publishedBook:Object.fromEntries(Object.entries(publishedBook).filter(([n])=>Number(n)>=2785));
 function prerequisiteSheets(names){
     const prerequisites=[];
     for(const [alias,value] of Object.entries(names||{})){

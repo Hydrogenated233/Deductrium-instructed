@@ -342,15 +342,43 @@ try{
   const numberGlobal=JSON.parse(numberFixture[0]);
   const numberRewards=JSON.parse(await readFile(path.join(root,'guided/data/rewards.json'),'utf8'));
   const embedding=numberRewards.find(reward=>reward.id==='dQ2R');
-  numberGlobal[0].push('Z299','dR',embedding.hash,'dCauchy2R','dQ/','Cauchy2R@R');
+  numberGlobal[0].push('Z299','dZ+','dZop','dR',embedding.hash,'dCauchy2R','dQ/','Cauchy2R@R');
   numberFixture[0]=JSON.stringify(numberGlobal);
   await importText(numberCodec.serializeStr(numberFixture.join('-(=)-')));
   const recovered=JSON.parse(await exportText(true));
   const restoredRules=JSON.parse(recovered.engine.current.fs).at(-2);
-  for(const name of ['ddkCut','dR','dQ2R','dCauchy2R','dQ/'])assert.equal(restoredRules.filter(rule=>rule===name).length,1,name);
+  for(const name of ['dZ-','.Pr1','.Pr2','ddkCut','dR','dR<=','dQ2R','dRising','dCauchy2R','dQ/'])assert.equal(restoredRules.filter(rule=>rule===name).length,1,name);
+  const packed=recovered.engine.current.hsTable.reconciledPacks;
+  for(const id of ['dZ+','dZop','dR','dCauchy2R'])assert(packed.includes(id),id);
+  await importText(JSON.stringify(recovered));
+  const again=JSON.parse(await exportText(true));
+  assert.deepEqual(JSON.parse(again.engine.current.fs).at(-2),restoredRules);
+  assert.equal(again.engine.current.global[1],recovered.engine.current.global[1]);
   assert(recovered.book.historical.includes(catalog.find(question=>question.sourceLine===763).id));
   assert(!recovered.book.passed.includes(catalog.find(question=>question.sourceLine===763).id));
   for(const title of ['乘乘除除(Q)','完完备备(R)'])assert(recovered.engine.current.global[0].includes('[ach]'+title));
+  {
+    // Reconstruct the three replacements from genuine gate keys and lifetime
+    // income. A compatibility export must not masquerade as map exploration.
+    const courseFlags=['构造自然数集 ω','ω 与 ω∪{ω} 等势','临界质量（累计获得 450 g 推理素）'];
+    const oldFlags=['ω^ω','ω^ω^ω^ω','临界质量（累计获50.1kg推理素）'];
+    const achievementFixture=numberCodec.deserializeStr(smallLegacy).split('-(=)-');
+    const globalState=JSON.parse(achievementFixture[0]);
+    globalState[0].push(...[1711,649].map(line=>catalog.find(q=>q.sourceLine===line).hash));
+    globalState[1]=449e6;globalState[2]=1e6;
+    achievementFixture[0]=JSON.stringify(globalState);
+    await importText(numberCodec.serializeStr(achievementFixture.join('-(=)-')));
+    await page.locator('#progress').getByRole('button',{name:'成就',exact:true}).click();
+    for(const name of courseFlags)assert.equal(await page.locator('#achievement-progress .achievement-cell[data-state="earned"]').filter({hasText:name}).count(),1);
+    await page.locator('#progress').getByRole('button',{name:'章节进度',exact:true}).click();
+    const compatible=await exportText(false);
+    const returned=JSON.parse(numberCodec.deserializeStr(compatible).split('-(=)-')[0]);
+    for(const name of [...courseFlags,...oldFlags])assert(!returned[0].includes('[ach]'+name));
+    assert.deepEqual(returned.slice(1,3),globalState.slice(1,3));
+    await importText(compatible);
+    const throughLegacy=JSON.parse(await exportText(true)).engine.current.global[0];
+    for(const name of courseFlags)assert(throughLegacy.includes('[ach]'+name));
+  }
   const longQuestion=catalog.find(q=>q.sourceLine===1044);
   const definitionFixture=structuredClone(afterProof);
   Object.assign(definitionFixture.book,{section:'tt-nat',question:longQuestion.id,layer:'tt',preview:true});

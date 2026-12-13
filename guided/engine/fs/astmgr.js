@@ -4,7 +4,9 @@ export class ASTMgr {
             type: ast.type, name: ast.name
         };
         if (ast.nodes) {
-            newast.nodes = ast.nodes.map(p => this.clone(p));
+            newast.nodes = ast.nodes.length === 2 && ast.nodes[0] && ast.nodes[1]
+                ? [this.clone(ast.nodes[0]), this.clone(ast.nodes[1])]
+                : ast.nodes.map(p => this.clone(p));
         }
         return newast;
     }
@@ -37,7 +39,7 @@ export class ASTMgr {
             varNames.add(ast.name);
         if (ast.nodes)
             for (const n of ast.nodes) {
-                this.getVarNames(n, varNames, reg).forEach(v => varNames.add(v));
+                this.getVarNames(n, varNames, reg);
             }
         return varNames;
     }
@@ -79,10 +81,37 @@ export class ASTMgr {
                 this.finishReplace(n);
         }
     }
-    replaceByMatchTable(ast, matchResult) {
-        for (const [varname, matchedAst] of Object.entries(matchResult)) {
-            this.replace(ast, { type: "replvar", name: varname }, matchedAst, true);
+    // Build a fresh instance directly. Insertions are independent copies:
+    // expand() may later change one occurrence without changing the others.
+    instantiate(ast, table) {
+        if (ast.type === "replvar" && !ast.nodes && Object.prototype.propertyIsEnumerable.call(table, ast.name)) {
+            const copy = this.clone(table[ast.name]);
+            // Keep the same own properties as assign(), even for leaves.
+            copy.nodes ??= undefined;
+            return copy;
         }
-        this.finishReplace(ast);
+        if (ast.type.startsWith("$")) {
+            const copy = this.clone(ast);
+            this.finishReplace(copy);
+            return copy;
+        }
+        const copy = { type: ast.type, name: ast.name };
+        if (ast.nodes)
+            copy.nodes = ast.nodes.map(node => this.instantiate(node, table));
+        return copy;
+    }
+    replaceByMatchTable(ast, matchResult, seen = new WeakSet()) {
+        // A shared node may already contain the result of this substitution.
+        if (seen.has(ast))
+            return;
+        seen.add(ast);
+        if (ast.type === "replvar" && !ast.nodes && Object.prototype.propertyIsEnumerable.call(matchResult, ast.name)) {
+            this.assign(ast, matchResult[ast.name]);
+        } else if (ast.type.startsWith("$")) {
+            this.finishReplace(ast);
+        } else if (ast.nodes) {
+            for (const child of ast.nodes)
+                this.replaceByMatchTable(child, matchResult, seen);
+        }
     }
 }

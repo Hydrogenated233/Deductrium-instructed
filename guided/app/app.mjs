@@ -1,7 +1,7 @@
 import {sections as fsSections,lessonFor as fsLesson} from '../content/logic/fs.mjs';
 import {sections as ttSections,lessonFor as ttLesson} from '../content/types/tt.mjs';
 import {chapters,chapterIntros,kindLabel,newBook,buildLibrary} from '../course/library.mjs';
-import {loadBook,storeBook} from './storage.mjs';
+import {loadBook,storeBook,saveOnExit} from './storage.mjs';
 import {figure} from './figures.mjs';
 import {mathReference,terminology} from '../content/reference/math-reference.mjs';
 import {extraReference} from '../content/reference/reference-extra.mjs';
@@ -50,9 +50,14 @@ function focusDesk(value){
   $('focus-desk').textContent=value?'显示书页':'收起书页';
 }
 function showSheet(id){
+  const hintChanged=(activeSheet==='hint-sheet')!==(id==='hint-sheet');
   if(!activeSheet)sheetOpener=document.activeElement;
   for(const sheet of document.querySelectorAll('.side-sheet'))sheet.hidden=sheet.id!==id;
   activeSheet=id;$('book').inert=!!id;
+  if(hintChanged&&current()){
+    hintsState(current()).open=id==='hint-sheet';
+    renderTarget();queueSave();
+  }
   $('open-index').setAttribute('aria-expanded',String(id==='library-dialog'));
   if(id){
     focusDesk(false);mobilePane(false);
@@ -61,9 +66,7 @@ function showSheet(id){
   }
 }
 function closeSheet(restoreFocus=true){
-  const wasHint=activeSheet==='hint-sheet';
   showSheet(null);
-  if(wasHint&&current()){hintsState(current()).open=false;renderTarget();queueSave()}
   if(restoreFocus&&sheetOpener?.isConnected)sheetOpener.focus({preventScroll:true});
   sheetOpener=null;
 }
@@ -128,6 +131,7 @@ function queueSave(immediate=false){
   if(immediate===true)return save();
   timer=setTimeout(save,350);
 }
+const backup=engine=>({format:'deductrium-guided',version:1,book,engine});
 function save(){
   clearTimeout(timer);
   saveQueue=saveQueue.catch(()=>{}).then(async()=>{
@@ -137,13 +141,19 @@ function save(){
       engineDirty=false;
       try{workState=await rpc('snapshot')}catch(e){engineDirty=true;throw e}
     }
-    await storeBook({format:'deductrium-guided',version:1,book,engine:workState});
+    await storeBook(backup(workState));
     if(rev===changes)$('sync').textContent='已保存到本机';
     return true;
   }).catch(e=>{$('sync').textContent='本地保存失败';toast('保存失败：'+e.message);return false});
   return saveQueue;
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)save()});
+window.addEventListener('pagehide',event=>{
+  if(!active||event.persisted||working)return;
+  const detail={};
+  $('engine').contentWindow.dispatchEvent(new CustomEvent('guided-exit-snapshot',{detail}));
+  if(detail.state)saveOnExit(backup(detail.state));
+});
 const sec=()=>library.sectionMap.get(book.section), current=()=>library.byId.get(book.question);
 const isOpen=s=>library.isOpen(s,book);
 const statusLabels={verified:'已验证',historical:'已通过（存档）',pending:'未通过'};
@@ -184,6 +194,15 @@ async function busy(task){
   try{return await task()}catch(e){feedback=e.message;renderTarget();toast(e.message)}
   finally{working=false;document.body.removeAttribute('aria-busy')}
 }
+function clearGuideLink(){
+  if(/^#q-\d+$/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+}
+async function resumeQuestionDraft(draft,protect){
+  const result=await rpc('resumeDraft',{draft,protect});
+  if(result?.id&&draft.proof)Object.assign(draft.proof,{id:result.id,name:result.name});
+  delete draft.restoreFailed;
+  return result?.separate?'已在新表恢复本题草稿，原表的修改已保留。':'已恢复本题的证明草稿。';
+}
 async function selectQuestion(id,follow=false,forceLayer=true,pay=false){
   const q=library.byId.get(id);if(!q)return;
   const s=library.sectionMap.get(q.section);if(!isOpen(s)){blocked(s);return}
@@ -192,7 +211,13 @@ async function selectQuestion(id,follow=false,forceLayer=true,pay=false){
     const previous=engineStatus;
     if(changedQuestion&&['hint-sheet','statement-sheet','challenge-sheet'].includes(activeSheet))showSheet(null);
     const wasPreview=book.preview;
-    if(changedQuestion&&current()&&!wasPreview)book.drafts[book.question]=await rpc('draft');
+    // Do not overwrite a draft that could not be replayed with the unrelated
+    // proof that was still on screen. An explicit save may replace it.
+    let outgoing;
+    if(changedQuestion&&current()&&!wasPreview&&!book.drafts[book.question]?.restoreFailed){
+      outgoing=await rpc('draft');
+      book.drafts[book.question]=outgoing;
+    }
     const toll=tollsFor(q).find(tollDue);
     let receipt='';
     let boughtTools=[];
@@ -206,13 +231,21 @@ async function selectQuestion(id,follow=false,forceLayer=true,pay=false){
     }
     const preview=tollsFor(q).some(tollDue)||requiredProofTools(q).some(id=>!canUseTool(id));
     const result=await rpc('select',{id,preview});
+    if(location.hash!=='#q-'+q.sourceLine)clearGuideLink();
     book.preview=preview;
     book.question=id;if(forceLayer)book.layer=(q.kind==='t'||q.kind==='t:=')?'tt':'fs';
     if(!preview)book.recentQuestions=[id,...book.recentQuestions.filter(other=>other!==id)].slice(0,24);
     feedback=receipt+achievementNotice(previous,result);
     if(!preview&&(changedQuestion||wasPreview)&&book.drafts[id]){
-      try{await rpc('resumeDraft',{draft:book.drafts[id]});feedback+='已恢复本题的证明草稿。'}
-      catch(e){feedback+='草稿已保留。工作台提示 '+e.message}
+      try{
+        const draft=book.drafts[id];
+        // An edit on the other workbench, or during a preview, need not
+        // have a corresponding copy in the question we just left.
+        const protectedDraft=outgoing?.zone!==draft.zone ||
+          (draft.proof ? outgoing?.proof?.id!==draft.proof.id : !outgoing||!!outgoing.proof);
+        feedback+=await resumeQuestionDraft(draft,protectedDraft);
+      }
+      catch(e){book.drafts[id].restoreFailed=true;feedback+='草稿已保留。工作台提示 '+e.message}
     }
     if(follow&&sec()?.id!==s.id)readSection(s.id);else renderPage(true);
     await presentLayer(book.layer);
@@ -875,7 +908,9 @@ function renderHints(){
     book.drafts[q.id]=await rpc('draft');queueSave();renderHints();toast('已暂存本题推演。');
   }));
   const resume=button('恢复本题推演',()=>busy(async()=>{
-    await rpc('resumeDraft',{draft:book.drafts[q.id]});engineDirty=true;queueSave();toast('已恢复暂存的推演。');
+    const draft=book.drafts[q.id];
+    const note=await resumeQuestionDraft(draft,!!draft.proof);
+    engineDirty=true;queueSave();toast(note);
   }));resume.disabled=!book.drafts[q.id];
   append(host,saveDraft,resume);
 }
@@ -975,10 +1010,9 @@ function renderTarget(){
     }
   }else submit=book.preview?button('进入本题',()=>selectQuestion(q.id,false),'primary'):button(q.kind==='t:='?'检查定义':'验证证明',()=>busy(check),'primary');
   submit.disabled=!active||!canSubmit;
-  const h=hintsState(q);
   function showHints(){
     if(activeSheet==='hint-sheet'){closeSheet();return}
-    h.open=true;renderTarget();showSheet('hint-sheet');queueSave();
+    showSheet('hint-sheet');
   }
   const hintButton=button(activeSheet==='hint-sheet'?'收起提示':'分步提示',showHints);
   hintButton.title='先看本题的免费设问';
@@ -1156,6 +1190,10 @@ async function presentLayer(layer){
   book.layer=layer;
   document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layer===layer)));
   const progress=layer==='progress';
+  if(progress){
+    if(activeSheet==='hint-sheet')closeSheet(false);
+    hintsState(current()).open=false;
+  }
   $('target').hidden=progress;$('engine-host').hidden=progress;$('progress').hidden=!progress;
   renderHints();if(progress){await rpc('layer',{layer:'fs'});engineStatus=await rpc('status');renderProgress()}else await rpc('layer',{layer});queueSave();
 }
@@ -1250,7 +1288,7 @@ async function openQuestionHints(q){
   closeSheet(false);
   await selectQuestion(q.id,true);
   if(current()?.id!==q.id)return;
-  hintsState(q).open=true;renderTarget();showSheet('hint-sheet');queueSave();
+  showSheet('hint-sheet');
 }
 function goToQuestionIfDesktop(q){
   if(smallScreen.matches||activeSheet)return;
@@ -1373,11 +1411,17 @@ function restoreLocation(){
   if(!library.sectionMap.has(book.section)||!isOpen(sec()))book.section=q.section;
   if(!['progress','fs','tt'].includes(book.layer))book.layer=q.kind.startsWith('t')?'tt':'fs';
 }
+let importVersion=0;
+function clearImport(){
+  staged=null;clear('import-preview').hidden=true;$('save-result').textContent='';
+  return ++importVersion;
+}
 function stageImport(text,name){
+  clearImport();
   try{
-    text=text.replace(/^\uFEFF/,'').trim();if(!text)throw Error('存档内容为空');
+    text=text.replace(/^\uFEFF/,'');if(!text.trim())throw Error('存档内容为空');
     let data=null;
-    if(text.startsWith('{')){
+    if(text.trimStart().startsWith('{')){
       try{data=JSON.parse(text)}catch{ /* 原版打乱的文本也可能以左花括号开头。 */ }
       if(data){if(data.format!=='deductrium-guided'||data.version!==1||!data.engine)throw Error('无法识别这份工作区备份的格式');data.book=cleanBook(data.book)}
     }
@@ -1388,8 +1432,11 @@ function stageImport(text,name){
   }catch(e){staged=null;$('import-preview').hidden=true;$('save-result').textContent=e.message}
 }
 async function importStaged(){
-  if(!staged)return;await save();
-  const {data,text}=staged, next=data?data.book:newBook();
+  const candidate=staged;
+  if(!candidate)return;
+  if(!await save()){$('save-result').textContent='未载入。请先导出当前进度，再刷新页面。';return}
+  if(candidate!==staged)return;
+  const {data,text}=candidate, next=data?data.book:newBook();
   $('save-result').textContent='正在校验和恢复存档…';
   let status;
   try{status=data?await rpc('restore',{state:data.engine}):await rpc('import',{code:text})}
@@ -1401,15 +1448,17 @@ async function importStaged(){
     next.layer='progress';next.preview=true;
   }
   if(activeSheet)closeSheet(false);
+  clearGuideLink();
   book=next;recentTools=[];onlyMissing=false;indexScope=null;restoreLocation();feedback='存档已载入。';workState=await rpc('snapshot');
   applyReaderWidth(book.readerWidth);
   engineStatus=await rpc('select',{id:book.question,preview:true});await presentLayer(book.layer);renderPage();renderTarget();$('book').scrollTop=book.positions[book.section]||0;
+  if(hintsState(current()).open)showSheet('hint-sheet');
   staged=null;$('import-preview').hidden=true;$('import-file').value='';$('import-text').value='';
   $('save-dialog').close();toast('存档已载入。');engineDirty=true;queueSave();
 }
 async function download(full){
   notePosition();
-  const {text,note}=full?{text:JSON.stringify({format:'deductrium-guided',version:1,book,engine:await rpc('snapshot')})}:await rpc('exportDetails');
+  const {text,note}=full?{text:JSON.stringify(backup(await rpc('snapshot')))}:await rpc('exportDetails');
   const blob=new Blob([text],{type:full?'application/json;charset=utf-8':'text/plain;charset=utf-8'});
   const url=URL.createObjectURL(blob),a=make('a');a.href=url;a.download='deductrium-'+(full?'guided-':'original-')+new Date().toISOString().slice(0,10)+(full?'.json':'.txt');
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);$('save-result').textContent='已生成下载文件。'+(note||'');
@@ -1430,13 +1479,16 @@ async function init(){
   let saved;try{saved=await loadBook()}catch(e){toast('无法打开本地进度库，可用文件备份。')}
   if(saved){book=cleanBook(saved.book);workState=saved.engine}
   applyReaderWidth(book.readerWidth);
-  restoreLocation();renderPage();renderTarget();$('book').scrollTop=book.positions[book.section]||0;
+  // Restore the actual balance, purchased gates and tools before building
+  // any exercise actions. A paid exercise can be the first page on reload.
+  restoreLocation();
   $('engine').src='workbench.html';await waitReady;
   if(workState)await rpc('restore',{state:workState});
   engineStatus=await rpc('select',{id:book.question,preview:!!workState});active=true;await presentLayer(book.layer);
+  renderPage();renderTarget();$('book').scrollTop=book.positions[book.section]||0;
   if(!workState)introduce(engineStatus.newTools||[],engineStatus);
   if(workState&&hintsState(current()).open&&book.layer!=='progress')showSheet('hint-sheet');
-  renderPage(true);renderTarget();engineDirty=true;queueSave();
+  engineDirty=true;queueSave();
   async function followGuide(){
     const line=/^#q-(\d+)$/.exec(location.hash);
     const q=line&&byLine.get(Number(line[1]));
@@ -1486,13 +1538,23 @@ $('open-save').onclick=()=>showDialog('save-dialog');
 document.querySelectorAll('dialog .close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}));
 $('bookmark').onclick=()=>{const id=book.section;if(book.bookmarks.includes(id))book.bookmarks=book.bookmarks.filter(x=>x!==id);else book.bookmarks.push(id);renderPage(true);queueSave()};
-document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>busy(()=>presentLayer(b.dataset.layer)));
+document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>busy(()=>{clearGuideLink();return presentLayer(b.dataset.layer)}));
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));
 $('search').oninput=()=>{searchLimit=40;renderIndex()};
 $('tool-search').oninput=renderTools;
 for(const filter of $('tool-categories').children)filter.onclick=()=>selectReferenceCategory(filter.dataset.category);
 $('book').addEventListener('scroll',()=>{if(active){notePosition();queueSave()}},{passive:true});
-$('import-file').onchange=async e=>{const file=e.target.files[0];if(file)stageImport(await file.text(),file.name)};
+$('import-file').onchange=async e=>{
+  const file=e.target.files[0],version=clearImport();
+  if(!file)return;
+  e.target.value='';
+  try{
+    const text=await file.text();
+    if(version===importVersion)stageImport(text,file.name);
+  }catch{if(version===importVersion)$('save-result').textContent='文件读取失败，请重新选择存档。'}
+};
+$('import-text').oninput=clearImport;
+$('save-dialog').addEventListener('close',clearImport);
 $('import-paste').onclick=()=>stageImport($('import-text').value);
 $('export-full').onclick=()=>busy(()=>download(true));$('export-old').onclick=()=>busy(()=>download(false));
 init().catch(e=>{const page=clear('page');append(page,make('h1','未能打开研习手册'),make('p',e.message),make('p','请使用项目的启动脚本打开本地网页。'));console.error(e)});

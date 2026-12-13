@@ -44,10 +44,17 @@ export async function checkBookScroll(browser, base) {
       await page.locator('#hint-sheet .close').click();
       if (viewport.width <= 740) await page.locator('#mobile-pane').click();
       await page.locator('[data-layer=progress]').click();
+      // Each navigation restores the last selected progress tab. Exercise
+      // both panels explicitly, also checking which one was restored.
+      const chapters=page.getByRole('button',{name:'章节进度',exact:true});
+      await chapters.waitFor();
+      assert.equal(await chapters.getAttribute('aria-pressed'),String(viewport.width===1280));
+      await chapters.click();
       await checkEnd('#progress', '#chapter-progress > button');
       await page.getByRole('button', {name:'成就', exact:true}).click();
       await checkEnd('#progress', '.achievement-cell');
       await page.locator('[data-layer=fs]').click();
+      await page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
     }
   } finally {
     await page.close();

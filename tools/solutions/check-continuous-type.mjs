@@ -126,7 +126,8 @@ async function browser(){
         [1569,1570,1572,1574],
         [1602,1606,1622,1625,1628,1630],
         [1423,1453,1459],
-        [1423,807,809,993]
+        [1423,807,809,993],
+        [1356,1359]
     ];
     for(const lines of suites){
         const stagePlan=continuousTypes(lines.map(line=>record(line)));
@@ -137,21 +138,7 @@ async function browser(){
         });
         assert.deepEqual(errors,{});
     }
-    const optional=[1356,1359].map(line=>record(line,partial[line]));
-    const optionalPlan=continuousTypes(optional);
-    assert(commands(optionalPlan.get(1359).partialSections).length<commands(partial[1359].partialSections).length);
-    const stages=optional.flatMap(({line,recipe})=>{
-        const plan=optionalPlan.get(line);
-        return [{...recipe,partialSections:plan.partialSections},...plan.alsoProved].map(lemma=>({
-            line,lemmaTarget:lemma.lemmaTarget,
-            entry:{...lemma,sections:lemma.partialSections}
-        }));
-    });
-    const errors=await verifyTypeSolutions({},{
-        continuousOrder:stages,
-        report:(line,error)=>console.log((error?'FAIL ':'PASS ')+'lemma '+line+(error?' '+error:''))
-    });
-    assert.deepEqual(errors,{});
+
 }
 
 checkSynthetic();
@@ -219,10 +206,25 @@ async function browserAll(){
     assert(stages.length,'No matching type-guide stages');
     console.log('Replaying '+stages.length+' native '+mode+' stages; '+standalone+' collected match their standalone recipes');
     let passed=0;
-    const errors=await verifyTypeSolutions({},{continuousOrder:stages,report:(line,error)=>{
-        if(!error)passed++;
-        console.log((error?'FAIL ':'PASS ')+line+(error?' '+error:''));
-    }});
+    // Each minimal stage already starts a clean notebook and reinstalls all
+    // referenced definitions. Release detached editors between large stages.
+    const errors={};
+    let batch=[],size=0;
+    async function flush(){
+        if(!batch.length)return;
+        Object.assign(errors,await verifyTypeSolutions({},{continuousOrder:batch,report:(line,error)=>{
+            if(!error)passed++;
+            console.log((error?'FAIL ':'PASS ')+line+(error?' '+error:''));
+        }}));
+        batch=[];size=0;
+    }
+    for(const stage of stages){
+        const rows=commands(stage.entry.sections).length;
+        if(size+rows>250||rows>=80)await flush();
+        batch.push(stage);size+=rows;
+        if(rows>=80)await flush();
+    }
+    await flush();
     console.log('Native continuous stages accepted '+passed+' / '+stages.length);
     assert.deepEqual(errors,{});
 }

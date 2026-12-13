@@ -48,7 +48,7 @@ const definitionStatements = {
     1602: [
         '请定义一个函数 lenList : Pa:U,Pl:List a,nat，输出列表中的元素个数',
         '如 lenList False nil === 0',
-        'lenList U (cons nat (cons True nil)) === 2'
+        'lenList Bool (cons 1b (cons 0b nil)) === 2'
     ],
     1603: [
         '请定义一个函数 sumList : (List nat)->nat，对列表的所有元素求和',

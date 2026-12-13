@@ -26,7 +26,7 @@ const sectionEntrances=[
   ['sets-int',[567],[564]], ['sets-omega',[663],[515]], ['sets-infinite',[559],[609]], ['sets-experiment',[443]],
   ['arith-rec',[403],[393]], ['arith-ind',[707]], ['arith-order',[728]], ['arith-prime',[733],[739]],
   ['arith-signed',[581,575],[575,707]], ['arith-experiment',[728]],
-  ['arith-fractions',[763]], ['arith-cuts',[2810]], ['arith-limits',[2816]],
+  ['arith-fractions',[763]], ['arith-cuts',[2810]], ['arith-limits',[2810]],
   ['tt-values',[37]], ['tt-functions',[811]], ['tt-connectives',[907],[826]],
   ['tt-elimination',[875],[826]], ['tt-equality',[857],[826]],
   ['tt-nat',[1008],[826]], ['tt-even',[1039],[1030]], ['tt-algebra',[1026],[1059]],

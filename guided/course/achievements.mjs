@@ -1,5 +1,23 @@
-import {achievementRows,nativeAchievements} from '../data/economy-map.mjs';
-export {achievementRows};
+import {achievementRows as nativeRows,nativeAchievements} from '../data/economy-map.mjs';
+
+// The three course-specific cells retain their original positions. An old
+// award counts once, without claiming that the corresponding proof was done.
+const omega='构造自然数集 ω';
+const countable='ω 与 ω∪{ω} 等势';
+export const criticalMass=450e6; // µg
+const critical='临界质量（累计获得 '+criticalMass/1e6+' g 推理素）';
+const replacements=new Map([
+    ['ω^ω',omega],['ω^ω^ω^ω',countable],['临界质量（累计获50.1kg推理素）',critical]
+]);
+const previous=new Map([...replacements].map(([old,name])=>[name,old]));
+const proofAwards=new Map([[1711,omega],[649,countable]]);
+export const achievementRows=nativeRows.map(row=>row.map(name=>replacements.get(name)??name));
+
+// The legacy game can reconstruct only its own awards. The guided workbench
+// can recover all three from passed gates and total income on the next import.
+export function legacyAchievementEntries(entries){
+    return entries.filter(flag=>!flag.startsWith('[ach]')||!previous.has(flag.slice(5)));
+}
 
 // The map awards an S² achievement for which the original wall has no cell.
 const wall = new Set(achievementRows.flat());
@@ -7,22 +25,26 @@ export const unlistedAchievements = [...new Set(Object.values(nativeAchievements
 const known = new Set([...wall,...unlistedAchievements]);
 const milestones = [
     [40,'素食主义者（累计获40µg推理素）'], [1000,'加大剂量（累计获1mg推理素）'],
-    [1e6,'致死剂量（累计获1g推理素）'], [50.1e9,'临界质量（累计获50.1kg推理素）'],
+    [1e6,'致死剂量（累计获1g推理素）'], [criticalMass,critical],
 ];
 const axioms = ['aUnion','aPair','aInf','aPow','aSep','aExt','aRepl','aReg','aChoice'];
 
 export function earnedAchievements(entries) {
     const earned = new Set();
     for (const entry of entries) {
-        if (entry.startsWith('[ach]') && known.has(entry.slice(5))) earned.add(entry.slice(5));
+        if (!entry.startsWith('[ach]')) continue;
+        const key=entry.slice(5),name=replacements.get(key)??key;
+        if (known.has(name)) earned.add(name);
     }
     return [...earned];
 }
 function award(entries,name) {
+    if (previous.has(name) && entries.includes('[ach]'+previous.get(name))) return;
     const flag = '[ach]'+name;
     if (!entries.includes(flag)) entries.push(flag);
 }
-export function recordAchievement(entries,id) {
+export function recordAchievement(entries,id,proofLine) {
+    if (proofAwards.has(proofLine)) award(entries,proofAwards.get(proofLine));
     if (Object.hasOwn(nativeAchievements,id)) award(entries,nativeAchievements[id]);
 }
 export function recordZFC(entries,hasAxiom) {
@@ -43,7 +65,7 @@ export function recoverAchievements(global,tasks,rewards) {
         const reward=rewards.get(flag);
         if(reward) tools.add(reward.id);
         const tile=reward||tasks.get(flag);
-        if(tile) recordAchievement(entries,tile.id);
+        if(tile) recordAchievement(entries,tile.id,reward?undefined:tile.sourceLine);
     }
     recordZFC(entries,id=>tools.has(id));
     const total=global[1]+global[2];

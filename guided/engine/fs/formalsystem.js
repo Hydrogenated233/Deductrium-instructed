@@ -5,7 +5,6 @@ import { ASTParser } from "./astparser.js";
 import { TR } from "../lang.js";
 import { ConstrainSolver, RuleParser } from "./metarule.js";
 const astmgr = new ASTMgr;
-const assert = new AssertionSystem;
 const parser = new ASTParser;
 const ruleparser = new RuleParser();
 export class FormalSystem {
@@ -20,18 +19,16 @@ export class FormalSystem {
     // replacedLocalNameRule: RegExp = /^&/g;
     // ignoreNfNameRule: RegExp = /^(&|#)/g;
     // fnParamNames = (n: number) => "#" + n;
-    consts = new Set();
-    fns = new Set();
-    verbs = new Set();
+    // Each formal system owns its language. Creating a
+    // second system must never rebind the first one's variable checks.
+    assert = new AssertionSystem(this.deductions);
+    consts = this.assert.consts;
+    fns = this.assert.fns;
+    verbs = this.assert.verbs;
     propositions = [];
     checkingBinders = new Set();
-    assert = assert;
-    constructor() {
-        this.assert.fns = this.fns;
-        this.assert.verbs = this.verbs;
-        this.assert.consts = this.consts;
-    }
     ast2deduction(ast) {
+        const {assert} = this;
         assert.checkGrammer(ast, "d");
         const [conditions, conclusions] = ast.nodes;
         const varLists = {};
@@ -104,6 +101,26 @@ export class FormalSystem {
         for (const [n, p] of this.propositions.entries()) {
             if (this.getdependency(name, p.from?.deductionIdx)) {
                 throw TR("无法删除规则 ") + name + TR("，请先删除对其有依赖的定理 p") + n;
+            }
+        }
+        // A definition can depend on a symbol without invoking its rule.
+        // Removing the declaration would turn a constant into a free variable.
+        const symbols = { dc: this.consts, df: this.fns, dv: this.verbs }[name.slice(0, 2)];
+        const symbol = name.slice(2);
+        if (symbols?.has(symbol)) {
+            // Older workspaces may declare both foo and foo(x). Only the
+            // bare term uses dcfoo, only the application uses dffoo/dvfoo.
+            const type = symbols === this.consts ? "replvar" : "fn";
+            const uses = ast => ast && ((ast.type === type && ast.name === symbol) || ast.nodes?.some(uses));
+            const inStep = step => step?.replaceValues?.some(uses);
+            for (const [id, rule] of Object.entries(this.deductions)) {
+                if (id === name || composedDs.includes(id)) continue;
+                if (uses(rule.value) || rule.steps?.some(inStep))
+                    throw TR("无法删除规则 ") + name + TR("，请先删除对其有依赖的规则 ") + id;
+            }
+            for (const [i, row] of this.propositions.entries()) {
+                if (uses(row.value) || inStep(row.from))
+                    throw TR("无法删除规则 ") + name + TR("，请先删除对其有依赖的定理 p") + i;
             }
         }
         if (name.startsWith("dc")) {
@@ -227,6 +244,7 @@ export class FormalSystem {
         return false;
     }
     addHypothese(m, expandMode) {
+        const {assert} = this;
         m = astmgr.clone(m);
         const astAssertions = {};
         assert.match(m, null, /^\$/, false, null, null, astAssertions, []);
@@ -438,47 +456,63 @@ export class FormalSystem {
         else
             this.propositions.splice(dst, 0, moved);
     }
+    // Only new declarations share this check. The built-in language and
+    // saved signatures can still contain overloaded symbols such as Z and Q.
+    isDeclaredSymbol(name) {
+        return this.assert.isConst(name) || this.fns.has(name) || this.verbs.has(name);
+    }
     isNameCanBeNewConst(name) {
-        if (assert.isConst(name))
+        if (this.isDeclaredSymbol(name))
             return `"${name}" ` + TR(`已有定义，无法重复定义`);
         this.consts.add(name);
-        for (const [idx, d] of Object.entries(this.deductions)) {
-            try {
-                assert.checkGrammer(d.value, "d");
-                assert.getReplVarsType(d.conclusion, {}, false);
-            }
-            catch (e) {
-                this.consts.delete(name);
-                return TR(`定义符号失败：`) + ` ${idx} : ` + e;
-            }
+        try {
+            this.isNameCanBeNewFnOrVerb(name);
+            return true;
         }
-        for (const [idx, p] of this.propositions.entries()) {
-            try {
-                assert.checkGrammer(p.value, "p");
-                assert.getReplVarsType(p.value, {}, false);
-            }
-            catch (e) {
-                this.consts.delete(name);
-                return TR(`定义符号失败：`) + ` p${idx} : ` + e;
-            }
+        catch (error) {
+            return error;
         }
-        this.consts.delete(name);
-        return true;
+        finally {
+            this.consts.delete(name);
+        }
     }
-    isNameCanBeNewFnOrVerb() {
+    // Re-evaluate only proof steps whose arguments or premises mention the
+    // new symbol. The surface formula can hide a binder inside a macro.
+    isNameCanBeNewFnOrVerb(symbol = null) {
+        const {assert} = this;
+        const mentions = ast => ast.name === symbol || ast.nodes?.some(mentions);
+        const trial = Object.assign(Object.create(this), {
+            deductions: Object.create(this.deductions), parsedRules: new Set(),
+            checkingBinders: new Set(), propositions: []
+        });
         for (const [idx, d] of Object.entries(this.deductions)) {
             try {
                 assert.checkGrammer(d.value, "d");
                 assert.getReplVarsType(d.conclusion, {}, false);
+                // A fixed argument in a recorded proof need not occur in the
+                // rule's parameters or in its final statement.
+                if (symbol && d.steps?.some(step => step.replaceValues.some(mentions))) {
+                    trial.expandMacroWithDefaultValue(idx);
+                }
             }
             catch (e) {
                 throw TR(`定义符号失败：`) + ` ${idx} : ` + e;
             }
         }
+        trial.propositions = [];
         for (const [idx, p] of this.propositions.entries()) {
             try {
                 assert.checkGrammer(p.value, "p");
                 assert.getReplVarsType(p.value, {}, false);
+                const step = p.from;
+                if (symbol && step && (mentions(p.value) || step.replaceValues.some(mentions) ||
+                    step.conditionIdxs.some(i => mentions(this.propositions[i].value)))) {
+                    const n = trial.deduct(step);
+                    if (!astmgr.equal(trial.propositions[n].value, p.value))
+                        throw TR("重新推导的结论与已有定理不同");
+                } else {
+                    trial.propositions.push(p);
+                }
             }
             catch (e) {
                 throw TR(`定义符号失败：`) + ` p${idx} : ` + e;
@@ -555,12 +589,19 @@ export class FormalSystem {
                 this.getAtomDeductionTokens("", res, token[i]);
         }
     }
+    parsedRules = new Set();
     generateDeduction(name) {
         if (!name)
             return null;
         try {
+            // Remember only round-tripping names. Always resolve the current rule.
+            if (this.parsedRules.has(name) && this.deductions[name])
+                return this.deductions[name];
             const tokens = ruleparser.parse(name);
-            return this.generateDeductionByToken(tokens);
+            const result = this.generateDeductionByToken(tokens);
+            if (result && this.deductions[name] === result && ruleparser.stringify(tokens) === name)
+                this.parsedRules.add(name);
+            return result;
         }
         catch (e) {
             if (e === "null")
@@ -629,9 +670,9 @@ export class FormalSystem {
             b > 1n ?
                 { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + "." + a + op + (b - 1n) } :
                 { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + ":" + isNat(a) + ",<d" + op + "1" },
-            { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + ":" + isNat(a) + (op === "*" ? ":" : ",:") + isNat(b - 1n) + ",<<d" + op + "2" },
+            { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + ":" + isNat(a) + ":" + isNat(b - 1n) + ",<<d" + op + "2" },
             { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + "d" + b },
-            op === "+" ? { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + "d" + (a + b) } : b === 1n ? { conditionIdxs: [], replaceValues: [], deductionIdx: ":" + isNat(a) + ",<.0+" } :
+            op === "+" ? { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + "d" + (a + b) } : b === 1n ? { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + ":" + isNat(a) + ",<.0+" } :
                 { conditionIdxs: [], replaceValues: vars, deductionIdx: vpre + `.${a * (b - 1n)}+${a}` },
             { conditionIdxs: [-4, -3], replaceValues: [{ type: "replvar", name: "0" }], deductionIdx: vpre + "<<a8" },
             op === "+" ? { conditionIdxs: [-2], replaceValues: [], deductionIdx: vpre + ".=s" } : null,
@@ -774,7 +815,7 @@ export class FormalSystem {
         const [_, sym, a, b] = n;
         const num = (sym === "-" ? "-" : "") + a + "." + b;
         const int = a + b;
-        return this.addDeduction(name, parser.parse(`⊢${num} = Q((${(n[1] ?? "+") + (int.replace(/^0*/, "") ?? "0")},+1${"0".repeat(b.length)}))`), "算数符号定义");
+        return this.addDeduction(name, parser.parse(`⊢${num} = Q((${(n[1] ?? "+") + (int.replace(/^0*/, "") || "0")},+1${"0".repeat(b.length)}))`), "算数符号定义");
     }
     generateRLiteralDef(name) {
         let n = name.match(/^dR([\+\-])?([0-9]|[1-9][0-9]+)r?$/) || name.match(/^d([\+\-])?([0-9]|[1-9][0-9]+)r$/);
@@ -782,7 +823,7 @@ export class FormalSystem {
             return name;
         if (n) {
             const num = (n[1] === "-" ? "-" : "") + n[2];
-            return this.addDeduction(name, parser.parse(`⊢${num}r = {x@Q|x<=${num}&~x=${num}}`), "算数符号定义");
+            return this.addDeduction(name, parser.parse(`⊢${num}r = {x@Q|x<=${num}q&~x=${num}q}`), "算数符号定义");
         }
         n = name.match(/^dR?([\+\-])?([0-9]|[1-9][0-9]+)\.([0-9]*)r?$/);
         if (!n)
@@ -792,6 +833,7 @@ export class FormalSystem {
         return this.addDeduction(name, parser.parse(`⊢${num}r = {x@Q|x<=${num}&~x=${num}}`), "算数符号定义");
     }
     deduct(step, inlineMode, partialTest) {
+        const {assert} = this;
         const { conditionIdxs, deductionIdx, replaceValues } = step;
         const deduction = this.generateDeduction(deductionIdx);
         const errorMsg = TR(`规则 `) + deductionIdx + TR(` 推理失败:`);
@@ -800,8 +842,13 @@ export class FormalSystem {
         const { conditions, conclusion, replaceNames, steps, replaceTypes } = deduction;
         // firstly, match condition, get matchtable ( partial initially provided by users)
         let replacedVarTypeTable = {};
-        let matchTable = partialTest ? {} : Object.fromEntries(replaceNames.map((replname, idx) => (assert.getReplVarsType(replaceValues[idx], replacedVarTypeTable, replaceTypes[replname]),
-            [replname, astmgr.clone(replaceValues[idx])])));
+        const needsExpansion = [];
+        let matchTable = partialTest ? {} : Object.fromEntries(replaceNames.map((replname, idx) => {
+            const scan = { system: false };
+            assert.getReplVarsType(replaceValues[idx], replacedVarTypeTable, replaceTypes[replname], {}, scan);
+            needsExpansion[idx] = scan.system;
+            return [replname, replaceValues[idx]];
+        }));
         // assertions in pattern
         let assertions = [];
         let assertionsFrom = [];
@@ -816,7 +863,7 @@ export class FormalSystem {
                 throw errorMsg + TR(`第${conditionIdx + 1}个`) + TR(`条件对应的定理p`) + condPropIdx + TR(`不存在`);
             try {
                 // 
-                assert.match(condProp.value, condition, /^\$/, false, matchTable, replacedVarTypeTable, null, assertions);
+                assert.match(condProp.value, condition, /^\$/, false, matchTable, replacedVarTypeTable, null, assertions, !partialTest);
                 while (assertionsFrom.length < assertions.length)
                     assertionsFrom.push(conditionIdx);
             }
@@ -826,6 +873,10 @@ export class FormalSystem {
             }
         }
         replaceNames.forEach((replname, idx) => {
+            // Partial checks have no prior scan. In a full check, a plain
+            // argument has already passed its role check and has no assertions.
+            if (needsExpansion[idx] === false)
+                return;
             const nast = astmgr.clone(replaceValues[idx]);
             assert.expand(nast, replaceTypes[replname]);
             assert.match(nast, null, /^\$/, replaceTypes[replname], null, null, astAssertions, assertions);
@@ -834,7 +885,14 @@ export class FormalSystem {
             return; // just test, no props to add
         // assertions in condition can spread, i.e. fn(a,nf(a))  => fn(nf(a),nf(a))
         // we spread it over matchTable and pattern assertions
-        for (const astAss of Object.values(astAssertions)) {
+        // Only spreading assertions writes to the matched subtrees. Copy all
+        // bindings separately before the first write, even when two refer to
+        // the same input. Instantiation below always creates its own output.
+        const spread = Object.values(astAssertions);
+        if (spread.length)
+            for (const key of Object.keys(matchTable))
+                matchTable[key] = astmgr.clone(matchTable[key]);
+        for (const astAss of spread) {
             for (const ass of assertions) {
                 astmgr.replace(ass, astAss.nodes[0], astAss);
             }
@@ -844,8 +902,7 @@ export class FormalSystem {
         }
         // then replace replvars in assertions by matchtable, and check them
         for (const [idx, ass] of assertions.entries()) {
-            const cas = astmgr.clone(ass);
-            astmgr.replaceByMatchTable(cas, matchTable);
+            const cas = astmgr.instantiate(ass, matchTable);
             // todo: how to get assert's type
             try {
                 assert.assertUnwrap(cas, replacedVarTypeTable);
@@ -856,9 +913,7 @@ export class FormalSystem {
             }
         }
         // finally replace conclusion
-        let replacedConclusion = astmgr.clone(conclusion);
-        // to prevent #nf inconsist in conclusion, we record replaceVals
-        astmgr.replaceByMatchTable(replacedConclusion, matchTable);
+        const replacedConclusion = astmgr.instantiate(conclusion, matchTable);
         try {
             assert.checkGrammer(replacedConclusion, "p");
             // grammar in conclusion failed
@@ -961,37 +1016,33 @@ export class FormalSystem {
         }, "inline");
     }
     inlineMacroInProp(propositionIdx) {
-        const p = this.propositions[propositionIdx];
-        if (!p.from)
+        const rows = this.propositions;
+        const p = rows[propositionIdx];
+        if (!p?.from)
             throw TR("该定理为假设，无推理步骤可展开");
-        const { deductionIdx, conditionIdxs, replaceValues } = p.from;
-        if (!this.deductions[deductionIdx])
-            this.deductions[deductionIdx] = this.generateDeduction(deductionIdx);
-        if (!this.deductions[deductionIdx].steps)
-            throw TR(`该定理由来自<`) + TR(this.deductions[deductionIdx].from) + TR(`>的原子推理规则得到，无子步骤`);
-        const suivant = [];
-        while (true) {
-            const p1 = this.propositions.pop();
-            if (p1 !== p)
-                suivant.unshift(p1);
-            if (p1 === p) {
-                break;
-            }
-        }
-        const before = this.propositions.length;
-        this.deduct({
-            deductionIdx, conditionIdxs, replaceValues
-        }, "inline");
-        const offset = this.propositions.length - before - 1;
-        while (true) {
-            const p1 = suivant.shift();
-            if (!p1)
-                break;
-            if (!p1.from)
+        const trial = Object.create(this);
+        trial.propositions = rows.slice(0, propositionIdx);
+        const rule = trial.deductions[p.from.deductionIdx] || trial.generateDeduction(p.from.deductionIdx);
+        if (!rule)
+            throw TR("推理规则不存在");
+        if (!rule.steps?.length)
+            throw TR(`该定理由来自<`) + TR(rule.from) + TR(`>的原子推理规则得到，无子步骤`);
+        trial.deduct(p.from, "inline");
+        const next = trial.propositions;
+        // Even a single atomic step can have changed since the macro was recorded.
+        if (next.length <= propositionIdx || !astmgr.equal(next[next.length - 1].value, p.value))
+            throw TR("宏展开后的末行与原结论不一致，已保留原定理表。");
+        const offset = next.length - propositionIdx - 1;
+        for (let i = propositionIdx + 1; i < rows.length; i++) {
+            const row = rows[i], from = row.from;
+            if (!offset || !from) {
+                next.push(row);
                 continue;
-            this.propositions.push(p1);
-            p1.from.conditionIdxs = p1.from.conditionIdxs.map(id => id < propositionIdx ? id : id + offset);
+            }
+            const conditionIdxs = from.conditionIdxs.map(id => id < propositionIdx ? id : id + offset);
+            next.push({ ...row, from: { ...from, conditionIdxs } });
         }
+        this.propositions = next;
     }
     expandMacroWithDefaultValue(deductionIdx, inlineMode = "inline", expandAxiom) {
         const d = this.deductions[deductionIdx] || this.generateDeduction(deductionIdx);
@@ -1164,6 +1215,7 @@ export class FormalSystem {
         }
     }
     metaUniversalTheorem(idx, from) {
+        const {assert} = this;
         if (this.deductions["u" + idx])
             return "u" + idx;
         const d = this.generateDeduction(idx);
@@ -1251,8 +1303,39 @@ export class FormalSystem {
             throw e;
         }
     }
+    definitionBody(input, variables) {
+        const names = new Set();
+        for (const v of variables) {
+            if (v.type !== "replvar" || this.assert.isConst(v.name) || /^[#$]/.test(v.name))
+                throw TR("定义中的参数和见证必须是普通变量");
+            if (names.has(v.name))
+                throw TR("定义中的参数和见证不能重名");
+            names.add(v.name);
+        }
+        const body = astmgr.clone(input);
+        this.assert.checkGrammer(body, "p");
+        this.assert.expand(body, false);
+        if (this._hasRpFn(body) || this.findLocalNamesInAst(body, /^[#$]/).size)
+            throw TR("定义中不能包含未化简的替换、局部变量或替代项");
+        const free = new Set();
+        this.assert.getFreeVars(body, free);
+        if (Array.from(free).some(v => !names.has(v) && !this.assert.isConst(v)))
+            throw TR("表达式不能有自由变量");
+        return body;
+    }
+    substituteWitness(body, witness, term) {
+        const result = astmgr.clone(body);
+        const scopes = this.assert.getSubAstMatchTimesAndReplace(result, witness, term, -1);
+        if (!scopes || !scopes.length)
+            throw TR("定义的见证必须在表达式中自由出现");
+        if (this.assert.checkScopes(scopes, term, -1) !== 1)
+            throw TR("代入后函数参数将被约束，请先更换约束变量名");
+        return result;
+    }
     metaNewConstant(replaceValues, from) {
-        const [constAst, varAst, exprAst] = replaceValues;
+        const {assert} = this;
+        const [constAst, varAst, input] = replaceValues;
+        const exprAst = this.definitionBody(input, [varAst]);
         if (constAst.type !== "replvar")
             throw TR("$$0只能为纯变量名");
         if (constAst.name.match(/[A-Z]/))
@@ -1264,8 +1347,6 @@ export class FormalSystem {
         const constCheckRes = this.isNameCanBeNewConst(constAst.name);
         if (constCheckRes !== true)
             throw TR("匹配条件##newconst($$0)时：") + constCheckRes;
-        if (this.fns.has(constAst.name))
-            throw TR("匹配条件##newconst($$0)时：$$0已有定义");
         const deduction = astmgr.clone(this.metaRules["c"].value.nodes[1].nodes[0].nodes[0]);
         const replTable = {
             "$$0": constAst,
@@ -1275,13 +1356,7 @@ export class FormalSystem {
         astmgr.replaceByMatchTable(deduction, replTable);
         if (assert.nf(constAst.name, exprAst) !== 1)
             throw TR("检测到可能的循环定义");
-        const R = astmgr.clone(exprAst);
-        astmgr.replace(R, varAst, constAst);
-        const freeVars = new Set;
-        assert.getFreeVars(exprAst, freeVars);
-        if (Array.from(freeVars).find(e => e !== varAst.name && !assert.isConst(e))) {
-            throw TR("表达式不能有自由变量");
-        }
+        const R = this.substituteWitness(exprAst, varAst, constAst);
         if (assert.nf(constAst.name, R) !== -1)
             throw TR("定义的常量没在结论中出现");
         astmgr.assign(deduction.nodes[1].nodes[0].nodes[1], R);
@@ -1301,9 +1376,11 @@ export class FormalSystem {
         return d;
     }
     metaNewFunction(replaceValues, from) {
-        const [fnAst, varAst, exprAst, paramAsts] = replaceValues;
+        const {assert} = this;
+        const [fnAst, varAst, input, paramAsts] = replaceValues;
         if (!paramAsts.length)
             throw null;
+        const exprAst = this.definitionBody(input, [varAst, ...paramAsts]);
         if (fnAst.type !== "replvar")
             throw TR("$$0只能为纯变量名");
         if (fnAst.name.match(/[A-Z]/))
@@ -1312,8 +1389,7 @@ export class FormalSystem {
             throw TR("以#开头的函数被系统保留");
         if (fnAst.name.startsWith("$"))
             throw TR("以$开头的函数被系统保留");
-        const fnCheckRes = this.fns.has(fnAst.name) || this.verbs.has(fnAst.name);
-        if (fnCheckRes)
+        if (this.isDeclaredSymbol(fnAst.name))
             throw TR(`匹配条件##newfn($$0)时：$$0已有定义`);
         const deduction = astmgr.clone(this.metaRules["f"].value.nodes[1].nodes[0].nodes[0]);
         const replTable = {
@@ -1322,7 +1398,7 @@ export class FormalSystem {
             "$$3": exprAst
         };
         const circularDetect = (ast) => {
-            if (ast.type === "fn" && ast.name === fnAst.name && ast.nodes?.length === paramAsts.length)
+            if (ast.type === "fn" && ast.name === fnAst.name)
                 return true;
             for (let i = 0; i < ast.nodes?.length; i++) {
                 if (circularDetect(ast.nodes[i]))
@@ -1333,11 +1409,6 @@ export class FormalSystem {
         if (circularDetect(exprAst))
             throw TR("检测到可能的循环定义");
         const wrapVs = (ast) => {
-            const freeVars = new Set;
-            assert.getFreeVars(exprAst, freeVars);
-            if (Array.from(freeVars).find(e => e !== varAst.name && !paramAsts.find(p => p.name === e) && !assert.isConst(e))) {
-                throw TR("表达式不能有自由变量");
-            }
             console.assert(ast.name === "V");
             let first = true;
             for (const p of paramAsts) {
@@ -1355,18 +1426,15 @@ export class FormalSystem {
             }
         };
         astmgr.replaceByMatchTable(deduction, replTable);
-        const R = astmgr.clone(exprAst);
-        if (assert.nf(varAst.name, R) !== -1)
-            throw TR("定义的函数表达式没在结论中出现");
-        astmgr.replace(R, varAst, { type: "fn", name: fnAst.name, nodes: paramAsts });
+        const R = this.substituteWitness(exprAst, varAst, { type: "fn", name: fnAst.name, nodes: paramAsts });
         astmgr.assign(deduction.nodes[1].nodes[0].nodes[1].nodes[1], R);
         wrapVs(deduction.nodes[1].nodes[0].nodes[0]);
         wrapVs(deduction.nodes[1].nodes[0].nodes[1]);
         let d;
         try {
             this.fns.add(fnAst.name);
-            this.isNameCanBeNewFnOrVerb();
             d = this.addDeduction("df" + fnAst.name, deduction, from);
+            this.isNameCanBeNewFnOrVerb(fnAst.name);
             if (this.deductions[d].replaceNames.length)
                 throw TR("不能包含$开头的替代项");
         }
@@ -1379,6 +1447,7 @@ export class FormalSystem {
         return d;
     }
     metaNewVerb(replaceValues, from) {
+        const {assert} = this;
         const [fnAst, inputExprAst, paramAsts] = replaceValues;
         if (!paramAsts.length)
             throw null;
@@ -1390,26 +1459,16 @@ export class FormalSystem {
             throw TR("以#开头的函数被系统保留");
         if (fnAst.name.startsWith("$"))
             throw TR("以$开头的函数被系统保留");
-        const fnCheckRes = this.fns.has(fnAst.name) || this.verbs.has(fnAst.name);
-        if (fnCheckRes)
+        if (this.isDeclaredSymbol(fnAst.name))
             throw TR(`匹配条件##newfn($$0)时：$$0已有定义`);
-        const exprAst = astmgr.clone(inputExprAst);
-        assert.checkGrammer(exprAst, "p");
-        assert.expand(exprAst, false);
-        // A predicate definition must not depend on an undeclared parameter.
-        // Otherwise generalizing that hidden variable changes the definition.
-        const freeVars = new Set;
-        assert.getFreeVars(exprAst, freeVars);
-        if (Array.from(freeVars).some(v => !paramAsts.some(p => p.name === v) && !assert.isConst(v))) {
-            throw TR("表达式不能有自由变量");
-        }
+        const exprAst = this.definitionBody(inputExprAst, paramAsts);
         const deduction = astmgr.clone(this.metaRules["prd"].value.nodes[1].nodes[0].nodes[0]);
         const replTable = {
             "$$0": fnAst,
             "$$2": exprAst
         };
         const circularDetect = (ast) => {
-            if (ast.type === "fn" && ast.name === fnAst.name && ast.nodes?.length === paramAsts.length)
+            if (ast.type === "fn" && ast.name === fnAst.name)
                 return true;
             for (let i = 0; i < ast.nodes?.length; i++) {
                 if (circularDetect(ast.nodes[i]))
@@ -1442,8 +1501,8 @@ export class FormalSystem {
         let d;
         try {
             this.verbs.add(fnAst.name);
-            this.isNameCanBeNewFnOrVerb();
             d = this.addDeduction("dv" + fnAst.name, deduction, from);
+            this.isNameCanBeNewFnOrVerb(fnAst.name);
             if (this.deductions[d].replaceNames.length)
                 throw TR("不能包含$开头的替代项");
         }
@@ -1810,6 +1869,7 @@ export class FormalSystem {
         }
     }
     metaIffTheorem(idx, replaceValues, name, from, allowIFFT_RP) {
+        const {assert} = this;
         const d = this.generateDeduction(idx);
         if (!d)
             throw TR("推理规则不存在");

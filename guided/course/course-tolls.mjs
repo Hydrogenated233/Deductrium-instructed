@@ -24,7 +24,7 @@ export const proofRoutesFromMap = [
 export const courseTolls = [
     toll(2792,'有理数加减与次序',[],['dQop1','dQ<='],{after:[2791],near:[2794,2803]}),
     toll(2797,'有理数乘法',[],['dQ*'],{after:[2796],near:[2804,2807]}),
-    toll(2811,'戴德金分割与实数',[],['dR'],{after:[2810],near:[2816,2819]}),
+    toll(2811,'戴德金分割、实数与次序',[],['dR','dR<='],{after:[2810],near:[2816,2819,2849,2850]}),
     toll(43, '录制推理宏', section('logic-macro'), ['macro']),
     toll(74, '否定公理与逆否推理', section('logic-neg'), ['neg','delgate']),
     toll(198, '命题逻辑自动推理', [], ['delL','mcpt'], {after:[290],near:[287,288,289,290]}),

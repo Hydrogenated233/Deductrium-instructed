@@ -72,7 +72,8 @@ try{
   const restore=tt=>rpc('restore',{state:{...initial,current:{...initial.current,global,layer:'tt',tt:JSON.stringify(tt)}}});
   const notebook=page.frames()[1];
   const rows=frame.locator('#inhabit-list > .wrapper');
-  const settle=()=>frame.locator('#inhabit-list > .wrapper.pending').first().waitFor({state:'detached'});
+  const settle=()=>notebook.waitForFunction(()=>!document.querySelector('#inhabit-list > .wrapper.pending') &&
+    !document.querySelector('#tt-status').textContent.startsWith('正在复核'));
   const statuses=()=>rows.evaluateAll(elements=>elements.map(el=>
     el.classList.contains('error')?'error':el.classList.contains('infering')?'incomplete':'ok'));
   const pendingResult=()=>notebook.waitForFunction(()=>window.replayTest.held.length);
@@ -134,6 +135,7 @@ try{
   await appended.press('Enter');
   await edit(2,'');
   assert.equal(await rows.count(),3);
+  assert.match(await frame.locator('#tt-status').textContent(),/^正在复核/);
   await release();
   await settle();
   assert.deepEqual(await statuses(),['ok','ok','ok']);
@@ -169,8 +171,65 @@ try{
   assert.deepEqual(await statuses(),['ok','ok','ok']);
   assert.deepEqual(await sent(),[validFin,'Fin 0 === False','true : True']);
 
+  const summary=frame.locator('#tt-status'),retryButton=frame.locator('#retry');
+  // A synchronous edit of the last row does not start another worker.
+  await restore(['a := true','a : True']);
+  await settle();
+  await edit(0,'a := 0');
+  await settle();
+  assert.deepEqual(await statuses(),['ok','error']);
+  assert.match(await summary.textContent(),/1 行有误/);
+  assert(await retryButton.isVisible());
+  await edit(1,'a : nat');
+  assert.deepEqual(await statuses(),['ok','ok']);
+  assert.match(await summary.textContent(),/^全部通过。$/);
+  assert(await retryButton.isHidden());
+
+  // Advance only the editor clock during blur. The real checker times out,
+  // then the worker checks the same unmodified definition at the new limit.
+  await frame.locator('#add-btn').click();
+  await appended.fill(validFin);
+  await appended.evaluate(input=>{
+    const now=Date.now;
+    let time=now();
+    try{
+      Date.now=()=>time+=11000;
+      input.blur();
+    }finally{Date.now=now;}
+  });
+  assert(await rows.last().evaluate(row=>row.matches('.error.timed-out')));
+  assert.match(await summary.textContent(),/1 行超时/);
+  assert(await retryButton.isVisible());
+  await frame.locator('#timeSelect').selectOption('60');
+  await retry();
+  assert.deepEqual(await sent(),[validFin]);
+  assert.deepEqual(await statuses(),['ok','ok','ok']);
+  assert.match(await summary.textContent(),/本轮复核 1 行.*全部通过/);
+  assert(await retryButton.isHidden());
+  assert.equal(await frame.locator('#timeSelect').inputValue(),'60');
+  assert.doesNotMatch(await frame.locator('#timeout label').textContent(),/有推断超时/);
+
+  // Removing a suffix in the organizer leaves no later rows to replay.
+  await restore(['true : True','true : False','missing := ?p : False','missing : False']);
+  await settle();
+  assert.match(await summary.textContent(),/1 行有误，2 行待补全/);
+  await frame.getByRole('button',{name:'整理证明',exact:true}).click();
+  const entries=frame.locator('.type-folder-files [role=option]');
+  await entries.nth(1).click();
+  await entries.last().click({modifiers:['Shift']});
+  await summary.evaluate(output=>{
+    window.replayTest.updates=0;
+    new MutationObserver(records=>window.replayTest.updates+=records.length).observe(output,{childList:true});
+  });
+  page.once('dialog',dialog=>dialog.accept());
+  await frame.getByRole('button',{name:'删除所选证明行'}).click();
+  assert.deepEqual(await statuses(),['ok']);
+  assert.equal(await notebook.evaluate(()=>window.replayTest.updates),1);
+  assert.equal(await summary.textContent(),'全部通过。');
+  assert(await retryButton.isHidden());
+
   assert.deepEqual(errors,[]);
-  console.log('Notebook replay passed dependency checks, pending edits, snapshot replacement and selective retries');
+  console.log('Notebook replay passed dependency checks, pending edits, snapshot replacement, direct edits and timeout retries');
 }finally{
   await browser.close();server.close();
 }

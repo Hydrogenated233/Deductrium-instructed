@@ -1,16 +1,18 @@
 // Old clients retain unknown settings when they save. Keep sheets there on a classic round trip.
 const marker='[set]learning-hs2:';
 export function readSavedTable(entries){
-  const value=entries.find(entry=>entry.startsWith(marker));
-  if(!value)return null;
+  const index=entries.findIndex(entry=>entry.startsWith(marker));
+  if(index<0)return null;
+  if(entries.some((entry,i)=>i!==index&&entry.startsWith(marker)))throw Error('推理表存档包含重复记录。');
+  const value=entries[index];
   const bytes=Uint8Array.from(atob(value.slice(marker.length)),c=>c.charCodeAt(0));
   const saved=JSON.parse(new TextDecoder().decode(bytes));
   validateTable(saved);
-  entries.splice(entries.indexOf(value),1);
+  entries.splice(index,1);
   return saved;
 }
 export function writeSavedTable(global,saved){
-  if(!saved?.notebook&&!saved?.classic&&!saved?.labTables)return global;
+  if(!saved?.notebook&&!saved?.classic&&!saved?.labTables&&!saved?.workspaces&&!saved?.metaMacros&&!saved?.legacyTail)return global;
   const bytes=new TextEncoder().encode(JSON.stringify(saved));
   let binary='';
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));

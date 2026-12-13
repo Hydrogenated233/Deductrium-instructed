@@ -141,8 +141,8 @@ try{
     await fin.click();
     assert.match(await page.locator('.cited-definition .step-code').textContent(),/^Fin\s*:=/);
     await page.goto('http://guide.test/guide.html#q-1350');
-    await page.getByText('离题目要求还差什么').waitFor();
-    assert.match(await page.locator('#solution .location').textContent(),/附录/);
+    await page.locator('.return[href="index.html#q-1350"]').waitFor();
+    assert.doesNotMatch(await page.locator('#solution .location').textContent(),/附录/);
     await page.goto('http://guide.test/guide.html#q-1562');
     await page.getByText('探索题的条件').waitFor();
     assert.match(await page.locator('#solution').innerText(),/布尔翻转/);
@@ -219,10 +219,34 @@ try{
     }
     await page.goto('http://guide.test/guide.html#q-2790');
     await page.locator('#solution h1').filter({hasText:'有限小数'}).waitFor();
-    assert.match(await page.locator('#solution').innerText(),/还需完成：展开小数和整数常量/);
-    assert.match(await page.locator('#solution').innerText(),/尚缺完整证明/);
+    assert.match(await page.locator('#solution').innerText(),/千分之三百七十五|0\.375/);
+    assert.doesNotMatch(await page.locator('#solution').innerText(),/尚缺完整证明/);
     await page.goto('http://guide.test/guide.html#q-2836');
     await page.locator('#solution h1').filter({hasText:'非负分割的乘积'}).waitFor();
-    assert.match(await page.locator('#solution').innerText(),/2 是最大元/);
+    assert.match(await page.locator('#solution').innerText(),/非负|0q<=m/);
+    assert.doesNotMatch(await page.locator('#solution').innerText(),/2 是最大元|原式要求恰好写成积/);
+    await page.goto('http://guide.test/guide.html#q-2855');
+    await page.locator('.return[href="index.html#q-2855"]').waitFor();
+    const reading=await page.locator('#solution').innerText();
+    const [download]=await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button',{name:'下载本题分表命令'}).click()
+    ]);
+    assert.equal(download.suggestedFilename(),'Deductrium-2855.txt');
+    const stream=await download.createReadStream();
+    const chunks=[];
+    for await(const chunk of stream)chunks.push(chunk);
+    const plain=Buffer.concat(chunks).toString('utf8');
+    assert.match(reading,/完整证明/);
+    assert.match(plain,/把第 v 项放进同一个区间/);
+    assert.match(plain,/先在笔记中保留以下规则/);
+    assert.match(plain,/表 1　/);
+    assert.match(plain,/m bLimReverse/);
+    const numberUse=page.locator('#solution .notebook a[href*="/def/"]').first();
+    const ref=await numberUse.getAttribute('href');
+    await numberUse.click();
+    assert.equal(new URL(page.url()).hash,ref);
+    await page.locator('#solution .cited-definition').waitFor();
+    assert.equal(await page.locator('#solution .cited-definition pre').textContent(),'m '+decodeURIComponent(ref.split('/def/')[1]));
     console.log('594 项攻略目录、末项与末题正文滚动、教材题目链接、搜索、逐行证明、探索题、移动布局、完整题面和跨工作台主题均通过。');
 }finally{await browser.close();}

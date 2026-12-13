@@ -1,7 +1,9 @@
 import {ASTMgr} from './fs/astmgr.js';
 import {SavesParser} from './fs/savesparser.js';
+import {stageRules,publishRules,replayRow,replayInline,saveOrigins,attachOrigins} from './fs/proof-scope.js';
 
 const codec=new SavesParser(),ast=new ASTMgr();
+const promptText=(tokens,text='')=>[...tokens,text].filter(v=>typeof v==='number'||typeof v==='string'&&v&&v!=='## error').join(' ');
 const newId=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
 const button=(label,click)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=click;return b;};
 
@@ -14,52 +16,242 @@ export class ClassicSheets {
         const book=saved?.classic;
         this.sheets=book?structuredClone(book.sheets):[{id:newId(),name:'推理表 1',rows:[],input:''}];
         this.current=book?.index??0;
+        gui.validateDefinition=(trial,symbol)=>this.validateDefinition(trial,symbol);
         const rows=this.rows();
         if(book&&JSON.stringify(rows)!==JSON.stringify(this.sheets[this.current].rows)){
             this.current=this.sheets.push({id:newId(),name:'导入的推理表',rows,input:''})-1;
         }
-        this.gui.actionInput.value=this.sheets[this.current].input||'';
         this.sheets[this.current].rows=rows;
+        this.restoreShelf(book?.decimals);
+        this.restoreTables();
         this.targets=new Map();
         this.installBatchInput();
         this.render();
     }
+    // The save format records a generated rule by its shelf name. Indexing
+    // a formula for search never installs it in the live proof environment.
+    restoreShelf(decimals=[]){
+        const gui=this.gui,fs=gui.formalSystem;
+        // The native codec omits generated literals. The unqualified decimal
+        // name is ambiguous if the real-number tool was unlocked later.
+        for(const [name,kind] of decimals){
+            if(!/^d[+-]?\d+\.\d*$/.test(name)||!['Q','R'].includes(kind)||!fs.fastmetarules.includes(kind))continue;
+            if(kind==='R')fs.generateRLiteralDef(name);
+            else fs.generateQLiteralDef(name);
+        }
+        // Earlier saves lack that field. Reconstruct literal dependencies
+        // through exactly the same permission checks as a typed command.
+        const used=new Set();
+        for(const d of Object.values(fs.deductions)){
+            if(!d.from.endsWith('*'))continue;
+            for(const step of d.steps??[])used.add(step.deductionIdx);
+        }
+        for(const name of used){
+            if(!name.includes('.'))continue;
+            const atoms=[];
+            try{fs.getAtomDeductionTokens(name,atoms);}catch{continue;}
+            for(const atom of atoms)if(/^d[+-]?\d+\.\d*$/.test(atom)&&!fs.deductions[atom])gui.getDeduction(atom);
+        }
+        for(const name of gui.deductions){
+            if(fs.deductions[name] || name.startsWith('< f >'))continue;
+            const trial=stageRules(fs,[]);
+            try{
+                if(gui.getDeduction(name,trial))publishRules(fs,trial);
+            }catch{
+                // Keep the entry for editing if a dependency is unavailable.
+            }
+        }
+    }
+    decimalKinds(){
+        const fs=this.gui.formalSystem,entries=[];
+        for(const key of Object.keys(fs.deductions)){
+            if(/^d[+-]?\d+\.\d*$/.test(key))
+                entries.push([key,fs.deductions[key].conclusion.nodes[0].name.endsWith('r')?'R':'Q']);
+        }
+        return entries;
+    }
+    // Validate saved proofs once at the import boundary. Keep failed records
+    // intact and outside the live table, even if the active record failed.
+    restoreTables(){
+        this.invalid=new Map();
+        const fs=this.gui.formalSystem;
+        for(const [i,sheet] of this.sheets.entries()){
+            if(!sheet.rows.length)continue;
+            try{
+                const trial=this.replayDraft(sheet.rows,sheet.name,sheet.inline);
+                publishRules(fs,trial);
+                if(i===this.current)fs.propositions=trial.propositions;
+            }catch(error){this.invalid.set(sheet,error.message);}
+        }
+        if(this.invalid.has(this.sheets[this.current])){
+            const why=this.invalid.get(this.sheets[this.current]);
+            this.sheets.push({id:newId(),name:'空白推理表',input:'',rows:[]});
+            this.activate(this.sheets.length-1,[]);
+            this.gui.hintText.innerText=why+' 原文已保留。';
+        }else this.restoreInput(this.sheets[this.current]);
+    }
     rows(){return this.gui.getProps().map(p=>codec.serializeProposition(p));}
+    // Definitions are shared, premises are not. Check each sheet in its own
+    // context with the proposed signature before publishing any change.
+    validateDefinition(trial,symbol){
+        for(const [i,sheet] of this.sheets.entries()){
+            if(i===this.current||!sheet.rows.length)continue;
+            const other=Object.create(trial);
+            other.propositions=sheet.rows.map(row=>codec.deserializeProposition(row));
+            try{other.isNameCanBeNewFnOrVerb(symbol);}
+            catch(error){throw Error('「'+sheet.name+'」'+error);}
+        }
+    }
     capture(){
         const sheet=this.sheets[this.current],cmd=this.gui.cmd;
         sheet.rows=this.rows();
-        sheet.input=[...(cmd.cmdBuffer[0]==='entr'?[]:cmd.cmdBuffer.filter(v=>typeof v==='string'&&v!=='## error')),this.gui.actionInput.value].filter(Boolean).join(' ');
+        const origins=saveOrigins(this.gui.getProps(),codec);
+        if(origins.length)sheet.inline=origins;
+        else delete sheet.inline;
+        const buffer=cmd.cmdBuffer, text=this.gui.actionInput.value;
+        // A bare prefix is shown as editable text on activation. Keep its
+        // rule references across further saves until the text is edited.
+        const unchanged=!buffer.length && !sheet.input && Array.isArray(sheet.pending) &&
+            text===promptText(sheet.pending);
+        if(!unchanged)delete sheet.pending;
+        delete sheet.selection;
+        if(unchanged || buffer[0]==='entr')sheet.input='';
+        // Escape can still recover a rejected argument until the user
+        // supplies a replacement command. Never prefix that new input.
+        else if(buffer.at(-1)==='## error' && text)sheet.input=text;
+        else if(buffer.length && !buffer.includes('## error') &&
+            (text || cmd.promptRuleSlots(buffer).length || buffer.some(v=>typeof v==='string' && v.includes(' ')) || ['hyp','copy'].includes(buffer[0]))){
+            sheet.pending=buffer.slice();
+            sheet.input=text;
+            const {selectionStart,selectionEnd}=this.gui.actionInput;
+            if(selectionStart!==text.length)sheet.selection=[selectionStart,selectionEnd];
+        }else sheet.input=promptText(buffer,text);
+        sheet.lastDeduction=cmd.lastDeduction;
+        sheet.batchRetry=!!sheet.input&&cmd.batchRemainder===sheet.input;
         return sheet;
+    }
+    restoreInput(sheet){
+        const {cmd,actionInput}=this.gui;
+        cmd.lastDeduction=typeof sheet.lastDeduction==='string' && sheet.lastDeduction!=='.'?sheet.lastDeduction:null;
+        cmd.batchRemainder=sheet.batchRetry?sheet.input:null;
+        const pending=sheet.pending;
+        actionInput.value=sheet.input;
+        if(!Array.isArray(pending)||!pending.length||sheet.batchRetry)return;
+        const bare=!sheet.input && !pending.some(v=>typeof v==='string' && v.includes(' ')) &&
+            !['hyp','copy'].includes(pending[0]);
+        if(bare || !cmd.restorePrompt(pending)){
+            actionInput.value=promptText(pending,sheet.input);
+            return;
+        }
+        actionInput.value=sheet.input;
+        const range=sheet.selection;
+        const [start,end]=Array.isArray(range)&&range.length===2&&range.every(Number.isInteger)
+            ?range:[actionInput.value.length,actionInput.value.length];
+        actionInput.setSelectionRange(start,end);
+        cmd._selStart=actionInput.selectionStart;
+        cmd._selEnd=actionInput.selectionEnd;
+        if(sheet.input && pending[0]==='d')cmd.actionInputChange();
     }
     save(){
         this.capture();
         return {...(this.prior?.notebook?{notebook:this.prior.notebook}:{}),active:true,
-            classic:{index:this.current,sheets:structuredClone(this.sheets)}};
+            classic:{index:this.current,sheets:structuredClone(this.sheets),decimals:this.decimalKinds()}};
     }
-    captureDraft(){return {classic:true,...structuredClone(this.capture())};}
-    resumeDraft(draft){
+    captureDraft(){
+        const draft={classic:true,...structuredClone(this.capture())};
+        const rule=draft.lastDeduction && this.gui.lookupRule(draft.lastDeduction);
+        if(rule)draft.lastFormula=this.gui.cmd.astparser.stringifyTight(rule.value);
+        return draft;
+    }
+    // A draft can outlive a deleted or redefined macro. Rebuild the proof
+    // from its commands before changing any tab, even if the sheet ID matches.
+    replayDraft(rows,label='草稿',inline=[]){
+        const gui=this.gui,trial=stageRules(gui.formalSystem,[]);
+        const starts=new Map(inline);
+        for(let index=0;index<rows.length;index++){
+            if(starts.has(index)){
+                try{
+                    const count=replayInline(gui,trial,rows,index,starts.get(index),codec);
+                    if(count){index+=count-1;continue;}
+                }catch{
+                    // The block may have been edited since expansion. All
+                    // ordinary rows must then pass their own checks below.
+                }
+            }
+            try{
+                const row=codec.deserializeProposition(rows[index]);
+                if(!row.from&&!(gui.unlockedMacro&&gui.unlockedHyp))
+                    throw Error('当前尚未取得输入假设的权限。');
+                replayRow(trial,row,name=>gui.getDeduction(name,trial));
+            }catch(error){
+                throw Error(label+' p'+index+' 无法恢复。'+(error.message||error));
+            }
+        }
+        return trial;
+    }
+    resumeDraft(draft,protect=false){
         if(!Array.isArray(draft.rows))throw Error('这份草稿使用了另一种命令格式，请从存档中的历史推理表查看原文。');
-        const props=draft.rows.map(r=>codec.deserializeProposition(r));
+        const trial=this.replayDraft(draft.rows,'草稿',draft.inline);
         this.capture();
         let i=this.sheets.findIndex(s=>s.id===draft.id);
-        if(i<0){i=this.sheets.length;this.sheets.push({id:newId(),name:draft.name||'恢复的草稿'});}
-        Object.assign(this.sheets[i],{rows:structuredClone(draft.rows),input:draft.input||''});
-        this.activate(i,props);this.changed();
+        const prior=this.sheets[i];
+        const contents=s=>JSON.stringify([s.rows,s.input||'',s.pending??[],s.inline??[]]);
+        const separate=!!(protect&&prior&&(prior.rows.length||prior.input||prior.pending)&&contents(prior)!==contents(draft));
+        if(separate){
+            // A backup from an earlier version may still point at the
+            // original tab after a previous restore created a private copy.
+            i=contents(this.sheets[this.current])===contents(draft)?this.current:-1;
+        }
+        const create=i<0||this.invalid.has(this.sheets[i]);
+        if(create){
+            let name=draft.name||'恢复的草稿';
+            if(separate){
+                const base=name.replace(/(?:（草稿(?: \d+)?）)+$/,'');
+                const used=new Set(this.sheets.map(s=>s.name));
+                name=base+'（草稿）';
+                for(let n=2;used.has(name);n++)name=base+'（草稿 '+n+'）';
+            }
+            i=this.sheets.length;this.sheets.push({id:newId(),name});
+        }
+        let lastDeduction=draft.lastDeduction??null;
+        if(lastDeduction && draft.lastFormula){
+            const rule=this.gui.lookupRule(lastDeduction);
+            if(!rule || this.gui.cmd.astparser.stringifyTight(rule.value)!==draft.lastFormula)lastDeduction=null;
+        }
+        Object.assign(this.sheets[i],{rows:structuredClone(draft.rows),input:draft.input||'',lastDeduction,
+            pending:structuredClone(draft.pending),selection:structuredClone(draft.selection),batchRetry:!!draft.batchRetry});
+        this.sheets[i].inline=saveOrigins(trial.propositions,codec);
+        publishRules(this.gui.formalSystem,trial);
+        this.activate(i,trial.propositions);this.changed();
+        const {id,name}=this.sheets[i];
+        if(id!==draft.id)return {separate:separate&&create,id,name};
     }
     activate(i,props){
+        // Parse before changing the current index. A failed parse cannot
+        // redirect the next autosave into another sheet.
+        if(!props){
+            const sheet=this.sheets[i];
+            props=sheet.rows.map(r=>codec.deserializeProposition(r));
+            attachOrigins(props,sheet.inline,codec);
+        }
         const cmd=this.gui.cmd;
-        cmd.escClear=true;cmd.clearCmdBuffer();cmd.lastDeduction=null;cmd.showhints([]);
-        this.current=i;this.gui.formalSystem.propositions=props??this.sheets[i].rows.map(r=>codec.deserializeProposition(r));
+        cmd.escClear=true;cmd.clearCmdBuffer();cmd.showhints([]);
+        this.current=i;this.gui.formalSystem.propositions=props;
         this.gui.updatePropositionList(true);
-        this.gui.actionInput.value=this.sheets[i].input||'';
+        this.restoreInput(this.sheets[i]);
         this.render();
     }
     switchTo(i){
         if(this.current===i)return;
+        if(this.invalid.has(this.sheets[i])){
+            this.gui.hintText.innerText=this.invalid.get(this.sheets[i])+' 原文已保留。';
+            return;
+        }
         this.capture();this.activate(i);this.changed();
     }
     add(copy=false,index=this.current){
         this.capture();
+        if(copy&&this.invalid.has(this.sheets[index]))return this.switchTo(index);
         const src=this.sheets[index],item=copy?{...structuredClone(src),id:newId(),name:src.name+' 副本'}:
             {id:newId(),name:'推理表 '+(this.sheets.length+1),rows:[],input:''};
         this.sheets.push(item);this.activate(this.sheets.length-1);this.changed();
@@ -92,7 +284,17 @@ export class ClassicSheets {
         nav.append(tabs,add,button('复制表',()=>this.add(true)),button('改名',rename));
         if(this.sheets.length>1)nav.append(button('关闭表',()=>{
             if(this.capture().rows.length&&!confirm('关闭「'+active.name+'」并移除其中的证明行？'))return;
-            this.sheets.splice(this.current,1);this.activate(Math.min(this.current,this.sheets.length-1));this.changed();}));
+            this.sheets.splice(this.current,1);
+            const next=this.sheets.findIndex((sheet,i)=>i>=this.current&&!this.invalid.has(sheet));
+            const fallback=next>=0?next:this.sheets.findIndex(sheet=>!this.invalid.has(sheet));
+            if(fallback<0)this.sheets.push({id:newId(),name:'空白推理表',input:'',rows:[]});
+            this.activate(fallback<0?this.sheets.length-1:fallback);this.changed();}));
+        for(const [sheet,why] of this.invalid){
+            const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
+            summary.textContent=why+' 查看原文';
+            pre.textContent=JSON.stringify(sheet.rows,null,2);
+            details.append(summary,pre);nav.append(details);
+        }
         const old=this.prior?.notebook?.s?.sheets;
         if(old?.length){
             const box=document.createElement('details'),label=document.createElement('summary');
@@ -103,6 +305,7 @@ export class ClassicSheets {
     }
     fillLine(text){
         const cmd=this.gui.cmd;
+        if(!this.gui.actionInput.value.trim()||this.gui.actionInput.value===text)cmd.resetFailure();
         if(cmd.cmdBuffer.length===1&&cmd.cmdBuffer[0]==='hyp'&&!this.gui.actionInput.value.trim()){
             cmd.escClear=true;cmd.clearCmdBuffer();
         }
@@ -118,36 +321,35 @@ export class ClassicSheets {
             if(e.key!=='Enter')return original(e);
             if(e.shiftKey||e.isComposing)return;
             e.preventDefault?.();
+            cmd.resetFailure();
             // A full command after a hypothesis starts a new action. A bare
             // formula still uses the original repeated hypothesis entry.
             const entered=input.value;
             if(cmd.cmdBuffer.length===1&&cmd.cmdBuffer[0]==='hyp'&&/^(?:hyp|d|m)\s+\S/.test(entered.trim())){
                 cmd.escClear=true;cmd.clearCmdBuffer();input.value=entered;
             }
-            if(!input.value.trim().includes('\n'))return original(e);
+            const retry=cmd.batchRemainder===input.value;
+            cmd.batchRemainder=null;
+            if(!retry&&!input.value.trim().includes('\n'))return original(e);
             if(cmd.cmdBuffer.length){gui.hintText.textContent='先按 Esc 结束当前命令，再粘贴多行证明。';return;}
             const lines=input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
             const priorMode=gui.skipRendering;
-            const initialRuleCount=gui.deductions.length;
+            const initialRules=gui.deductions;
             gui.skipRendering=true;
+            cmd.showhints([]);
             try{
                 for(const [i,line] of lines.entries()){
-                    const before=gui.getProps().length,match=line.match(/^m(?:acro)?\s+(\S+)$/);
-                    const newRule=match&&!gui.formalSystem.deductions[match[1]];
-                    input.value=line;original({key:'Enter'});
-                    const doneMacro=match&&newRule&&gui.formalSystem.deductions[match[1]];
-                    const doneRow=gui.getProps().length>before&&!cmd.cmdBuffer.includes('## error');
-                    if(!doneMacro&&!doneRow&&line!=='clear'){
-                        const why=gui.hintText.textContent;cmd.escClear=true;cmd.clearCmdBuffer();
-                        input.value=lines.slice(i).join('\n');gui.hintText.textContent='停在第 '+(i+1)+' 条。'+why;break;
-                    }
-                    // Old hyp stays in hypothesis-entry mode for the next entry.
-                    if(cmd.cmdBuffer[0]==='hyp'){cmd.escClear=true;cmd.clearCmdBuffer();}
+                    if(cmd.runProofLine(line))continue;
+                    const why=gui.hintText.innerText;
+                    cmd.escClear=true;cmd.clearCmdBuffer();
+                    cmd.batchRemainder=input.value=lines.slice(i).join('\n');
+                    gui.hintText.textContent='停在第 '+(i+1)+' 条。'+why;
+                    break;
                 }
             }finally{
                 gui.skipRendering=priorMode;
                 if(!priorMode){
-                    if(initialRuleCount!==gui.deductions.length)gui.updateDeductionList();
+                    if(initialRules!==gui.deductions)gui.updateDeductionList();
                     gui.updatePropositionList(true);
                 }
                 this.changed();
@@ -157,7 +359,10 @@ export class ClassicSheets {
     check(q){
         if(!this.targets.has(q.id))this.targets.set(q.id,this.gui.cmd.astparser.parse(q.target));
         const target=this.targets.get(q.id),fs=this.gui.formalSystem;
-        if(q.kind==='d')return Object.values(fs.deductions).some(d=>d.from.endsWith('*')&&ast.equal(d.value,target));
+        // Internal helper rules can be derived under stronger permissions
+        // than the ones currently available to the player.
+        if(q.kind==='d')return Object.entries(fs.deductions).some(([name,d])=>
+            d.from.endsWith('*')&&ast.equal(d.value,target)&&this.gui.lookupRule(name)===d);
         const rows=this.gui.getProps();
         return !!rows[0]?.from&&rows.some(row=>ast.equal(row.value,target));
     }

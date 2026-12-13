@@ -85,9 +85,17 @@ export class SavesParser {
             }
             userD[n] = this.serializeDeduction(d);
         }
+        // addMetaMacro prefixes the formal parameters with $$ in both the
+        // signature and the rule tree. Save the tree in the rule parser's
+        // notation, never a second executable copy of the generated rule.
+        const meta = [];
+        for (const name of gui.metarules) {
+            const m = fs.metaMacro[name];
+            if (m) meta.push([name, m.inputs.map(v => v.slice(2)), this.ruleparser.stringify(m.output)]);
+        }
         const props = gui.getProps();
         return JSON.stringify([
-            Array.from(fs.consts), Array.from(fs.fns), Array.from(fs.verbs), [[ /* todo metamacro */], ...gui.metarules], userD, dlist, props.map(s => this.serializeProposition(s))
+            Array.from(fs.consts), Array.from(fs.fns), Array.from(fs.verbs), [meta, ...gui.metarules], userD, dlist, props.map(s => this.serializeProposition(s))
         ]);
     }
     deserializeArr(fs, arr) {
@@ -115,14 +123,37 @@ export class SavesParser {
         return { fs, arrD, arrM };
     }
     deserializeMetaMacro(gui, arr) {
-        // todo
-        gui.formalSystem.metaMacro = {};
+        const fs = gui.formalSystem;
+        if (!Array.isArray(arr)) throw Error("元宏记录损坏。");
+        for (const entry of arr) {
+            if (!Array.isArray(entry) || entry.length !== 3) throw Error("元宏记录损坏。");
+            const [name, inputs, rule] = entry;
+            if (typeof name !== "string" || !/^[a-zA-Z0-9_]+$/.test(name) ||
+                !gui.metarules.includes(name) || !Array.isArray(inputs) ||
+                !inputs.every(v => typeof v === "string" && v) || typeof rule !== "string" || !rule)
+                throw Error("元宏记录损坏。");
+            fs.addMetaMacro(name, inputs, this.ruleparser.parse(rule), "元宏录制*");
+        }
+        for (const name of gui.metarules) {
+            if (!Object.hasOwn(fs.metaRules, name)) throw Error("缺少元规则定义：" + name);
+        }
+    }
+    // Inactive experiments need the same parser checks before an import
+    // commits, without mounting another editor or rendering its rule shelf.
+    readSystem(str) {
+        const {fs} = initFormalSystem(this.creative);
+        const data = this.deserializeArr(fs, JSON.parse(str));
+        if (data.arrM.length) {
+            const metarules = Array.from(new Set(data.arrM.slice(1)));
+            this.deserializeMetaMacro({formalSystem:fs, metarules}, data.arrM[0]);
+            data.metarules = metarules;
+        }
+        return data;
     }
     deserialize(gui, str) {
+        const fsdata = this.readSystem(str);
         const skipRendering = gui.skipRendering;
         gui.skipRendering = true;
-        const fsArrD = initFormalSystem(this.creative);
-        const fsdata = this.deserializeArr(fsArrD.fs, JSON.parse(str));
         const savedMetarules = gui.formalSystem.fastmetarules;
         gui.formalSystem = fsdata.fs;
         gui.formalSystem.fastmetarules = savedMetarules;
@@ -131,10 +162,7 @@ export class SavesParser {
         if (gui.deductions.includes("apn3") && !gui.deductions.includes("apn4") && !gui.deductions.includes("apn5")) {
             gui.deductions.push("apn4", "apn5");
         }
-        if (fsdata.arrM[0]) {
-            gui.metarules = Array.from(new Set(fsdata.arrM.slice(1)));
-            this.deserializeMetaMacro(gui, fsdata.arrM[0]);
-        }
+        if (fsdata.metarules) gui.metarules = fsdata.metarules;
         gui.skipRendering = skipRendering;
         gui.updatePropositionList(true);
         gui.updateDeductionList();

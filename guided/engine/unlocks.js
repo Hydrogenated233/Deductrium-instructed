@@ -1,4 +1,5 @@
 import {Assist} from "./tt/assist.js";
+import {numberMacros} from "./number-macros.js";
 // Original mathematical tool unlocks, without spatial rewards.
 export class Unlocks {
     // FSGui.addToDeductions also moves existing rules. Unlocks only add
@@ -118,6 +119,7 @@ export class Unlocks {
                     return;
                 case "dZ+":
                     this.addRule("dZ+");
+                    this.addRule("dZ-");
                     return;
                 case "dPow":
                     this.addRule("dPow");
@@ -286,14 +288,17 @@ export class Unlocks {
                 case 'dRn': return this.fsGui.formalSystem.fastmetarules += 'R';
                 case 'dQ': return ['dfQ','dQ'].forEach(rule=>this.addRule(rule));
                 case 'dQop1': return ['dQ+','dQ-'].forEach(rule=>this.addRule(rule));
-                case 'dR': return ['ddkCut','dR'].forEach(rule=>this.addRule(rule));
+                case 'dR': return ['ddkCut','dR','dR<='].forEach(rule=>this.addRule(rule));
                 case 'dR*': case 'dR/': return [1,2].forEach(part=>this.addRule(id+part));
                 case 'dQsqrt2': this.addRule('dQ2R'); return this.addRule(id);
                 case 'dQ<=': case 'dQ*': case 'dQ/': case 'dQ2R':
                 case 'dR+': case 'dR-': case 'dR<=': case 'dsqrt':
-                case 'dCauchy': case 'dCauchy2R': return this.addRule(id);
+                case 'dCauchy': return this.addRule(id);
+                case 'dCauchy2R': this.addRule('dRising'); return this.addRule(id);
                 case "dZop":
-                    return this.fsGui.formalSystem.fastmetarules += "Z";
+                    for (const name of numberMacros) this.addRule(name);
+                    if(!this.fsGui.formalSystem.fastmetarules.includes("Z"))this.fsGui.formalSystem.fastmetarules += "Z";
+                    return;
                 case "apn5-err-out":
                     this.fsGui.cmd.addWrongDeduction("apn5x");
                     return;

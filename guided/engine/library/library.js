@@ -1,3 +1,5 @@
+import {SavesParser} from '../fs/savesparser.js';
+import {previewSystem, saveOrigins} from '../fs/proof-scope.js';
 import {ROOT, RuleTree, isFolder} from './rule-tree.mjs';
 import {RuleViewport} from './rule-viewport.js';
 import {RuleParser} from '../fs/metarule.js';
@@ -355,6 +357,50 @@ export class Library {
         this.gui.deductions.splice(0, this.gui.deductions.length, ...this.tree.serialize());
         this.render(); this.notify();
     }
+    *pendingRules() {
+        const cmd = this.gui.cmd;
+        for (const owner of [cmd, ...this.inactiveSheets()]) {
+            const tokens = owner === cmd ? cmd.cmdBuffer : owner.pending;
+            for (const slot of cmd.promptRuleSlots(tokens)) {
+                if (typeof tokens[slot] === 'string' && tokens[slot] !== '.')
+                    yield [tokens, slot, owner.name];
+            }
+        }
+    }
+    // The kernel handles live rows and recorded macros. Use the same slots
+    // for a rename and its rollback if a later command on the line fails.
+    *storedRuleRefs() {
+        yield* this.pendingRules();
+        // Project the live invocation steps, so rollback can restore their
+        // rule names without replacing the rows that own the inline proof.
+        const origins = saveOrigins(this.gui.getProps(), {serializeProposition: row => row.from});
+        for (const [,step] of origins) if (step) yield [step, 'deductionIdx'];
+        for (const sheet of this.inactiveSheets()) {
+            yield [sheet, 'lastDeduction'];
+            for (const [,step] of sheet.rows) if (step) yield [step, 0];
+            for (const entry of Array.isArray(sheet.inline) ? sheet.inline : []) {
+                const step = entry?.[1]?.[1];
+                if (Array.isArray(step) && typeof step[0] === 'string') yield [step, 0];
+            }
+        }
+    }
+    // Only command lines with a possible rename/delete need to roll back
+    // library state. The command bar restores the actual rules and shelf.
+    commandCheckpoint() {
+        const state = {
+            favorites:new Set(this.favorites), selected:new Set(this.selected),
+            clipboard:this.clipboard && new Set(this.clipboard), index:new Map(this.index),
+            focused:this.focused, anchor:this.anchor, directory:this.directory
+        };
+        const status = byId('rule-status').textContent;
+        const refs = Array.from(this.storedRuleRefs(), ([owner,slot]) => [owner,slot,owner[slot]]);
+        return () => {
+            for (const [owner,slot,name] of refs) owner[slot] = name;
+            Object.assign(this,state);
+            this.message(status);
+            this.notify();
+        };
+    }
     run(action) {
         try { action(); }
         catch (error) { this.message(error.message || String(error)); }
@@ -398,20 +444,16 @@ export class Library {
                 this.tree.checkName(item.parent,key,item);
                 shelfChanges.push([item,key]);
             }
-            // Native rename repairs recorded macros and the active proof.
-            // Other sheets retain serialized steps, including composed rule names.
-            const steps=[];
-            for (const sheet of this.inactiveSheets()) {
-                for (const [,step] of sheet.rows) {
-                    if (step) steps.push([step,renamed(step[0])]);
-                }
-            }
-            const originalProps=this.gui.getProps?.();
-            const inspected=originalProps && originalProps!==fs.propositions
-                ? originalProps.filter(p=>p.from).map(p=>[p.from,renamed(p.from.deductionIdx)]) : [];
+            const refs=Array.from(this.storedRuleRefs(), ([owner,slot]) => [owner,slot,renamed(owner[slot])]);
+            const last=renamed(this.gui.cmd.lastDeduction);
+            const views=this.gui.cmd?.views??[];
+            const inspected=views.flatMap(view=>view.rows).filter(p=>p.from)
+                .map(p=>[p.from,renamed(p.from.deductionIdx)]);
             fs.renameDeduction(old,title);
-            for (const [step,key] of steps) step[0]=key;
+            for (const [owner,slot,key] of refs) owner[slot]=key;
+            this.gui.cmd.lastDeduction=last;
             for (const [step,key] of inspected) step.deductionIdx=key;
+            for (const view of views) if(view.item===old) view.item=view.label=title;
             for (const [item,key] of shelfChanges) {
                 if (this.favorites.delete(item.key)) this.favorites.add(key);
                 if (this.selected.delete(item.key)) this.selected.add(key);
@@ -479,25 +521,32 @@ export class Library {
         const rules = nodes.filter(node => !node.children);
         // Try the native deletion on a copy so a blocked item leaves the whole selection intact.
         const command = this.gui.cmd;
-        const macroView = command?.cmdBuffer[0] === 'entr' ? command.cmdBuffer : [];
-        const viewedRules = macroView.filter((_, i) => i % 2 === 1)
-            .map(rule => rule === '.' ? command.lastDeduction : rule);
-        const propositions = [...macroView.filter((_, i) => i > 0 && i % 2 === 0).flat(), ...fs.propositions];
-        const candidate = Object.assign(Object.create(fs), {
-            deductions: {...fs.deductions},
-            consts: new Set(fs.consts), fns: new Set(fs.fns), verbs: new Set(fs.verbs),
-            propositions
-        });
+        const views = command?.views ?? [];
+        const viewedRules = views.map(({item}) => item === '.' ? command.lastDeduction : item);
+        const propositions = [...views.flatMap(view=>view.rows), ...fs.propositions];
+        const candidate = previewSystem(fs,propositions);
         const atoms = new Set();
         const sheets = rules.length ? this.inactiveSheets() : [];
+        const prompts = rules.length ? [...this.pendingRules()] : [];
         for (const {key} of rules) {
             if (fs.getDeductionTokens(key).length > 1) continue;
             if (viewedRules.includes(key)) throw Error('请退出正在查看的推理宏「'+key+'」后再删除。');
+            for (const [tokens,slot,sheet] of prompts) {
+                if (fs.getdependency(key,tokens[slot]))
+                    throw Error((sheet ? '「'+sheet+'」' : '当前推理表')+'还有使用规则「'+key+'」的命令，请先完成或取消。');
+            }
             for (const sheet of sheets) {
                 const row = sheet.rows.findIndex(([,step]) => step && fs.getdependency(key, step[0]));
                 if (row >= 0) throw Error('「'+sheet.name+'」的 p'+row+' 依赖规则「'+key+'」。');
             }
             atoms.add(key);
+        }
+        if([...atoms].some(key=>/^d[cfv]/.test(key))){
+            // Include terms and fixed arguments from inactive sheets in the
+            // kernel's dependency check. No inference is run on this list.
+            const codec=new SavesParser();
+            for(const sheet of sheets)for(const row of sheet.rows)
+                propositions.push(codec.deserializeProposition(row));
         }
         // A macro and its prerequisites can be selected together in any order.
         const pending = new Set(atoms);
@@ -558,7 +607,11 @@ export class Library {
         for (const symbols of ['consts','fns','verbs']) {
             for (const name of fs[symbols]) if (!candidate[symbols].has(name)) fs[symbols].delete(name);
         }
-        if (removed.has(command?.lastDeduction)) command.lastDeduction = null;
+        for (const owner of [command,...sheets]) {
+            const last = owner?.lastDeduction;
+            if (last && (removed.has(last) || [...atoms].some(key => fs.getdependency(key,last))))
+                owner.lastDeduction = null;
+        }
         this.tree = tree;
         this.commit();
         this.gui.updateSysFnList();

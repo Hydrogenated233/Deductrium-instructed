@@ -1,3 +1,4 @@
+import {numberStages,numberPassages} from '../solutions/number-reading.mjs';
 import {loadGuide} from '../solutions/catalog.mjs';
 import {courseReadings,readingDetails} from '../course/readings.mjs';
 import {explorationFor} from '../content/explorations.mjs';
@@ -216,7 +217,8 @@ function proofPart(part,i,total,formal,longProof){
     const caption=rule&&sharedRuleLabel(rule,part.statement);
     box.append(el('summary',(i+1)+'　'+(/^引理 \d+$/.test(part.title)?caption||reading?.[0]||part.statement||part.title:part.title)));
     if(longProof&&rule)box.firstElementChild.append(' ',el('code',rule,'proof-name'));
-    if(part.statement)box.append(el('p',part.statement,'target'));
+    const goal=part.statement||(formal&&active.sourceLine>=2785&&part.results?.at(-1)?.replace(/^录得 /,''));
+    if(goal)box.append(el('p',goal,'target'));
     if(part.why)box.append(el('p',part.why));
     if(reading)box.append(el('p',reading[1]));
     if(box.open)appendCommands(box,part,formal);
@@ -251,6 +253,8 @@ function appendCommandRows(box,part,formal,start,end,tableRow){
     box.append(steps);
 }
 function appendCommands(box,part,formal){
+    const groups=formal&&numberPassages(part);
+    if(groups)part={...part,groups};
     const count=part.commands.length;
     if((formal&&count>1)||count>commandPageSize){
         const b=el('button',formal?'复制本表命令':'复制本段代码','copy'),status=el('span',null,'copy-result');
@@ -302,7 +306,40 @@ function revealCommand(box,j,cited=false){
     if(box.querySelector('ol,.command-page'))locate();
     else box.addEventListener('toggle',locate,{once:true});
 }
+function downloadSheets(q,recipe){
+    const button=el('button','下载本题分表命令','copy');
+    button.onclick=()=>{
+        const lines=[title(q),questionStatement(q)];
+        if(recipe.imports?.length){
+            lines.push('','先在笔记中保留以下规则');
+            for(const ref of recipe.imports)lines.push(ref.name+'　'+title(questions.get(ref.line))+'　'+to(ref.line));
+        }
+        lines.push('','每表从空表开始，只粘贴命令行。录制规则后保留笔记，另开下一表。');
+        for(const [i,part] of recipe.sections.entries()){
+            lines.push('','表 '+(i+1)+'　'+part.title,part.why||'');
+            for(const group of numberPassages(part)||[])lines.push('从第 '+(group.start+1)+' 条命令开始　'+group.title+'。'+group.why);
+            lines.push('',...part.commands);
+        }
+        const url=URL.createObjectURL(new Blob(['\ufeff',lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));
+        const file=link('',url);
+        file.download='Deductrium-'+q.sourceLine+'.txt';
+        file.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    return button;
+}
 function appendProof(proof,parts,formal,showConclusion=false){
+    if(formal&&active.sourceLine>=2785&&parts.length){
+        proof.append(downloadSheets(active,guide.records[active.sourceLine]));
+        if(parts.some(part=>part.commands.some(cmd=>/Given|ForAll|bApplyJoint/.test(cmd)))){
+            const help=el('details');
+            help.append(el('summary','为什么有些引理要录两张表？'),
+                el('p','第一张表只解决眼前的数学问题。假设里可能有整条全称命题，它们是前面已经证明的引理。以 Given 结尾的规则会把这些前提一并记住。'),
+                el('p','第二张表从空表开始，逐条调出那些引理，补齐刚才的前提。比如要证明两个整数的积仍是整数，先用数对的乘法公式，再用 > 把 a、b 都是整数这个条件移到箭头左边。两个 v 分别概括 a 和 b。'),
+                el('p','bApplyJoint2 把合在一起的条件拆成两个。录下的 bZmulForAllAB 表示对任意 a、b，若 a∈Z 且 b∈Z，就有 ab∈Z。以后用两次 <a4 代入具体的数，再用两次 mp 提供它们属于 Z 的证明。'));
+            proof.append(help);
+        }
+    }
     const count=parts.reduce((sum,part)=>sum+part.commands.length,0);
     const longProof=parts.length>8||count>120||parts.some(part=>part.commands.length>commandPageSize);
     const tables=longProof?el('details',null,'proof-tables'):proof;
@@ -314,6 +351,10 @@ function appendProof(proof,parts,formal,showConclusion=false){
             let stages=(final.groups||[]).map(group=>({...group,table:boxes.at(-1)}));
             if(!stages.length&&parts.length>1&&parts.length<=8&&parts.every(part=>part.why&&!/^引理 \d+$/.test(part.title))){
                 stages=parts.map((part,i)=>({title:part.title,why:part.why,start:0,table:boxes[i]}));
+            }
+            const numbers=parts.some(part=>/^m (?:b[A-Z]|book28)/.test(part.commands.at(-1)));
+            if(numbers&&!stages.length){
+                stages=numberStages(parts).map(stage=>({...stage,start:0,table:boxes[stage.index]}));
             }
             if(stages.length){
                 const outline=el('ol');

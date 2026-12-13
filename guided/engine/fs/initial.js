@@ -4,6 +4,7 @@ import { FormalSystem } from "./formalsystem.js";
 import { SavesParser } from "./savesparser.js";
 const astparser = new ASTParser;
 let deductionFrom = "";
+import {defineNumbers} from "../number-definitions.js";
 export function initFormalSystem(creative) {
     const fs = new FormalSystem;
     function addMetaRule(key, str, condIdxs, replNames) {
@@ -12,7 +13,7 @@ export function initFormalSystem(creative) {
     deductionFrom = "[v]一阶逻辑公理模式";
     addMetaRule("q", "##axiom( ⊢ $$0 ) ⊢M ##axiom( ⊢ V$#0 $$0 )", [0], []);
     deductionFrom = "[c]条件演绎元定理";
-    addMetaRule("cdt", "(...$$0 ⊢ $$1 ) ⊢M ($#0 > ...$$0) ⊢ $#0 > $$1 )", [0], []);
+    addMetaRule("cdt", "(...$$0 ⊢ $$1 ) ⊢M ($#0 > ...$$0) ⊢ $#0 > $$1", [0], []);
     deductionFrom = "[>]演绎元定理";
     addMetaRule("dt", "(...$$0, $$1 ⊢ $$2 ) ⊢M (...$$0 ⊢ $$1 > $$2 )", [0], []);
     deductionFrom = "[<]逆演绎元定理";
@@ -39,9 +40,9 @@ export function initFormalSystem(creative) {
     deductionFrom = "常数定义公理模式";
     addMetaRule("c", " ⊢M ( ##axiom( ⊢ E$$1:$$2 > ##rp($$2,$$1,##newconst($$0))) )", [], ["$$0", "$$1", "$$2"]);
     deductionFrom = "函数定义公理模式";
-    addMetaRule("f", " ⊢M ##axiom(  ⊢ (V...$$1:E$$2: $$3) > (V...$$1: ##rp($$3,$$2,##apply(##newfn($$0),...$$1)))))", [], ["$$0", "$$1" + TR("，多个变量名请用“,”隔开"), "$$2", "$$3"]);
+    addMetaRule("f", " ⊢M ##axiom(  ⊢ (V...$$1:E$$2: $$3) > (V...$$1: ##rp($$3,$$2,##apply(##newfn($$0),...$$1))))", [], ["$$0", "$$1" + TR("，多个变量名请用“,”隔开"), "$$2", "$$3"]);
     deductionFrom = "谓词定义公理模式";
-    addMetaRule("prd", " ⊢M ##axiom( ( ⊢ (V...$$1: (##apply(##newpred($$0),...$$1)<>$$2)))))", [], ["$$0", "$$1" + TR("，多个变量名请用“,”隔开"), "$$2"]);
+    addMetaRule("prd", " ⊢M ##axiom( ( ⊢ (V...$$1: (##apply(##newpred($$0),...$$1)<>$$2))))", [], ["$$0", "$$1" + TR("，多个变量名请用“,”隔开"), "$$2"]);
     const sysAxioms = {
         // axioms
         "< f >#命题逻辑": [],
@@ -300,7 +301,7 @@ export function initFormalSystem(creative) {
         "d{.}": ["⊢$1@{$2}<>$1=$2", "集合符号定义", null],
         "d{..}": ["⊢$1@{$2,$3}<>($1=$2|$1=$3)", "集合符号定义", null],
         "d()": ["⊢($1,$2)={{$1},{$1,$2}}", "集合符号定义", null],
-        "d()pr": ["⊢E$xE$y:$0=($x,$y)>$0=(Pr1($0),Pr2($0))", "集合符号定义", null],
+        "d()pr": ["⊢E$xE$y:#nf($0,$x,$y)=($x,$y)>#nf($0,$x,$y)=(Pr1(#nf($0,$x,$y)),Pr2(#nf($0,$x,$y)))", "集合符号定义", null],
         "d<": ["⊢(#nf($a,$0)<#nf($b,$0))<>(V$0:(($0@#nf($a,$0))>($0@#nf($b,$0))))", "集合符号定义", null],
         "dUnion": ["⊢(#nf($z,$0)@Union(#nf($x,$0)))<>(E$0:(($0@#nf($x,$0))&(#nf($z,$0)@$0)))", "集合符号定义", null],
         "dU": ["⊢($z@($xU$y))<>(($z@$x)|($z@$y))", "集合符号定义", null],
@@ -312,7 +313,7 @@ export function initFormalSystem(creative) {
         "dX": ["⊢#nf($a,$m,$n)X#nf($b,$m,$n)=Union({{(#nf($m,$n),#nf($n,$m))|#nf($n,$m)@#nf($b,$m,$n)}|#nf($m,$n)@#nf($a,$m,$n)})", "集合符号定义", null],
         "domega": ["⊢(Vn: ((n @ omega) <> (Vx: ((({} @ x) & (Vy: ((y @ x) > ((y U {y}) @ x)))) > (n @ x)))))", "集合符号定义", null],
         "< f >#序关系": [],
-        "dRel": ["⊢VaVbVr:(Rel(a,r,b) <> Ef:(f@r&f=(a,b))))", "集合符号定义", null],
+        "dRel": ["⊢VaVbVr:(Rel(a,r,b) <> Ef:(f@r&f=(a,b)))", "集合符号定义", null],
         "dEquiv": ["⊢VaVb:(Equiv(a,b) <> Er: (Vx:(x@a>E!y:(y@b&Rel(x,r,y))) & Vy:(y@b>E!x:(x@a&Rel(x,r,y)))))", "集合符号定义", null],
         // "dEquiv": ["⊢VaVb:(Equiv(a,b) <> Ef: (Vx:(x@a>E!y:(y@b&Er:(r@f&r={x,{y}}))) & Vy:(y@b>E!x:(x@a&Er:(r@f&r={x,{y}})))))", "集合符号定义", null],
         "dOrder": ["⊢VxVr:(Order(x,r) <> Va:Vb:((a@x&b@x)>((Rel(a,r,b)|Rel(b,r,a)) & (Rel(a,r,b)&Rel(b,r,a)<>a=b)))&VaVbVc:((a@x&b@x&c@x)>(Rel(a,r,b)&Rel(b,r,c)>Rel(a,r,c))))", "集合符号定义", null],
@@ -412,7 +413,7 @@ export function initFormalSystem(creative) {
         "dQ-": ["⊢$x@ZX(Z\\{+0})>($y@ZX(Z\\{+0})>Q($x)-Q($y)=Q((Pr1($x)*Pr2($y)-Pr1($y)*Pr2($x),Pr2($x)*Pr2($y))))", "集合符号定义", null],
         "dQ*": ["⊢$x@ZX(Z\\{+0})>($y@ZX(Z\\{+0})>Q($x)*Q($y)=Q((Pr1($x)*Pr1($y),Pr2($x)*Pr2($y))))", "集合符号定义", null],
         "dQ/": ["⊢$x@ZX(Z\\{+0})>($y@(Z\\{+0})X(Z\\{+0})>Q($x)/Q($y)=Q((Pr1($x)*Pr2($y),Pr2($x)*Pr1($y))))", "集合符号定义", null],
-        "dQ<=": ["⊢$x@ZX(Z\\{+0})>($y@ZX(Z\\{+0})>Pr2($x)*Pr2($y)>=+0>(Q($x)<=Q($y)<> Pr1($x)*Pr2($y)<=Pr2($x)*Pr1($y))))", "集合符号定义", null],
+        "dQ<=": ["⊢$x@ZX(Z\\{+0})>($y@ZX(Z\\{+0})>Pr2($x)*Pr2($y)>=+0>(Q($x)<=Q($y)<> Pr1($x)*Pr2($y)<=Pr2($x)*Pr1($y)))", "集合符号定义", null],
         "< f />#有理数": [],
         "< f >#实数": [],
         "< f >#整数与小数定义::1": [],
@@ -433,10 +434,10 @@ export function initFormalSystem(creative) {
         "dR*2": ["⊢VxVy(x@R>y@R>(x*y = 0r-(0r-x)*y & x*y = 0r-x*(0r-y)))", "集合符号定义", null],
         "dR/1": ["⊢VxVy(x@R>y@R> 0q@x > y/x = y*{z@Q|z>=0&Em(m@x&z=1q/m)})", "集合符号定义", null],
         "dR/2": ["⊢VxVy(x@R>y@R>x/(0r-y)=0r-x/y)", "集合符号定义", null],
-        "dR<=": ["⊢$x@R>$y@R>($x<=$y <> $x<$y))", "集合符号定义", null],
-        "dsqrt": ["⊢$x@R>($x>=0r>sqrt($x)={q@Q|(~0q<=q|q*q@$x)})", "集合符号定义", null],
+        "dR<=": ["⊢$x@R>$y@R>($x<=$y <> $x<$y)", "集合符号定义", null],
+        "dsqrt": ["⊢#nf($x,q)@R>(#nf($x,q)>=0r>sqrt(#nf($x,q))={q@Q|(~0q<=q|q*q@#nf($x,q))})", "集合符号定义", null],
         "dQsqrt2": ["⊢Qsqrt2={a@R|Ex:Ey:(x@Q&y@Q&a=Q2R(x)+Q2R(y)*sqrt(2r))}", "集合符号定义", null],
-        "dCauchy": ["⊢Vl:(l<NXQ>(Cauchy(l)<>(Vn:(n@N>E!q:(q@Q&(n,q)@l)))&Ve:((e@Q&e>=0q&~e=0q)>En:(n@N&VuVv:((u@N&v@N&u>=n&v>=n)>VluVlv:((u,lu)@l>(v,lv)@l>(lu-lv)*(lu-lv)<=e)))))))", "集合符号定义", null],
+        "dCauchy": ["⊢Vl:(l<NXQ>(Cauchy(l)<>(Vn:(n@N>E!q:(q@Q&(n,q)@l)))&Ve:((e@Q&e>=0q&~e=0q)>En:(n@N&VuVv:((u@N&v@N&u>=n&v>=n)>VluVlv:((u,lu)@l>(v,lv)@l>(lu-lv)*(lu-lv)<=e))))))", "集合符号定义", null],
         "dCauchy2R": ["⊢Cauchy(l)>Cauchy2R(l)={q@Q|En:(n@N&Ey:(y@Q&(n,y)@l&~q>=y))}", "集合符号定义", null],
         "< f />#实数": [],
         "< f />#数系": [],
@@ -450,6 +451,7 @@ export function initFormalSystem(creative) {
     const fns = ["Union", "Pow", "S", "Pr1", "Pr2", "Z", "Q", "Q2R", "sqrt", "Cauchy2R"];
     const verbs = ["Prime", "Equiv", "Order", "WellOrder", "Rel", "DdkCut", "Cauchy", "Point", "Line", "Plane", "Between", "Angle"];
     const sp = new SavesParser();
+    defineNumbers(sysAxioms,verbs);
     sp.deserializeArr(fs, [consts, fns, verbs, [], sysAxioms, null, null]);
     if (creative)
         return sp.deserializeArr(fs, [[], [], [], [], intMacros, initFolders(Object.keys(sysAxioms)), null]);

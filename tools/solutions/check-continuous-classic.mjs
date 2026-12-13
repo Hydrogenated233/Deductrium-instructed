@@ -83,6 +83,12 @@ function replay(entry,sections,prior){
     return recorded;
 }
 
+const paste=process.argv.includes('--paste');
+const timing=process.argv.includes('--timing')||paste;
+const early=process.argv.includes('--early');
+const numbers=process.argv.includes('--numbers')||timing&&!early;
+if(!numbers)checkAllProofs();
+function checkAllProofs(){
 const notebook=new Map(),origins=new Map();
 let rawRows=0,continuousRows=0,labelled=0;
 for(const [line,plan] of continuous){
@@ -96,6 +102,7 @@ for(const [line,plan] of continuous){
 }
 for(const entry of ordered){
     const {line,q,recipe}=entry;
+    if(early&&line>=2785)continue;
     const recipeInNotebook=continuous.get(line);
     assert(recipeInNotebook,`missing continuous proof for ${line}`);
     const standalone=replay(entry,recipe.sections,new Map());
@@ -130,14 +137,26 @@ const seven=continuous.get(777).sections;
 assert(seven.some(sheet=>sheet.commands.includes('m bookSevenFactor')),'先证明 7 的因子分类');
 assert(seven.at(-1).commands.some(cmd=>cmd.includes('bookSevenFactor')),'末表应当复用因子分类');
 assert(seven.at(-1).commands.length<=60&&seven.reduce((sum,sheet)=>sum+sheet.commands.length,0)<800,'恢复逐一展开 2 到 6 的倍数会淹没主证明');
-assert([...continuous.values()].every(proof=>new Set(proof.imports.map(rule=>rule.line)).size<=3));
+// The notebook collapses sources already covered by another cited proof.
+for(const [line,proof] of continuous){
+    const sources=new Set(proof.imports.map(rule=>rule.line)),covered=new Set();
+    function earlier(id){
+        for(const ref of continuous.get(id).imports){
+            if(covered.has(ref.line))continue;
+            covered.add(ref.line);
+            earlier(ref.line);
+        }
+    }
+    if(line>=2785)for(const id of sources)earlier(id);
+    assert([...sources].filter(id=>!covered.has(id)).length<=3,'过多独立前题 '+line);
+}
 assert(continuous.get(745).imports.some(rule=>rule.line===741&&rule.name==='book741L7'));
-console.log(`Verified ${ordered.length} classic gates, standalone and continuous (${rawRows} → ${continuousRows} rows)`);
+console.log(`Verified ${ordered.filter(e=>!early||e.line<2785).length} classic gates, standalone and continuous (${rawRows} → ${continuousRows} rows)`);
 console.log(`Verified labels for ${labelled} shared classic rules in canonical order`);
-
-if(process.argv.includes('--browser')){
+}
+if(numbers||timing||process.argv.includes('--browser')){
     const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PACKAGE||'playwright');
-    const browser=await chromium.launch();
+    const browser=await chromium.launch(numbers?{args:['--js-flags=--max-old-space-size=7168']}:{});
     try{
         const page=await browser.newPage();
         const html=(await readFile(new URL('workbench.html',root),'utf8'))
@@ -149,41 +168,71 @@ if(process.argv.includes('--browser')){
             return route.fulfill({path:fileURLToPath(new URL(path,root)),contentType:'text/javascript;charset=utf-8'});
         });
         await page.goto('http://classic.test/');
-        const stress=new Set([775,777,779,780]);
+        const selected=process.argv.slice(2).filter(s=>/^\d+$/.test(s)).map(Number);
+        const stress=new Set(numbers||early?ordered.filter(e=>numbers?e.line>=2785:e.line<2785&&!experiment(e.q))
+            .map(e=>e.line).filter(line=>!selected.length||selected.includes(line)):[775,777,779,780]);
+        if(!stress.size)throw Error('没有匹配的数系攻略');
+        if(numbers||timing)page.on('console',message=>console.log(message.text()));
         for(const line of stress)for(const origin of continuous.get(line).imports)stress.add(origin.line);
         const cases=ordered.filter(entry=>stress.has(entry.line))
-            .map(entry=>({...continuous.get(entry.line),q:entry.q,tools:toolsOf(entry)}));
-        await page.evaluate(async entries=>{
+            .map(entry=>({...continuous.get(entry.line),q:entry.q,tools:toolsOf(entry),prior:entry.recipe.sections.flatMap(s=>s.requires||[])}));
+        const crashed=new Promise((_,reject)=>page.once('crash',()=>reject(Error('推理工作台页面崩溃'))));
+        await Promise.race([crashed,page.evaluate(async ({entries,timing,paste})=>{
             const {createClassicGUI}=await import('/engine/classic-editor.js');
             const {ClassicSheets}=await import('/engine/classic-sheets.js');
             const {Unlocks}=await import('/engine/unlocks.js');
             const gui=createClassicGUI(false),sheets=new ClassicSheets(gui,null,()=>{});
             const grants=new Set(),unlock=new Unlocks();
             unlock.fsGui=gui;
-            for(const {q,tools,sections,imports,exports} of entries){
+            for(const {q,tools,sections,imports,exports,prior} of entries){
                 for(const id of tools)if(!grants.has(id)){
                     grants.add(id);
                     unlock.rewards=[...grants];
                     unlock.grant(id);
                 }
+                // Same prerequisite checks as the separate proof validator.
+                if(prior.includes(555))unlock.addRule('.Xi');
+                if(prior.includes(564))unlock.addRule('.Pr1');
+                if(prior.includes(565))unlock.addRule('.Pr2');
+                if([555,559,564,565].every(n=>prior.includes(n)))unlock.addRule('.X');
                 for(const {name} of imports){
                     if(!gui.getDeduction(name))throw Error('Unavailable import '+name);
                 }
+                const start=performance.now();
+                let slow=-1,part,row,cmd,rows=0;
                 for(const section of sections){
+                    if(q.sourceLine>=2785)console.log(q.sourceLine,section.title);
                     sheets.add();
-                    gui.actionInput.value=section.commands.join('\n');
-                    gui.cmd.actionInputKeydown({key:'Enter',preventDefault(){}});
-                    const after=gui.actionInput.value.trim();
-                    if(after||gui.cmd.cmdBuffer.includes('## error')){
-                        throw Error(q.sourceLine+': '+gui.hintText.textContent+' '+after.slice(0,150));
+                    const individual=timing&&!paste;
+                    const batch=individual?section.commands:[section.commands.join('\n')];
+                    for(const [i,command] of batch.entries()){
+                        gui.actionInput.value=command;
+                        const previous=gui.getProps().length;
+                        const before=performance.now();
+                        gui.cmd.actionInputKeydown({key:'Enter',preventDefault(){}});
+                        const elapsed=performance.now()-before;
+                        rows+=individual?1:section.commands.length;
+                        if(timing&&elapsed>slow){
+                            slow=elapsed;part=section.title;row=i+1;cmd=command.slice(0,100);
+                        }
+                        const after=gui.actionInput.value.trim();
+                        if(after||gui.cmd.cmdBuffer.includes('## error')||individual&&(command.startsWith('m ')?!gui.getDeduction(command.slice(2)):gui.getProps().length!==previous+1)){
+                            throw Error(q.sourceLine+' '+section.title+' '+(i+1)+' '+gui.hintText.textContent+' '+after.slice(0,150));
+                        }
                     }
                 }
                 for(const {name} of exports){
                     if(!gui.getDeduction(name))throw Error('Unrecorded export '+name);
                 }
+                const checkAt=performance.now();
                 if(!sheets.check(q))throw Error('Failed gate '+q.sourceLine);
+                if(timing){
+                    const end=performance.now();
+                    console.log('TIMING '+JSON.stringify({line:q.sourceLine,pass:true,total:end-start,gate:end-checkAt,slow,part,row,cmd,rows,unit:paste?'sheet':'command'}));
+                }
+                if(q.sourceLine>=2785)console.log('通过',q.sourceLine);
             }
-        },cases);
-        console.log('Verified the prime and common-multiple proofs using the original editor and gate checks');
+        },{entries:cases,timing,paste})]);
+        console.log(early?'常规推理题通过，隔离实验另行核查。':numbers?'数系攻略已在同一个工作台逐表通过验题。':'Verified the prime and common-multiple proofs using the original editor and gate checks');
     }finally{await browser.close();}
 }

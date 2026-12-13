@@ -13,7 +13,7 @@ export const visibleTools=ids=>ids.filter(id=>!travelFlags.has(id));
 // Some native rewards enable every operation of an earlier reward as well.
 // Use this when checking a proof requirement, without editing the save's IDs.
 const equivalentGrants={
-    ttsimplEq:['ttap'],
+    'dR<=':['dR'],ttsimplEq:['ttap'],
     mct:['mcpt'],midt:['mcpt'],mcvt:['mvt','met'],mvt:['met']
 };
 export function hasProofTool(id,owns){
@@ -165,7 +165,7 @@ export function requiredProofTools(q){
     if(q.sourceLine===763)needed.push('dZn');
     const line=q.sourceLine;
     if(line>=2785){
-        needed.push('dZn','dZ+','dZ*');
+        needed.push('dZn','dZ+','dZ*','dZop');
         if(line>=2787)needed.push('dQ');
         if(line>=2790)needed.push('dQn');
         if(line>=2794&&line!==2796)needed.push('dQop1','dQ<=');
@@ -174,10 +174,11 @@ export function requiredProofTools(q){
         if(line>=2816)needed.push('dR');
         if([2832,2838,2843,2844,2845,2846].includes(line))needed.push('dQ2R');
         if([2832,2834,2839,2844,2845,2846,2848].includes(line))needed.push('dR+');
-        if([2830,2836,2839,2841,2846].includes(line))needed.push('dRn');
-        if([2830,2836,2839,2841,2849,2850].includes(line))needed.push('dR<=');
-        if([2830,2839,2841,2843,2845,2846,2848].includes(line))needed.push('dR*');
-        if(line===2841)needed.push('dsqrt');
+        if([2830,2836,2839,2841,2843,2844,2845,2846,2848].includes(line))needed.push('dRn');
+        if([2843,2844,2845,2846,2848].includes(line))needed.push('dR-');
+        if([2830,2836,2839,2841,2850].includes(line))needed.push('dR<=');
+        if([2830,2839,2841,2843,2844,2845,2846,2848].includes(line))needed.push('dR*');
+        if([2841,2844,2845,2846].includes(line))needed.push('dsqrt');
         if([2844,2845,2846].includes(line))needed.push('dQsqrt2');
         if(line===2846)needed.push('dR/');
         if(line>=2852)needed.push('dCauchy');

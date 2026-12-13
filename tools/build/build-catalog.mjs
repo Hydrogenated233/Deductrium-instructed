@@ -19,6 +19,13 @@ for (const [index, raw] of mapData.split('\n').entries()) {
 }
 const polygon = new Polygon(6, 4);
 initMap(polygon);
+import {courseTarget} from './number-corrections.mjs';
+const lessonTitles = new Map([
+    ['dZ+','解锁整数加法与减法'],['dZop','解锁整数计算和数对、自然数次序引理'],
+    ['dQ','解锁分数等价类和有理数集 Q'],['dQop1','解锁有理数加减法'],
+    ['dR','解锁戴德金分割和实数集 R'],['dRn','解锁实数常量，例如 dR3 展开 3r'],
+    ['dCauchy2R','解锁单调不减的条件与数列对应的下集']
+]);
 const catalog = [], rewards = [];
 for (const [hash, tile] of blockMap) {
     if (![2, 3].includes(tile.type)) continue;
@@ -28,7 +35,7 @@ for (const [hash, tile] of blockMap) {
     const info = {id: name === 'Z299' ? hash : name || hash, hash, name: name || null, sourceLine};
     if (tile.type === 3) {
         if(sourceLine===2817 && !name && text.includes('Q2R')) info.id=info.name='dQ2R';
-        rewards.push({...info, title: text.replaceAll('\n', ' ')});
+        rewards.push({...info, title: lessonTitles.get(info.name)??text.replaceAll('\n', ' ')});
         continue;
     }
     const match = text.match(/\n#(p|d|t|t:=)$/);
@@ -37,7 +44,7 @@ for (const [hash, tile] of blockMap) {
     const statement = text.slice(0, match.index).trim();
     let target = statement.replaceAll('\n', '');
     if (['p','d'].includes(match[1])) target = target.replaceAll('||', '|');
-    const entry = {...info, kind: match[1], target};
+    const entry = {...info, kind: match[1], target:courseTarget(sourceLine,target)};
     if (match[1] === 't:=') entry.statement = statement;
     catalog.push(entry);
 }
