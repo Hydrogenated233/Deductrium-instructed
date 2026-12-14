@@ -27,13 +27,19 @@ input[type=text],input[type=search],.inhabitat input:not([type]),#tactic-input{b
 .rule-context-menu{inset:auto;margin:0;min-width:8rem;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--paper,#fafcf9);color:var(--ink);box-shadow:0 4px 18px #0003}
 .rule-context-menu:popover-open{display:grid;gap:2px}
 .rule-context-menu button{text-align:left}
-.rule-row{display:flex;align-items:baseline;min-height:30px;gap:10px;border-bottom:1px solid #e8ece8;padding:3px 7px}
+.rule-row{display:flex;flex-wrap:wrap;align-items:baseline;min-height:30px;gap:1px 4px;border-bottom:1px solid #e8ece8;padding:3px 0}
 .rule-row:nth-child(even){background:#f8faf8}
 .rule-name,.folder{border:0;background:transparent;padding:1px 4px;color:#275f49}
 .folder-tree-actions{display:inline-flex;flex-wrap:wrap;gap:4px;margin-inline-start:auto}
 .folder-tree-actions button{padding:1px 4px;font-size:12px}
-.rule-name{font:600 13px/1.45 Consolas,monospace;min-width:36px;text-align:left}
-.rule-formula{line-break:anywhere;font:16px/1.5 Cambria,"Times New Roman",serif}
+/* Fit the whole formula beside the name or give it a full line below.
+   Flex wrapping happens before the formula shrinks to the row width. */
+.rule-identity{display:flex;flex:none;flex-direction:column;align-items:flex-start;max-width:100%}
+.rule-name{font:600 13px/1.45 Consolas,monospace;max-width:100%;min-width:0;overflow-wrap:anywhere;text-align:left}
+.rule-formula{flex:0 1 max-content;min-width:0;line-break:anywhere;font:16px/1.5 Cambria,"Times New Roman",serif}
+.rule-metadata{display:flex;gap:4px;max-width:100%;padding-inline:4px;font:11px/1.35 system-ui}
+.rule-macro{flex:none;font-weight:650}
+.rule-source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .rule-row p{margin:4px}
 .footer{z-index:2;left:0;right:0;bottom:0;padding:8px 14px 10px;border:0;border-top:1px solid var(--line);border-radius:0;background:#f4f7f3}
 .footer .right button{font-size:12px;margin-bottom:4px}
@@ -101,25 +107,17 @@ body{padding:0}
 #selection-count{color:#296343}
 #rule-status:not(:empty){grid-column:1/-1;font:12px/1.5 system-ui;color:#31563f;margin:2px 0;max-height:3em;overflow:auto;overflow-wrap:anywhere}
 .rule-empty{margin:0;padding:8px 2px;color:#637569;font:13px/1.5 system-ui}
-#deduct-list.organizing .rule-row{cursor:default;user-select:none;display:grid;align-items:start;grid-template-columns:18px fit-content(38%) minmax(0,1fr);gap:1px 4px;padding:5px 3px}
-#deduct-list.organizing .folder{grid-column:2/-1;font:600 13px/1.5 system-ui}
-#deduct-list.organizing .rule-name{max-width:100%;min-width:0}
+#deduct-list.organizing .rule-row{cursor:default;user-select:none;align-items:start;padding:5px 3px 5px 25px}
+#deduct-list.organizing .rule-row>input{position:absolute;left:3px}
+#deduct-list.organizing .folder{font:600 13px/1.5 system-ui}
 #deduct-list.organizing .rule-row[aria-selected=true]{background:#dceee3;box-shadow:inset 3px 0 #37805a}
 #deduct-list.organizing:focus .rule-row.is-focused{outline:1px solid #458260;outline-offset:-1px}
 #deduct-list.organizing{outline-offset:1px}
 #deduct-list .rule-row.is-cut{opacity:.55}
-.rule-location{grid-column:2/-1}
+.rule-location{flex-basis:100%}
 #rule-path button[data-drop=into],#deduct-list [data-drop=into],#deduct-list[data-drop=into]{outline:2px solid #367651;outline-offset:-2px;background:#d0e9d8}
 #deduct-list [data-drop=before]{box-shadow:inset 0 3px #29764d!important}
 #deduct-list [data-drop=after]{box-shadow:inset 0 -3px #29764d!important}
-.rule-row{gap:4px;padding:3px 0}
-.rule-name{max-width:50%;overflow-wrap:anywhere}
-.rule-identity{display:flex;flex-direction:column;align-items:flex-start;max-width:50%;min-width:0}
-.rule-identity .rule-name{max-width:100%;min-width:0}
-.rule-metadata{display:flex;gap:4px;max-width:100%;padding-inline:4px;font:11px/1.35 system-ui}
-.rule-macro{flex:none;font-weight:650}
-.rule-source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
-#deduct-list.organizing .rule-identity{max-width:100%}
 .proof-lane h3{margin-bottom:8px}
 #prop-list:empty:before{content:"推导出的每一行都会出现在这里。";grid-column:1/-1;color:#66786c;padding:14px 0}
 .proof-lane .footer{position:relative;inset:auto;flex:none;padding:7px 10px}
@@ -247,4 +245,3 @@ body{padding:0}
 #panel-1 .autocomplete-list .hint{overflow-wrap:anywhere}
 #copygateD:empty{display:none}
 #copygateD-wrapper:has(#copygateD:empty){padding:0}
-#panel-1 .rule-formula{min-width:0}

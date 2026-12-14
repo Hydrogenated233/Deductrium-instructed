@@ -8,7 +8,7 @@ import {extraReference} from '../content/reference/reference-extra.mjs';
 import {strategyReference} from '../content/reference/strategy-reference.mjs';
 import {fsReference} from '../content/reference/reference-fs.mjs';
 import {courseReadings,readingDetails} from '../course/readings.mjs';
-import {metatheorems} from '../content/logic/metatheorems.mjs';
+import {metatheorems,prefixHelp} from '../content/logic/metatheorems.mjs';
 import {groupSpecs,purposes} from '../content/curriculum.mjs';
 import {reflectionQuestions} from '../content/questions/reflection-questions.mjs';
 import {explorationFor} from '../content/explorations.mjs';
@@ -1115,6 +1115,9 @@ function introduce(added,status){
     return c.unlock&&[c.unlock,...(c.alsoUnlocksWith||[])].some(id=>newlyOwned.has(id));
   });
   if(status)engineStatus=status;
+  // A purchase can include earlier metarules. Open the example for the tool
+  // the reader chose first, even if a prerequisite has an earlier card.
+  fresh.sort((a,b)=>Number(newlyOwned.has(b.unlock))-Number(newlyOwned.has(a.unlock)));
   recentTools=fresh;
   const pack=theoremPacks.find(p=>newlyOwned.has(p.id)&&!book.disclosures['introduced/pack/'+p.id]);
   if(!fresh.length&&!pack)return;
@@ -1133,18 +1136,22 @@ function renderTools(){
   let matches=0;
   const matchesName=c=>[c.id,c.name,...(metatheorems.includes(c)?['m'+c.id]:[]),...c.aliases].some(k=>k.toLowerCase()===query);
   const exact=query&&(cards.find(c=>c.term&&matchesName(c))||cards.find(c=>c.id.toLowerCase()===query)||cards.find(matchesName));
+  if(exact?.prefix||(!query&&(referenceCategory==='meta'||metatheorems.some(c=>c.prefix&&referenceIds.includes(c.id))))){
+    host.append(make('p',prefixHelp,'prefix-help'));
+  }
   const ordered=exact?[exact,...cards.filter(c=>c!==exact)]:cards;
   for(const card of ordered){
     if(!query&&referenceIds.length&&!referenceIds.includes(card.id))continue;
     const pack=packById.get(card.id);
-    const searchable=[card.name,card.id,card.unlock,...(metatheorems.includes(card)?['m'+card.id,'元规则 元定理']:[]),...card.aliases,card.when,card.example,card.pitfall,
+    const searchable=[card.name,card.id,card.unlock,...(metatheorems.includes(card)?['m'+card.id,'元规则 元定理']:[]),card.prefix&&'规则名前缀 '+card.prefix,...card.aliases,card.when,card.example,card.pitfall,
       ...(pack?[pack.title,pack.purpose,...pack.rules,'定理包 大礼包']:[])].join(' ').toLowerCase();
     if(query&&!searchable.includes(query))continue;
     const d=make('details',null,'ref-card');
     d.dataset.card=card.id;
     const badge=pack?(packOwned(pack)?'已取得':'可预读'):engineStatus.restrictedTools?.includes(card.unlock)?'本题受限':cardAvailable(card,engineStatus)?'可用':'可预读';
     const identifier=metatheorems.includes(card)?'m'+card.id:card.id;
-    const heading=card.term?card.name:(pack?.title||card.name)+' · '+identifier+'　'+badge;
+    const shortcut=card.prefix?' · 前缀 '+card.prefix:'';
+    const heading=card.term?card.name:(pack?.title||card.name)+' · '+identifier+shortcut+'　'+badge;
     append(d,make('summary',heading),make('p',card.when),make(card.term?'p':'pre',card.example,'example'),make('p',card.pitfall,'pitfall'));
     if(pack)d.append(button('查看包内规则与取得条件',()=>openPacks(pack.id),'route-link'));
     else if(card.unlock&&!cardAvailable(card,engineStatus))d.append(button('查看解锁条件',()=>openUnlocks({tool:card.unlock}),'anchor-btn'));

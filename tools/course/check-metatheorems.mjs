@@ -30,6 +30,14 @@ const cases = {
   },
   dt(k) {
     k.addHypothese(parse('$0'));
+    k.deduct({deductionIdx:'a1',conditionIdxs:[],replaceValues:[parse('$0'),parse('$1')]});
+    k.deduct({deductionIdx:'mp',conditionIdxs:[1,0],replaceValues:[]});
+    k.addMacro('keepH','录制定理*');
+    k.removePropositions();
+    k.deduct({deductionIdx:'>keepH',conditionIdxs:[],replaceValues:[parse('p'),parse('q')]});
+    assert.ok(ast.equal(k.propositions.at(-1).value,parse('p>(q>p)')));
+    k.removePropositions();
+    k.addHypothese(parse('$0'));
     k.addHypothese(parse('$1'));
     k.deduct({deductionIdx:'.&',conditionIdxs:[0,1],replaceValues:[]});
     k.addMacro('joinand','录制定理*');
@@ -75,6 +83,13 @@ const cases = {
     expectRule(k,name,'#nf($0,$2)⊢V$2:($1>#nf($0,$2))');
   },
   et(k) {
+    const example=metatheorems.find(card=>card.id==='et').example;
+    assert.match(example,/hyp Vx:\(x@a>Ey:\(y@x&y@b\)\)\nd vce\.&1 0/);
+    assert(!k.deductions['vce.&1']);
+    k.addHypothese(parse('Vx:(x@a>Ey:(y@x&y@b))'));
+    k.deduct({deductionIdx:'vce.&1',conditionIdxs:[0],replaceValues:[]});
+    assert.ok(ast.equal(k.propositions.at(-1).value,parse('Vx:(x@a>Ey:y@x)')));
+    k.removePropositions();
     const name = k.metaExistTheorem('.&1',source);
     assert.equal(name,'e.&1');
     expectRule(k,name,'(E$2:($0&$1))⊢E$2:$0');

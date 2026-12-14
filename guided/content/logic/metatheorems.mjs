@@ -1,32 +1,33 @@
 // IDs match the rules in the original formal system. Aliases include the names of
 // generated rules, so a learner can look up the notation that appeared in a proof.
+export const prefixHelp='在推理输入栏写 d，然后把已解锁的前缀和规则名连写，后面照常填行号或参数。工作台会当场生成并使用这条规则，无需先在规则列表里创建它。多个前缀可以连用。';
 export const metatheorems = [
   {
-    id:'cdt', unlock:'mct', alsoUnlocksWith:['mcpt'], name:'条件演绎元定理',
+    id:'cdt', unlock:'mct', alsoUnlocksWith:['mcpt'], name:'条件演绎元定理',prefix:'c',
     aliases:['mct','mcdt','cR','cmp','ccmp','共同前件','在假设下推理'],
     when:'手上的两行是 H→(A→B) 和 H→A。你想在 H 成立时用一次 mp，又希望结论保留 H。',
-    example:'如果 p0 是 H→(A→B)，p1 是 H→A，输入 cmp 0 1 就能得到 H→B。读 cmp 时，把它拆成前缀 c 和规则 mp。再添一个 c，ccmp 就保留两层共同前件。',
+    example:'在空表试这三行\nhyp h>(p>q)\nhyp h>p\nd cmp 0 1\n\n得到 h>q。看共同前件 h 后面的两项，p>q 和 p 正好可以用 mp。把 c 写在 mp 前面，就能保留 h。要保留两层共同前件，可以直接写 ccmp。',
     pitfall:'检查各行最外层的 H 是否相同。H→A 和 K→(A→B) 缺少这个共同条件。'
   },
   {
-    id:'dt', unlock:'mdt', name:'演绎元定理',
+    id:'dt', unlock:'mdt', name:'演绎元定理',prefix:'>',
     aliases:['mdt','>R','解除假设','最后一个前提','假设变蕴含'],
     when:'你在假设 B 下推出 C，希望把这段证明收成 B→C，供别处使用。',
-    example:'在空表依次输入 hyp $0、hyp $1、.& 0 1，再用 m joinand 录下合取引入。回到空表后，输入 hyp p，再输入 >joinand 0 q，就得到 q→(p∧q)。再加一层 >，连 p 也能收进箭头。',
-    pitfall:'每次移走最后一条前提。想先解除 A，就在录制时把 A 排到末尾。原规则必须至少有一个前提。'
+    example:'先在空表录一条只有一个前提的规则\nhyp $0\nd a1 $0 $1\nd mp 1 0\nm keepH\n\nkeepH 从 p 推出 q>p。录好后，直接输入\nd >keepH p q\n\n得到 p>(q>p)。前缀 > 把原来要提供的 p 移到了箭头左边，>keepH 不用另录。',
+    pitfall:'每次移走最后一条前提。要解除哪条假设，就把它排在最后。选一条有推导步骤且有前提的规则，不能直接对 mp 用 >。'
   },
   {
-    id:'idt', unlock:'midt', alsoUnlocksWith:['mcpt'], name:'逆演绎元定理',
+    id:'idt', unlock:'midt', alsoUnlocksWith:['mcpt'], name:'逆演绎元定理',prefix:'<',
     aliases:['midt','<R','<a1','拆蕴含','增加条件'],
     when:'一条规则的结论形如 A→B，而你的证明表里已经有 A。逆演绎会把 A 放在规则条件的末尾，今后可直接取 B。',
-    example:'若 p0 是 p，输入 <a1 0 q，便得到 q→p。这里 p 填的是 a1 结论最外层的前件，q 仍可自由选取。',
+    example:'若 p0 是 p，直接输入 d <a1 0 q，就得到 q→p。这里 p 填的是 a1 结论最外层的前件，q 仍可自由选取。',
     pitfall:'先看结论最外层是不是箭头。一次只移出最外层的前件，原有条件仍须提供。'
   },
   {
-    id:'cmt', unlock:'mcmt', name:'组合元定理',
+    id:'cmt', unlock:'mcmt', name:'组合元定理',prefix:':',
     aliases:['mcmt',':a1,mp','串联规则','组合规则','中间结论'],
-    when:'你反复先用一条规则，再把它的结论当作下一条规则的第一个前提。组合可以把这两步录成一次。',
-    example:'在 :a1,mp 中，a1 提供 A→(B→A)，正好填进 mp 的第一个条件。若 p0 是 p，输入 :a1,mp 0 q，便可直接得到 q→p。',
+    when:'你反复先用一条规则，再把它的结论当作下一条规则的第一个前提。把两个规则名写在同一条命令里，就能一次完成这两步。',
+    example:'若 p0 是 p，输入 d :a1,mp 0 q，就能得到 q→p。冒号后先写提供结论的 a1，再用逗号接上 mp。这样 a1 给出的 p→(q→p) 就填进了 mp 的第一个条件。',
     pitfall:'逗号后是接收结果的规则。::a,b,c 先组合 a、b，再把组合结果交给 c。:a,:b,c 则先把 b、c 合成接收规则。c 有两个前提时，:a:b,c 分别用 a、b 的结果填入。若第一个前提要用已有证明行，写 :#:<a1,c.t，只用 <a1 填第二个前提。'
   },
   {
@@ -37,32 +38,32 @@ export const metatheorems = [
     pitfall:'若输入 p>q，取 p 真、q 假就失败。带量词或等号的数学事实需要另证；可先用命题字母代表这些子式，只提交连接词构成的那一层。'
   },
   {
-    id:'q', unlock:'1st', name:'一阶逻辑公理模式',
+    id:'q', unlock:'1st', name:'一阶逻辑公理模式',prefix:'v',
     aliases:['mq','公理概括','量化公理','va1','vR','全称闭包'],
     when:'你要在任意 x 处使用同一个公理。给整条无前提公理加上 ∀x，就能在量词之内保留原有的命题结构。把所有自由变元都这样量化，所得公式叫全称闭包（universal closure）。',
-    example:'输入 va1 x p q，得到 ∀x:(p→(q→p))。va1 的第一个参数是任取的变量，后面两个参数和 a1 一样。',
+    example:'输入 d va1 x x@a x@b，得到 ∀x (x∈a → (x∈b → x∈a))。把 v 加在 a1 前面时，先填量词变量 x，后面两个参数和 a1 一样。',
     pitfall:'q 只接受没有条件的公理模式。带有证明步骤的自录定理可以在学到 cvt 或 vt 后概括。'
   },
   {
-    id:'cvt', unlock:'mcvt', alsoUnlocksWith:['mvt','met'], name:'条件概括元定理',
-    aliases:['mcvt','vc','vR','vmp','逐点推理','全称条件','条件泛化'],
+    id:'cvt', unlock:'mcvt', alsoUnlocksWith:['mvt','met'], name:'条件概括元定理',prefix:'v',
+    aliases:['mcvt','vc','vR','vmp','vcmp','逐点推理','全称条件','条件泛化'],
     when:'几条前提各自对所有 x 成立。要证明结论也对所有 x 成立，可以先想同一个 x 处该怎样推。',
-    example:'如果 p0 是 ∀x:(P(x)→Q(x))，p1 是 ∀x:P(x)，输入 vmp 0 1 就能得到 ∀x:Q(x)。想想同一个 x，两条前提在它身上正好能做一次 mp。',
+    example:'在空表输入\nhyp Vx:(x@a>x@b)\nhyp Vx:x@a\nd vmp 0 1\n\n得到 Vx:x@b。看两行共同的 Vx 里面，正好能用 mp。若 Vx 里面还有共同前件，解锁 c 后可直接用 vcmp，先写外层的 v，再写内层的 c。',
     pitfall:'这里每一条条件也要带 ∀x。手里只有 P(t) 时，还缺少对任意 x 的保证。'
   },
   {
-    id:'vt', unlock:'mvt', alsoUnlocksWith:['met'], name:'概括元定理',
+    id:'vt', unlock:'mvt', alsoUnlocksWith:['met'], name:'概括元定理',prefix:'u',
     aliases:['mvt','uR','u<a1','自由出现','#nf','全称概括','全称引入','任意对象'],
     when:'你在几个不依赖 x 的假设下推出 Q(x)。既然证明里没有对 x 作额外假定，结论就可以写成 ∀x Q(x)。',
-    example:'假如 p0 是 y=y，输入 u<a1 0 x (x=x)，得到 ∀x:((x=x)→(y=y))。这里可以任取 x，因为原先的 y=y 与 x 无关。',
-    pitfall:'逐条检查仍在使用的假设。若把 A 换成 x=y，假设就限制了 x。规则上的 #nf(A,x) 正是为了挡住这种概括。'
+    example:'已解锁逆演绎时，若 p0 是 y@a，输入 d u<a1 0 x x@a，得到 Vx:(x@a>y@a)。先读 <a1，它从 y@a 推出 x@a>y@a。再读最前面的 u，它只给结论加上 Vx。',
+    pitfall:'逐条检查仍在使用的假设。若把 y@a 换成 x@a，假设就限制了 x。规则上的 #nf(A,x) 正是为了挡住这种概括。'
   },
   {
-    id:'et', unlock:'met', name:'特称元定理',
-    aliases:['met','eR','e.&1','存在量词','传递见证','存在命题','存在量词下的推理'],
+    id:'et', unlock:'met', name:'特称元定理',prefix:'e',
+    aliases:['met','eR','e.&1','vce.&1','叠加前缀','存在量词','传递见证','存在命题','存在量词下的推理'],
     when:'已知有对象满足 P，且同一个对象满足 P 时必满足 Q，就能推出有对象满足 Q。用这条元定理得到的结论仍带存在量词。',
-    example:'若 p0 是 ∃x:(P(x)∧Q(x))，输入 e.&1 0 就得到 ∃x:P(x)。其中 .&1 是取出合取左边的规则，加上前缀 e 后，满足 P 和 Q 的那个对象也满足 P。',
-    pitfall:'∃x P(x) 和 ∃x Q(x) 可能分别由不同的对象满足，两条前提合起来还不够证明 ∃x(P(x)∧Q(x))。'
+    example:'有合取消去规则 .&1 时，若 p0 是 Ex:(x@a&x@b)，输入 d e.&1 0 就得到 Ex:x@a。\n\n再试一次组合。已解锁条件演绎 c 时，在空表输入\nhyp Vx:(x@a>Ey:(y@x&y@b))\nd vce.&1 0\n\n结果是 Vx:(x@a>Ey:y@x)。从外往里读，v 保留 Vx，c 保留前件 x@a，e 保留 Ey。最里面用 .&1 取出 y@x。整条命令只引用 p0。',
+    pitfall:'e 只能加在恰有一个前提的规则前。∃x P(x) 和 ∃x Q(x) 可能由不同对象满足，所以不能用 e.& 把它们合成 ∃x(P(x)∧Q(x))。'
   },
   {
     id:'ifft', unlock:'mifft', name:'互推替换元定理',

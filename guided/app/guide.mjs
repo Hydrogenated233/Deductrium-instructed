@@ -1,4 +1,5 @@
-import {numberStages,numberPassages} from '../solutions/number-reading.mjs';
+import {numberStages} from '../solutions/number-reading.mjs';
+import {passages,passageRanges} from '../solutions/passages/index.mjs';
 import {loadGuide} from '../solutions/catalog.mjs';
 import {courseReadings,readingDetails} from '../course/readings.mjs';
 import {explorationFor} from '../content/explorations.mjs';
@@ -44,8 +45,8 @@ function searchable(q,s){
         for(const item of [...r.imports||[],...r.exports||[]])words.push(item.name);
         for(const lemma of [r,...r.alsoProved||[]]){
             words.push(lemma.lemmaTarget);
-            for(const part of lemma.sections||lemma.partialSections||[]){
-                words.push(part.title,part.statement,classicLemmaReading(part.statement)?.[0],...(part.groups||[]).map(g=>g.title));
+            for(const [i,part] of (lemma.sections||lemma.partialSections||[]).entries()){
+                words.push(part.title,part.statement,classicLemmaReading(part.statement)?.[0],...passages(q.sourceLine,i,part).map(g=>g.title));
                 for(const cmd of part.commands){
                     const name=definedName(cmd);if(name)words.push(name);
                 }
@@ -212,20 +213,24 @@ async function copy(text,code,status){
 const commandPageSize=50;
 function proofPart(part,i,total,formal,longProof){
     const box=el('details',null,'proof-part');box.open=!longProof&&(total===1||i===0);
+    const notes=passages(active.sourceLine,i,part);
     const reading=formal&&classicLemmaReading(part.statement);
     const rule=formal&&part.commands.find(cmd=>cmd.startsWith('m '))?.slice(2);
     const caption=rule&&sharedRuleLabel(rule,part.statement);
-    box.append(el('summary',(i+1)+'　'+(/^引理 \d+$/.test(part.title)?caption||reading?.[0]||part.statement||part.title:part.title)));
+    let heading=part.title;
+    if(/^引理 \d+$/.test(heading))heading=caption||reading?.[0]||(notes.length===1&&notes[0].title)||part.statement||part.title;
+    if(heading==='完成本题'&&notes.length===1)heading=notes[0].title;
+    box.append(el('summary',(i+1)+'　'+heading));
     if(longProof&&rule)box.firstElementChild.append(' ',el('code',rule,'proof-name'));
     const goal=part.statement||(formal&&active.sourceLine>=2785&&part.results?.at(-1)?.replace(/^录得 /,''));
     if(goal)box.append(el('p',goal,'target'));
-    if(part.why)box.append(el('p',part.why));
-    if(reading)box.append(el('p',reading[1]));
-    if(box.open)appendCommands(box,part,formal);
+    if(notes.length===1)box.append(el('p',notes[0].why));
+    else if(part.why||reading)box.append(el('p',part.why||reading[1]));
+    if(box.open)appendCommands(box,part,formal,notes);
     else box.addEventListener('toggle',function expand(){
         if(!box.open)return;
         box.removeEventListener('toggle',expand);
-        appendCommands(box,part,formal);
+        appendCommands(box,part,formal,notes);
     });
     return box;
 }
@@ -233,12 +238,6 @@ function appendCommandRows(box,part,formal,start,end,tableRow){
     let steps=el('ol');steps.start=start+1;
     for(let j=start;j<end;j++){
         const cmd=part.commands[j];
-        const group=part.groups?.find(g=>g.start===j);
-        if(group){
-            if(steps.childElementCount)box.append(steps);
-            box.append(el('h3',group.title),el('p',group.why));
-            steps=el('ol');steps.start=j+1;
-        }
         const row=el('li'),pre=el('pre',cmd,'step-code'),button=el('button','复制','copy'),status=el('span',null,'copy-result');
         row.dataset.command=String(j);
         status.setAttribute('role','status');button.onclick=()=>copy(cmd,pre,status);
@@ -252,9 +251,7 @@ function appendCommandRows(box,part,formal,start,end,tableRow){
     }
     box.append(steps);
 }
-function appendCommands(box,part,formal){
-    const groups=formal&&numberPassages(part);
-    if(groups)part={...part,groups};
+function appendCommands(box,part,formal,notes){
     const count=part.commands.length;
     if((formal&&count>1)||count>commandPageSize){
         const b=el('button',formal?'复制本表命令':'复制本段代码','copy'),status=el('span',null,'copy-result');
@@ -271,19 +268,23 @@ function appendCommands(box,part,formal){
         };
         box.append(b,status,all);
     }
-    if(count<=commandPageSize){appendCommandRows(box,part,formal,0,count,0);return;}
-    let tableRow=0;
-    for(let start=0;start<count;start+=commandPageSize){
-        const end=Math.min(start+commandPageSize,count),firstRow=tableRow;
-        const page=el('details',null,'command-page');
-        page.dataset.start=String(start);
-        page.append(el('summary','第 '+(start+1)+' 至 '+end+' 条命令'));
-        page.addEventListener('toggle',()=>{
-            if(page.open&&!page.querySelector('ol'))appendCommandRows(page,part,formal,start,end,firstRow);
-            if(!page.open)while(page.lastElementChild!==page.firstElementChild)page.lastElementChild.remove();
-        });
+    if(notes.length<2){appendCommandRows(box,part,formal,0,count,0);return;}
+    const folded=count>commandPageSize;
+    for(const {start,end,firstRow,range,title,why} of passageRanges(part,formal,notes)){
+        const page=el(folded?'details':'div',null,folded?'passage command-page':'passage');
+        const heading=el(folded?'summary':'h3');
+        heading.append(el('span',range,'row-range'),' ',title);
+        page.append(heading,el('p',why));
+        if(folded){
+            page.dataset.start=String(start);
+            page.dataset.end=String(end);
+            page.addEventListener('toggle',()=>{
+                const list=page.querySelector('ol');
+                if(page.open&&!list)appendCommandRows(page,part,formal,start,end,firstRow);
+                if(!page.open)list?.remove();
+            });
+        }else appendCommandRows(page,part,formal,start,end,firstRow);
         box.append(page);
-        if(formal)for(let j=start;j<end;j++)tableRow=part.commands[j].startsWith('m ')?0:tableRow+1;
     }
 }
 function revealCommand(box,j,cited=false){
@@ -291,7 +292,7 @@ function revealCommand(box,j,cited=false){
     const container=box.closest('.proof-tables');
     if(container)container.open=true;
     const locate=()=>{
-        const page=box.querySelector('[data-start="'+Math.floor(j/commandPageSize)*commandPageSize+'"]');
+        const page=[...box.querySelectorAll('.command-page')].find(p=>+p.dataset.start<=j&&j<+p.dataset.end);
         const focus=()=>{
             const row=box.querySelector('[data-command="'+j+'"]');
             if(!row)return;
@@ -317,7 +318,9 @@ function downloadSheets(q,recipe){
         lines.push('','每表从空表开始，只粘贴命令行。录制规则后保留笔记，另开下一表。');
         for(const [i,part] of recipe.sections.entries()){
             lines.push('','表 '+(i+1)+'　'+part.title,part.why||'');
-            for(const group of numberPassages(part)||[])lines.push('从第 '+(group.start+1)+' 条命令开始　'+group.title+'。'+group.why);
+            for(const group of passageRanges(part,true,passages(q.sourceLine,i,part))){
+                lines.push(group.range+'　'+group.title+'。'+group.why);
+            }
             lines.push('',...part.commands);
         }
         const url=URL.createObjectURL(new Blob(['\ufeff',lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));
@@ -341,7 +344,9 @@ function appendProof(proof,parts,formal,showConclusion=false){
         }
     }
     const count=parts.reduce((sum,part)=>sum+part.commands.length,0);
-    const longProof=parts.length>8||count>120||parts.some(part=>part.commands.length>commandPageSize);
+    // A single table already has collapsible passages. Avoid wrapping its
+    // outline in two more closed panels.
+    const longProof=parts.length>1&&(parts.length>8||count>120||parts.some(part=>part.commands.length>commandPageSize));
     const tables=longProof?el('details',null,'proof-tables'):proof;
     const boxes=parts.map((part,i)=>proofPart(part,i,parts.length,formal,longProof));
     if(longProof){
@@ -443,7 +448,7 @@ function display(focus=false){
         proof.append(el('h2',recipe.refutation?'在类型层验证反证':q.kind==='t:='?'定义与验算':'完整证明'));
         if(recipe.refutation)proof.append(el('p','最后一行把题面所求的项当作假设，从这个假设推出 False。可以在类型层逐行检查这份反证。'));
         if(recipe.sections.length)proof.append(el('p',formal?
-            '每张推导表都从空表开始，行号从 0 数起。可以点「复制本表命令」，粘贴到推理层输入栏并按回车。m 会把这张表的结论录成一条规则。':
+            '每张推导表从 p0 开始。同一表内分段阅读时，沿用前面的行号和结论。点「复制本表命令」可一次粘贴整表，m 会把结论录成规则。':
             '在原来的类型笔记末尾接着写。下面每条代码占一行，按顺序输入即可。'));
         else proof.append(el('p','前题写下的定义已经满足这道题的要求。保留这些行，回到教材点「'+(q.kind==='t:='?'检查定义':'验证证明')+'」。'));
         if(recipe.budget>10000)proof.append(el('p','这份证明有些行需要较长时间展开。如果工作台提示超时，在「每行最多等待」选 '+recipe.budget/1000+' 秒，再重新验算这一行。','note'));

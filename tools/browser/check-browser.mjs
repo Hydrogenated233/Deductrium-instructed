@@ -272,12 +272,18 @@ try{
   await click('#target .primary');
   await until(()=>run("!document.querySelector('#tools-dialog').hidden && !!document.querySelector('[data-card=dt]')"),'初次解锁演绎元定理');
   await waitText('#tool-results','新解锁的数学工具');
+  await waitText('#tool-results .prefix-help','无需先在规则列表里创建');
+  await waitText('[data-card=dt] summary','前缀 >');
+  await waitText('[data-card=dt] pre','d >keepH p q');
   await waitText('#wallet','0 µg');
   await page.locator('#tool-search').fill('mdt');
   assert(await page.locator('[data-card="dt"] pre').isVisible());
   await click('#tools-dialog .close');await frame.getByRole('button',{name:'元定理用法'}).click();
   await page.locator('#tools-dialog').waitFor({state:'visible'});
   assert.equal(await category('meta').getAttribute('aria-pressed'),'true');
+  await page.locator('#tool-search').fill('vce.&1');
+  await waitText('[data-card=et][open] pre','d vce.&1 0');
+  await waitText('[data-card=et][open] pre','Vx:(x@a>Ey:y@x)');
   await page.locator('#tool-search').fill('mdt');
   assert(await page.locator('[data-card="dt"]').isVisible());
   await selectCategory('all');

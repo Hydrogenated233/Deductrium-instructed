@@ -44,6 +44,7 @@ try{
     assert.equal(await page.locator('#index a').count(),594);
     const graph=await page.evaluate(async()=>{
         const {loadGuide}=await import('/solutions/catalog.mjs');
+        const {passages,passageRanges,readings}=await import('/solutions/passages/index.mjs');
         const g=await loadGuide(),missing=[];
         for(const line of g.order){
             const record=g.records[line];
@@ -55,15 +56,40 @@ try{
                 if(!found)missing.push([line,from,name]);
             }
         }
-        let longest;
+        let longest,passageCount=0,splitTables=0,commands=0;
+        const unused=new Set(Object.keys(readings));
         for(const line of g.order){
             const sections=g.records[line].sections||[];
             for(const [part,section] of sections.entries()){
+                const key=line+'.'+part,n=section.commands.length;
+                const notes=passages(line,part,section);
+                unused.delete(key);
+                commands+=n;
+                if(n>20)splitTables++;
+                if(!notes.length){
+                    if(n>20||!section.why)throw Error('缺少段落说明 '+key);
+                    continue;
+                }
+                const formal=/^(d |hyp |m |meta )/.test(section.commands[0]);
+                let row=formal?0:1;
+                const ranges=passageRanges(section,formal,notes);
+                if(ranges[0].start!==0)throw Error('遗漏开头 '+key);
+                for(const {start,end,title,why,firstRow,range} of ranges){
+                    passageCount++;
+                    if(!Number.isInteger(start)||start<0||start>=end||end>n||end-start>20||
+                        !title?.trim()||!why?.trim()||!range||firstRow!==row)throw Error('分段不符 '+key+' 第 '+start+' 条');
+                    for(let i=start;i<end;i++)row=formal&&section.commands[i].startsWith('m ')?0:row+1;
+                    if(formal)for(const m of why.matchAll(/\bp(\d+)\b/g)){
+                        if(!section.commands[+m[1]]||section.commands[+m[1]].startsWith('m '))throw Error('说明引用了不存在的命题 '+key+' '+m[0]);
+                    }
+                }
                 if(section.commands.length>(longest?.commands.length||0))longest={line,part,commands:section.commands,groups:section.groups};
             }
         }
-        return {missing,order:g.order,numbered:g.route.steps.length,longest};
+        return {missing,order:g.order,numbered:g.route.steps.length,longest,unused:[...unused],passageCount,splitTables,commands};
     });
+    assert.deepEqual(graph.unused,[],'逐表核对连续攻略中的分段编号');
+    console.log('核对 '+graph.commands+' 条命令、'+graph.passageCount+' 段说明，含 '+graph.splitTables+' 张超过 20 条命令的表。');
     assert.deepEqual(graph.missing,[],'每个引理名都应指向先前可见的定义');
     assert.deepEqual(await page.locator('#index a').evaluateAll(links=>links.map(a=>Number(a.hash.slice(3)))),graph.order);
     assert.deepEqual(await page.locator('#index .step-number').allTextContents(),
@@ -77,6 +103,20 @@ try{
     await page.locator('.proof-part').first().waitFor();
     assert.match(await page.locator('.proof-part').first().innerText(),/d mp 3 1/);
     assert.equal(await page.locator('#solution > .target').textContent(),'a>a');
+    await page.goto('http://guide.test/guide.html#q-1732');
+    const nested=page.locator('.command-page[data-start="53"]');
+    await nested.locator('summary').click();
+    assert.match(await nested.locator('summary').innerText(),/p53–p56/);
+    assert.equal(await nested.locator('li').first().evaluate(li=>li.value),53);
+    assert.equal(await nested.locator('li .step-code').first().textContent(),'d vc.Emp 26 52');
+    assert.match(await nested.locator('p').innerText(),/p26 和 p52/);
+    await page.goto('http://guide.test/guide.html#q-1348');
+    const typed=page.locator('.proof-part').nth(1);
+    await typed.locator(':scope > summary').click();
+    await typed.locator('.passage').first().waitFor();
+    assert(await typed.locator('.passage').count()>=2);
+    assert.equal(await typed.locator('li[data-command]').count(),34);
+    assert.equal(await typed.locator('ol').last().evaluate(o=>o.start),1+Number(await typed.locator('ol').last().locator('li').first().getAttribute('data-command')));
     const longest=graph.longest;
     assert(longest.commands.length>50);
     await page.goto('http://guide.test/guide.html#q-'+longest.line);

@@ -140,6 +140,40 @@ try {
     assert.match(await frame.locator('#hint').innerText(), /已移除 1 条所选规则/);
     assert.ok(!storedRules(await snapshot()).includes('EraseOrphan'));
     console.log('PASS: rule deletion confirmation and cancellation, native dependencies, inactive sheet, macro view, batch Delete, folder lift, favorites, export/import, orphan deletion');
+
+    // Short formulas can share the line. Long ones must get the full row
+    // below the name, both in the regular shelf and in the organizer.
+    const long = 'd a1 ('+Array(16).fill('a>b').join('>')+') c';
+    await run('clear', long, 'm s123', long, 'm set.extensionality');
+    const example = await rpc('snapshot');
+    example.current.favorites = ['s123'];
+    await rpc('restore', {state:example});
+    const search = frame.locator('#rule-search');
+    for (const width of [1200,660]) {
+        await page.locator('iframe').evaluate((el,w)=>el.width=w, width);
+        for (const editing of [false,true]) {
+            for (const key of ['a1','s123','set.extensionality']) {
+                await search.fill(key);
+                const layout = await frame.locator('.rule-row[data-key="'+key+'"]').evaluate(row=>{
+                    const name = row.querySelector('.rule-name');
+                    const range = document.createRange();
+                    range.selectNodeContents(name);
+                    const label = row.querySelector('.rule-identity').getBoundingClientRect();
+                    const formula = row.querySelector('.rule-formula').getBoundingClientRect();
+                    const end = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
+                    return {
+                        oneLine: range.getBoundingClientRect().height <= parseFloat(getComputedStyle(name).lineHeight)+1,
+                        beside: formula.left >= label.right && formula.top < label.bottom,
+                        fullRow: formula.top >= label.bottom && Math.abs(formula.left-label.left)<1 && Math.abs(formula.right-end)<1,
+                        fits: row.scrollWidth <= row.clientWidth+1
+                    };
+                });
+                assert.deepEqual(layout, {oneLine:true,beside:key==='a1',fullRow:key!=='a1',fits:true}, key+' width='+width+' editing='+editing);
+            }
+            await frame.locator('#organize').click();
+        }
+    }
+    console.log('PASS: rule names stay horizontal and long formulas use the full row below');
 } finally {
     await browser?.close();
     server.close();
