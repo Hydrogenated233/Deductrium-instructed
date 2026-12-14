@@ -133,6 +133,42 @@ try{
   await saved(third);await third.reload();await saved(third);
   assert.equal(await action.textContent(),'验证证明');
   assert.match(await third.locator('#wallet').textContent(),/：0 µg/);
+  // Keep a separate question draft, then rename its rule in the normal
+  // survival-mode library. Neither arguments nor the learner's text are IDs.
+  const desk=third.frameLocator('#engine');
+  const stored=()=>third.evaluate(async()=>(await import('/app/storage.mjs')).loadBook());
+  await third.locator('[data-layer=fs]').click();
+  for(const line of ['clear','d a1 $0 $1','m Seed','d Seed $0 $1','m SeedCopy','d Seed Seed b'])await run(line);
+  await hints();
+  await third.locator('#hint-pane textarea').fill('Seed');
+  await third.locator('#hint-pane').getByText('暂存本题推演',{exact:true}).click();
+  await saved(third);
+  await third.locator('#hint-sheet .close').click();
+  const recorded=(await stored()).book.drafts['.i'].proof;
+  assert.equal(recorded.rows[0][1][0],'Seed');
+  await run('clear');
+  await desk.locator('#organize').click();
+  const rename=desk.locator('#rename-item');
+  assert(await rename.isVisible() && await rename.isDisabled());
+  await desk.getByRole('checkbox',{name:'选择 Seed',exact:true}).check();
+  third.once('dialog',d=>d.accept('Lemma'));
+  await rename.click();
+  await desk.locator('#rule-status').filter({hasText:'已重命名'}).waitFor();
+  await desk.locator('#organize').click();
+  await third.reload();await saved(third);
+  const result=await stored(), proof=result.book.drafts['.i'].proof;
+  assert.equal(proof.rows[0][1][0],'Lemma');
+  assert.equal(proof.lastDeduction,'Lemma');
+  assert.equal(proof.rows[0][0],recorded.rows[0][0]);
+  assert.equal(result.book.notes['.i'],'Seed');
+  assert.equal(JSON.parse(result.engine.current.fs)[4].SeedCopy[2][0][0],'Lemma');
+  // Reuse the old name for an unrelated rule before replaying the draft.
+  await run('d a1 X Y');await run('m Seed');
+  await hints();
+  await third.locator('#hint-pane').getByText('恢复本题推演',{exact:true}).click();
+  await saved(third);
+  const tables=(await stored()).engine.current.hsTable.classic;
+  assert.deepEqual(tables.sheets[tables.index].rows,proof.rows);
   assert.deepEqual(errors,[]);
   console.log('多页面、即时刷新、导入回滚、跨层草稿、攻略跳转、侧栏和收费题恢复通过');
 }finally{await browser?.close();server.close()}

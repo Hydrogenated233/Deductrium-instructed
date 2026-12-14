@@ -74,6 +74,11 @@ function getRaw(){
 function snapshot(){
     return {version:1,current:getRaw(),base:baseState,labs,zone,route};
 }
+function proofDrafts(){
+    const proofs=[];
+    window.frameElement?.dispatchEvent(new CustomEvent('guided-proof-drafts',{detail:{zone,proofs}}));
+    return proofs;
+}
 // The parent cannot await a message round-trip during pagehide. Use the
 // same serializer and return a detached value to the same-origin reader.
 window.addEventListener('guided-exit-snapshot',event=>{
@@ -354,7 +359,7 @@ function boot(raw){
         rowObserver.observe(tt.inhabitList,{childList:true});
         markPending();
         setLayer(raw.layer);
-        editor=attachClassicEditor(fs,{favorites,fsData:raw.fs,creative,changed,
+        editor=attachClassicEditor(fs,{favorites,fsData:raw.fs,creative,changed,proofDrafts,
             inactiveSheets:()=>proofTable.sheets.filter((_,i)=>i!==proofTable.current),onRuleUsed:()=>{
                 if(narrowWorkbench.matches){byId('panel-1').classList.remove('mobile-reference');refreshReferenceButtons();}
             }});

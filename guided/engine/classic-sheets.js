@@ -17,6 +17,7 @@ export class ClassicSheets {
         this.sheets=book?structuredClone(book.sheets):[{id:newId(),name:'推理表 1',rows:[],input:''}];
         this.current=book?.index??0;
         gui.validateDefinition=(trial,symbol)=>this.validateDefinition(trial,symbol);
+        gui.preparePrefixRename=rename=>this.preparePrefixRename(rename);
         const rows=this.rows();
         if(book&&JSON.stringify(rows)!==JSON.stringify(this.sheets[this.current].rows)){
             this.current=this.sheets.push({id:newId(),name:'导入的推理表',rows,input:''})-1;
@@ -102,6 +103,24 @@ export class ClassicSheets {
             catch(error){throw Error('「'+sheet.name+'」'+error);}
         }
     }
+    // A restored prompt is shown as editable text. Its recorded slots are
+    // still authoritative only while the displayed prefix remains untouched.
+    restoredPrefix(){
+        const sheet=this.sheets[this.current];
+        return !this.gui.cmd.cmdBuffer.length && !sheet.input && Array.isArray(sheet.pending) &&
+            this.gui.actionInput.value===promptText(sheet.pending) ? sheet.pending : null;
+    }
+    preparePrefixRename(rename){
+        const prefix=this.restoredPrefix();
+        if(!prefix)return;
+        const next=prefix.slice();
+        for(const i of this.gui.cmd.promptRuleSlots(prefix))next[i]=rename(prefix[i]);
+        if(next.every((token,i)=>token===prefix[i]))return;
+        return ()=>{
+            this.sheets[this.current].pending=next;
+            this.gui.actionInput.value=promptText(next);
+        };
+    }
     capture(){
         const sheet=this.sheets[this.current],cmd=this.gui.cmd;
         sheet.rows=this.rows();
@@ -109,10 +128,7 @@ export class ClassicSheets {
         if(origins.length)sheet.inline=origins;
         else delete sheet.inline;
         const buffer=cmd.cmdBuffer, text=this.gui.actionInput.value;
-        // A bare prefix is shown as editable text on activation. Keep its
-        // rule references across further saves until the text is edited.
-        const unchanged=!buffer.length && !sheet.input && Array.isArray(sheet.pending) &&
-            text===promptText(sheet.pending);
+        const unchanged=this.restoredPrefix();
         if(!unchanged)delete sheet.pending;
         delete sheet.selection;
         if(unchanged || buffer[0]==='entr')sheet.input='';

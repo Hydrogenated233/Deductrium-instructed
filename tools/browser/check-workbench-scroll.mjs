@@ -133,15 +133,23 @@ try{
     const rule=frame.locator('#deduct-list [data-key='+JSON.stringify(before.key)+']');
     await rule.click({button:'right',position:{x:10,y:Math.ceil(-before.offset)+4}});
     await context.getByRole('button',{name:'删除规则'}).waitFor();
-    const renamePrompt=page.waitForEvent('dialog').then(async dialog=>{
-      assert.equal(dialog.type(),'prompt');
-      assert.equal(dialog.defaultValue(),before.key);
-      await dialog.dismiss();
-    });
-    await context.getByRole('button',{name:'重命名'}).click();
-    await renamePrompt;
+    const rename=context.getByRole('button',{name:'重命名'});
+    if(/^[mad.vuc<>#e:]/.test(before.key)){
+      assert(await rename.isDisabled(),before.key);
+      await context.press('Escape');
+    }else{
+      const renamePrompt=page.waitForEvent('dialog').then(async dialog=>{
+        assert.equal(dialog.type(),'prompt');
+        assert.equal(dialog.defaultValue(),before.key);
+        await dialog.dismiss();
+      });
+      await rename.click();
+      await renamePrompt;
+    }
     await frame.locator('#organize').click();
     assert(await frame.locator('#delete-rules').isVisible(),'Delete must be available next to Organize');
+    assert(await frame.locator('#rename-item').isVisible(),'Rename must be visible in the organizer');
+    assert(await frame.locator('.rule-navigation').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'The selection and rename controls should fit');
     await frame.locator('#bulk-actions').click();
     assert(await frame.locator('#new-folder').isVisible(),'Organizer actions must be available from the toolbar');
     await frame.locator('#bulk').press('Escape');
@@ -158,7 +166,7 @@ try{
     await frame.locator('#deduct-list').press('Shift+F10');
     await context.getByRole('button',{name:'删除所选规则'}).waitFor();
     assert.equal(await frame.locator('#selection-count').innerText(),'已选 2 项');
-    await context.getByRole('button',{name:'重命名'}).press('Escape');
+    await context.press('Escape');
     await context.waitFor({state:'hidden'});
     await frame.locator('#organize').click();
     await search.clear();

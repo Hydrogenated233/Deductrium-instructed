@@ -138,51 +138,60 @@ export class FormalSystem {
         delete this.deductions[name];
         return true;
     }
+    renameError(name) {
+        try {
+            if (this.getDeductionTokens(name).length > 1)
+                return TR("无法重命名快速元规则") + "。基础规则改名后，派生规则会自动更新。";
+        } catch (error) { return String(error); }
+        if (/^[mad.]/.test(name)) return TR("无法重命名系统规则");
+        if (!Object.hasOwn(this.deductions, name))
+            return TR("规则名称 ") + name + TR(" 不存在");
+        return null;
+    }
     renameDeduction(oldname, newname) {
-        if (this.getDeductionTokens(oldname).length > 1 || this.getDeductionTokens(newname).length > 1)
+        const error = this.renameError(oldname);
+        if (error) throw error;
+        if (this.getDeductionTokens(newname).length > 1)
             throw TR("无法重命名快速元规则");
-        if (oldname.match(/^[mad\.]/)) {
-            throw TR("无法重命名系统规则");
-        }
-        if (!this.deductions[oldname])
-            throw TR("规则名称 ") + oldname + TR(" 不存在");
-        if (this.deductions[newname])
-            throw TR("规则名称 ") + newname + TR(" 已存在");
-        const composedDs = [];
-        for (const [n, d] of Object.entries(this.deductions)) {
-            if (!d.steps)
-                continue;
-            if (oldname === n)
-                continue;
-            if (this.getDeductionTokens(n).length > 1) {
-                if (this.getdependency(oldname, n)) {
-                    composedDs.push(n);
-                }
-                continue;
+        const rename = ruleparser.renameReferences(oldname, newname);
+        const moves = new Map(), steps = new Map(), meta = [];
+        const stage = step => {
+            if (!step) return;
+            const next = rename(step.deductionIdx);
+            if (next !== step.deductionIdx) steps.set(step, next);
+        };
+        // A generated rule is still the same proof. Keep its formula and
+        // move the live entry, including helpers referenced by other macros.
+        // Resolve every name and collision before touching any live object.
+        for (const [name, rule] of Object.entries(this.deductions)) {
+            const next = rename(name);
+            if (next !== name) {
+                if (this.deductions[next] || moves.has(next))
+                    throw TR("规则名称 ") + next + TR(" 已存在");
+                moves.set(next, name);
             }
-            for (const s of d.steps) {
-                if (this.getdependency(oldname, s.deductionIdx)) {
-                    const tr = this.getDeductionTokens(s.deductionIdx);
-                    ruleparser.replaceNameByName(tr, oldname, newname);
-                    s.deductionIdx = ruleparser.stringify(tr);
-                }
-            }
+            rule.steps?.forEach(stage);
         }
-        for (const [n, p] of this.propositions.entries()) {
-            const s = p.from;
-            if (!s)
-                continue;
-            if (this.getdependency(oldname, s.deductionIdx)) {
-                const tr = this.getDeductionTokens(s.deductionIdx);
-                ruleparser.replaceNameByName(tr, oldname, newname);
-                s.deductionIdx = ruleparser.stringify(tr);
-            }
+        for (const row of this.propositions) stage(row.from);
+        for (const [name, macro] of Object.entries(this.metaMacro)) {
+            const output = structuredClone(macro.output);
+            if (!ruleparser.replaceNameByName(output, oldname, newname)) continue;
+            // Keep the serialized expression and the displayed signature in
+            // sync. Replace both records so a rejected line can restore them.
+            const signature = structuredClone(this.metaRules[name]);
+            signature.conclusions[0].name = ruleparser.stringify(output);
+            meta.push([name, {...macro, output}, signature]);
         }
-        for (const d of composedDs) {
-            delete this.deductions[d];
+        for (const [step, next] of steps) step.deductionIdx = next;
+        for (const [next, name] of moves) {
+            this.deductions[next] = this.deductions[name];
+            delete this.deductions[name];
+            this.parsedRules.delete(name);
         }
-        this.deductions[newname] = this.deductions[oldname];
-        delete this.deductions[oldname];
+        for (const [name, macro, signature] of meta) {
+            this.metaMacro[name] = macro;
+            this.metaRules[name] = signature;
+        }
     }
     addDeduction(name, d, from, macro, tempvars) {
         const deduction = this.ast2deduction(d);

@@ -135,14 +135,29 @@ export class RuleParser {
         }
         return [token];
     }
+    // Rewrite rule leaves, never a substring of a different rule or a
+    // metavariable. Share the same interpretation across the kernel and UI.
+    renameReferences(src, dst) {
+        const names = new Map([[src, dst]]);
+        return name => {
+            if (typeof name !== "string" || !name.includes(src)) return name;
+            if (!names.has(name)) {
+                const tree = this.parse(name);
+                names.set(name, this.replaceNameByName(tree, src, dst) ? this.stringify(tree) : name);
+            }
+            return names.get(name);
+        };
+    }
     replaceNameByName(r, src, dst) {
         if (r[0] === src && r.length === 1) {
             r[0] = dst;
-            return;
+            return true;
         }
+        let changed = false;
         for (const sub of r.slice(1)) {
-            this.replaceNameByName(sub, src, dst);
+            if (this.replaceNameByName(sub, src, dst)) changed = true;
         }
+        return changed;
     }
 }
 const assert = new AssertionSystem;

@@ -96,7 +96,8 @@ body{padding:0}
 #rule-path button{flex:none;border:0;padding:3px 5px;background:transparent;color:#286347;text-align:left}
 #rule-path button[aria-current]{font-weight:650}
 .path-divider{color:#829389}
-.library-summary{grid-column:2;display:flex;gap:6px;margin:2px 0;white-space:nowrap}
+.library-summary{grid-column:2;display:flex;align-items:center;gap:6px;margin:2px 0;white-space:nowrap}
+#rename-item{font-size:12px;padding:2px 6px}
 #selection-count{color:#296343}
 #rule-status:not(:empty){grid-column:1/-1;font:12px/1.5 system-ui;color:#31563f;margin:2px 0;max-height:3em;overflow:auto;overflow-wrap:anywhere}
 .rule-empty{margin:0;padding:8px 2px;color:#637569;font:13px/1.5 system-ui}

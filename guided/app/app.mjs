@@ -112,6 +112,16 @@ function rpc(action,payload={}){
   });
 }
 let engineReady; const waitReady=new Promise(r=>engineReady=r);
+// A rename and its possible command-line rollback are synchronous. Only lend
+// the stored proof records in this workspace, never notes or other labs.
+$('engine').addEventListener('guided-proof-drafts',({detail:{zone,proofs}})=>{
+  if(!active)return;
+  for(const draft of Object.values(book.drafts)){
+    if(!draft||draft.zone!==zone)continue;
+    if(Array.isArray(draft.proof?.rows))proofs.push(draft.proof);
+    else if(Array.isArray(draft.props))proofs.push({rows:draft.props});
+  }
+});
 window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==$('engine').contentWindow||e.data?.source!=='guided-engine')return;
   const m=e.data;

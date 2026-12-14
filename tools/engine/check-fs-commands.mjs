@@ -33,6 +33,22 @@ async function workbench(base,creative=true){
 }
 const guided='guided/engine',baseline='original/deductrium-20261212/deductrium-main/js';
 try{
+    {
+        const page=await workbench(guided);
+        await page.evaluate(()=>{
+            const {fs,gui,cmd,send,check,last}=window.bench;
+            send('d a1 A B');send('m s');send('meta idt s');send('d s');
+            const before=JSON.stringify(fs.deductions['<s'].steps);
+            check(!cmd.runProofLine('  rename s t bad'),'rename inside pasted proof');
+            check(JSON.stringify(fs.deductions['<s'].steps)===before,'failed paste changed a shared proof');
+            send('rename s t');
+            check(gui.deductions.includes('<t')&&!gui.deductions.includes('<s'),'standalone derived rule list');
+            check(cmd.lastDeduction==='t'&&fs.deductions['<t'].steps[0].deductionIdx==='t','standalone references');
+            send('d .');
+            check(fs.propositions.length===2&&last()==='A>(B>A)','repeat renamed rule');
+        });
+        await page.close();
+    }
     for(const rights of ['qQR','qQRv','qQ','qR']){
         const page=await workbench(guided,false);
         await page.evaluate(rights=>{

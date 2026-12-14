@@ -9,7 +9,8 @@ try {
     const page=await browser.newPage({viewport:{width:1300,height:850}});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    page.on('dialog',d=>d.accept());
+    let prompts=0,renameTo;
+    page.on('dialog',d=>{if(d.type()==='prompt')prompts++;return d.accept(renameTo)});
     await page.route('http://localhost/**',route=>{
         const {pathname}=new URL(route.request().url());
         if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<iframe src="/workbench.html" width="1250" height="800"></iframe>'});
@@ -149,6 +150,86 @@ try {
     await run('rename join right');
     await restore(await backup());
     assert.deepEqual((await book()).sheets[0].inline.map(([,row])=>row[1][0]),['left','right']);
+
+    // The shelf must show the original formulas immediately, including
+    // derived rules with multiple operators, and after a fresh deserialize.
+    await restore(state);
+    await run('hyp $A $B $','d .& 0 1','m PairRule','meta dt PairRule','meta dt >PairRule',
+        'meta cvt >>PairRule','meta cvt v>>PairRule','mm WithPair r :PairRule,r');
+    const shelf=frame.locator('#deduct-list');
+    const search=frame.locator('#rule-search');
+    const prefixes=['','>','>>','v>>','vv>>'];
+    const row=key=>shelf.locator('[data-key="'+key+'"]');
+    async function readChain(name){
+        await search.fill(name);
+        const values=[];
+        for(const prefix of prefixes){
+            const key=prefix+name;
+            assert.equal(await row(key).count(),1,key);
+            const formula=await row(key).locator('.rule-formula').innerText();
+            assert.notEqual(formula,key,'缺少 '+key+' 的公式');
+            values.push(formula);
+        }
+        return values;
+    }
+    const chain=await readChain('PairRule');
+    await run('d >>PairRule $A $B','m PairRuleCopy','d PairRuleCopy A B');
+    const beforeRename=await formulas();
+    await reject('rename PairRule Other bogus');
+    const context=frame.locator('.rule-context-menu');
+    const menuRename=context.getByRole('button',{name:'重命名'});
+    const viaMenu=async(from,to)=>{
+        await row(from).click({button:'right'});
+        assert(await menuRename.isEnabled());
+        renameTo=to;
+        await menuRename.click();
+        renameTo=undefined;
+    };
+    await run('entr >>PairRule');
+    assert.match(await frame.locator('#hint').innerText(),/>>PairRule/);
+    await viaMenu('PairRule','set.=');
+    assert.match(await frame.locator('#hint').innerText(),/>>set\.=/);
+    await input.press('Escape');await input.press('Escape');
+    assert.deepEqual(await readChain('set.='),chain);
+    const renamed=await backup();
+    const system=JSON.parse(renamed.current.fs);
+    assert.equal(system[3][0].at(-1)[2],':set.=,$$r');
+    assert.equal(system[4].PairRuleCopy[2][0][0],'>>set.=');
+    await run('inln 0');
+    assert.equal((await sheet()).rows[0][1][0],'>>set.=');
+    assert.deepEqual(await formulas(),beforeRename);
+    await restore(renamed);
+    assert.deepEqual(await readChain('set.='),chain);
+    const derived=row('>set.=');
+    await derived.click({button:'right'});
+    assert(await menuRename.isDisabled());
+    await context.press('Escape');
+    await frame.locator('#organize').click();
+    await derived.click();
+    assert(await frame.locator('#rename-item').isDisabled());
+    const before=prompts;
+    await shelf.press('F2');
+    await run('rename >set.=');
+    assert.match(await frame.locator('#hint').innerText(),/无法重命名/);
+    assert.equal(prompts,before);
+    await input.press('Escape');
+    await frame.locator('#organize').click();
+    await run('clear','d >>set.= A B');
+    assert.deepEqual(await formulas(),beforeRename);
+    await run('clear','hyp A B $','d set.= 0');
+    await add();await tab(0);
+    assert.equal(await input.inputValue(),'d set.= 0');
+    await viaMenu('set.=','Both');
+    assert.equal(await input.inputValue(),'d Both 0');
+    await run('d Both 0 1');
+    assert.equal((await formulas()).at(-1),'A&B');
+    await search.fill('Both');
+    await run('entr p2');
+    await viaMenu('Both','PairAgain');
+    assert.match(await frame.locator('#hint').innerText(),/p2 \(PairAgain 0,1\)/);
+    await input.press('Escape');await input.press('Escape');
+    assert.equal((await sheet()).rows[2][1][0],'PairAgain');
+    console.log('PASS: renamed formula chain, disabled actions, macro dependencies, meta macros and expansion views');
 
     // A replacement can be saved before Enter, or pasted and executed immediately.
     await restore(state);

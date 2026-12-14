@@ -15,10 +15,11 @@ const element = (tag, className, content) => {
 const modified = ev => ev.ctrlKey || ev.metaKey;
 
 export class Library {
-    constructor(gui, favorites, notify, inactiveSheets = () => []) {
+    constructor(gui, favorites, notify, inactiveSheets = () => [], proofDrafts = () => []) {
         this.gui = gui;
         this.notify = notify;
         this.inactiveSheets = inactiveSheets;
+        this.proofDrafts = proofDrafts;
         this.favorites = new Set(favorites);
         this.selected = new Set();
         this.cached = new WeakMap();
@@ -41,7 +42,7 @@ export class Library {
             this.editing = !this.editing;
             this.clipboard = null;
             byId('organize').setAttribute('aria-pressed', this.editing);
-            for (const id of ['bulk','rule-path','selection-count','delete-rules']) byId(id).hidden = !this.editing;
+            for (const id of ['bulk','rule-path','selection-count','rename-item','delete-rules']) byId(id).hidden = !this.editing;
             const actions = byId('bulk-actions');
             if (actions) {
                 actions.hidden = !this.editing;
@@ -68,6 +69,7 @@ export class Library {
         byId('select-rules').onclick = () => this.selectAll();
         this.shelf.onkeydown = ev => this.keydown(ev);
         this.contextMenu = element('div','rule-context-menu');
+        this.contextMenu.tabIndex = -1;
         this.contextMenu.setAttribute('popover','auto');
         this.contextMenu.setAttribute('aria-label','规则操作');
         const rename = element('button','','重命名');
@@ -271,6 +273,7 @@ export class Library {
             const formula = element('span', 'rule-formula', record?.display || node.title);
             if (!this.editing) {
                 label.title = (record?.source || '动态推理规则')+' · 使用这条规则';
+                if (record?.source === '录制*') label.title += '，右键可重命名';
                 label.onclick = formula.onclick = () => this.gui.cmd.onClickSubAst(node.key,record?.formula||node.title);
                 const interactive = () => {
                     let ast = this.gui.formalSystem.deductions[node.key]?.value;
@@ -305,7 +308,7 @@ export class Library {
         byId('selection-count').textContent = '已选 '+this.selected.size+' 项';
         const any = this.selected.size > 0;
         byId('cut-rules').disabled = byId('move').disabled = !any;
-        byId('rename-item').disabled = this.selected.size !== 1;
+        this.configureRename(byId('rename-item'), this.selected.size === 1 ? this.tree.nodes.get([...this.selected][0]) : null);
         byId('delete-rules').disabled = !any;
         byId('locate-item').disabled = this.selected.size !== 1 || !this.searching;
         byId('paste-rules').disabled = !this.clipboard?.size;
@@ -357,9 +360,9 @@ export class Library {
         this.gui.deductions.splice(0, this.gui.deductions.length, ...this.tree.serialize());
         this.render(); this.notify();
     }
-    *pendingRules() {
+    *pendingRules(sheets = this.inactiveSheets()) {
         const cmd = this.gui.cmd;
-        for (const owner of [cmd, ...this.inactiveSheets()]) {
+        for (const owner of [cmd, ...sheets]) {
             const tokens = owner === cmd ? cmd.cmdBuffer : owner.pending;
             for (const slot of cmd.promptRuleSlots(tokens)) {
                 if (typeof tokens[slot] === 'string' && tokens[slot] !== '.')
@@ -370,14 +373,18 @@ export class Library {
     // The kernel handles live rows and recorded macros. Use the same slots
     // for a rename and its rollback if a later command on the line fails.
     *storedRuleRefs() {
-        yield* this.pendingRules();
+        const sheets = [...this.inactiveSheets(), ...this.proofDrafts()];
+        yield* this.pendingRules(sheets);
         // Project the live invocation steps, so rollback can restore their
         // rule names without replacing the rows that own the inline proof.
         const origins = saveOrigins(this.gui.getProps(), {serializeProposition: row => row.from});
         for (const [,step] of origins) if (step) yield [step, 'deductionIdx'];
-        for (const sheet of this.inactiveSheets()) {
-            yield [sheet, 'lastDeduction'];
-            for (const [,step] of sheet.rows) if (step) yield [step, 0];
+        for (const sheet of sheets) {
+            if (typeof sheet.lastDeduction === 'string') yield [sheet, 'lastDeduction'];
+            for (const row of sheet.rows) {
+                const step = row?.[1];
+                if (Array.isArray(step) && typeof step[0] === 'string') yield [step, 0];
+            }
             for (const entry of Array.isArray(sheet.inline) ? sheet.inline : []) {
                 const step = entry?.[1]?.[1];
                 if (Array.isArray(step) && typeof step[0] === 'string') yield [step, 0];
@@ -413,8 +420,20 @@ export class Library {
             this.commit(); this.open(this.directory, folder.key);
         });
     }
+    renameError(node) {
+        if (!node) return '请选择一条规则或一个文件夹。';
+        if (node.children) return null;
+        return this.gui.formalSystem.renameError?.(node.key);
+    }
+    configureRename(button,node) {
+        const reason = this.renameError(node);
+        button.disabled = Boolean(reason);
+        button.title = reason || '重命名（F2）';
+    }
     rename(node = this.selected.size === 1 ? this.tree.nodes.get([...this.selected][0]) : null) {
         if (!node) return;
+        const reason = this.renameError(node);
+        if (reason) return this.message(reason);
         const title = prompt('新名称',node.title)?.trim();
         if (!title || title === node.title) return;
         this.run(() => this.renameItem(node,title));
@@ -427,14 +446,8 @@ export class Library {
         } else {
             const invalid=this.gui.cmd.testBadNewName(title);
             if (invalid) throw Error(invalid);
-            const fs=this.gui.formalSystem, old=node.key, parser=new RuleParser();
-            const renamed=name=>{
-                if (name===old) return title;
-                if (!name?.includes(old) || !fs.getdependency?.(old,name)) return name;
-                const expr=fs.getDeductionTokens(name);
-                parser.replaceNameByName(expr,old,title);
-                return parser.stringify(expr);
-            };
+            const fs=this.gui.formalSystem, old=node.key;
+            const renamed=new RuleParser().renameReferences(old,title);
             const shelfChanges=[];
             for (const item of this.tree.nodes.values()) {
                 if (item.children) continue;
@@ -445,24 +458,30 @@ export class Library {
                 shelfChanges.push([item,key]);
             }
             const refs=Array.from(this.storedRuleRefs(), ([owner,slot]) => [owner,slot,renamed(owner[slot])]);
+            const updatePrefix=this.gui.preparePrefixRename?.(renamed);
             const last=renamed(this.gui.cmd.lastDeduction);
             const views=this.gui.cmd?.views??[];
             const inspected=views.flatMap(view=>view.rows).filter(p=>p.from)
                 .map(p=>[p.from,renamed(p.from.deductionIdx)]);
+            const viewNames=views.map(view=>renamed(view.item));
             fs.renameDeduction(old,title);
+            updatePrefix?.();
             for (const [owner,slot,key] of refs) owner[slot]=key;
             this.gui.cmd.lastDeduction=last;
             for (const [step,key] of inspected) step.deductionIdx=key;
-            for (const view of views) if(view.item===old) view.item=view.label=title;
+            for (const [i,view] of views.entries()) view.item=viewNames[i];
             for (const [item,key] of shelfChanges) {
                 if (this.favorites.delete(item.key)) this.favorites.add(key);
                 if (this.selected.delete(item.key)) this.selected.add(key);
                 if (this.focused===item.key) this.focused=key;
                 if (this.anchor===item.key) this.anchor=key;
+                if (this.index.has(item.key)) this.index.set(key,this.index.get(item.key));
                 this.index.delete(item.key);
                 item.title=item.key=key;
             }
-            this.gui.updatePropositionList(true);
+            if (views.length) this.gui.cmd.renderExpansion();
+            else this.gui.updatePropositionList(true);
+            if (this.gui.metarules?.length) this.gui.updateMetaRuleList(true);
         }
         this.clipboard=null;
         this.commit();
@@ -492,6 +511,7 @@ export class Library {
         const keys = this.editing && this.selected.has(key) ? new Set(this.selected) : new Set([key]);
         const menu = this.contextMenu;
         const [rename, remove] = menu.children;
+        this.configureRename(rename,node);
         const folders = [...keys].filter(key => this.tree.nodes.get(key).children).length;
         remove.textContent = !folders ? (keys.size === 1 ? '删除规则' : '删除所选规则')
             : folders === keys.size ? (folders === 1 ? '解散文件夹' : '解散所选文件夹') : '删除规则及解散文件夹';
@@ -506,7 +526,7 @@ export class Library {
         if (!menu.matches(':popover-open')) menu.showPopover();
         menu.style.left = Math.max(0, Math.min(x, innerWidth-menu.offsetWidth))+'px';
         menu.style.top = Math.max(0, Math.min(y, innerHeight-menu.offsetHeight))+'px';
-        rename.focus({preventScroll:true});
+        (rename.disabled ? menu : rename).focus({preventScroll:true});
         return true;
     }
     deleteItems(keys) {

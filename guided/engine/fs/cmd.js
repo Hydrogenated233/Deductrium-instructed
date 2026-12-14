@@ -1,6 +1,7 @@
 import { TR } from "../lang.js";
 import { ASTMgr } from "./astmgr.js";
 import { ASTParser } from "./astparser.js";
+import { RuleParser } from "./metarule.js";
 import { SavesParser } from "./savesparser.js";
 import { previewSystem, stageRules, publishRules, inlineProof } from "./proof-scope.js";
 const commandText = value => value.replaceAll("`", "'");
@@ -348,7 +349,7 @@ export class FSCmd {
     // publish a partial proof, a new rule or a new language symbol.
     runProofLine(line) {
         const original = this.gui, live = original.formalSystem;
-        const input = commandText(line);
+        const input = commandText(line).trim();
         const op = input.split(/\s/,1)[0];
         if (["entr","copy","del","rename","mkdir","op-dir","metamacro","meta-macro","meta-m","mm"].includes(op)) {
             original.hintText.innerText = TR("请单独执行这条交互命令。");
@@ -390,8 +391,8 @@ export class FSCmd {
         if (this.lineTokens.includes("rename"))
             for (const rule of Object.values(rules)) if (rule.steps) steps.push(...rule.steps);
         const refs = steps.map(step => [step, step.deductionIdx, step.conditionIdxs]);
-        const undoLibrary = this.lineTokens.some(t => t === "rename" || t === "del")
-            ? this.libraryCheckpoint?.() : null;
+        const editsLibrary = this.lineTokens.some(t => t === "rename" || t === "del");
+        const undoLibrary = editsLibrary ? this.libraryCheckpoint?.() : null;
         this.undoLine = () => {
             this.lastDeduction = last;
             for (const [step, name, indices] of refs) {
@@ -400,8 +401,9 @@ export class FSCmd {
             }
             // The assertion system consults this exact dictionary for the
             // arities of declared symbols. Restore its contents in place.
+            // A moved key must also regain its position in serialized saves.
             for (const name of Object.keys(fs.deductions))
-                if (!Object.hasOwn(rules, name)) delete fs.deductions[name];
+                if (editsLibrary || !Object.hasOwn(rules, name)) delete fs.deductions[name];
             Object.assign(fs.deductions, rules);
             Object.assign(fs, {propositions:rows, parsedRules:parsed, metaRules, metaMacro});
             for (const [set, values] of symbols) {
@@ -541,7 +543,6 @@ export class FSCmd {
                 const parent = gui.displayProps();
                 const view = previewSystem(gui.formalSystem, []);
                 const prop = /^p(\d+)$/.exec(item);
-                let label = item;
                 if (prop) {
                     const index = Number(prop[1]);
                     if (!parent[index]) throw TR("该定理不存在");
@@ -550,23 +551,35 @@ export class FSCmd {
                     view.expandMacroWithProp(index);
                     if (!this.astmgr.equal(view.propositions.at(-1)?.value,parent[index].value))
                         throw TR("宏展开后的末行与原结论不一致");
-                    label += " (" + gui.stringifyDeductionStep(null,parent[index].from).replace("&nbsp;","").trim() + ")";
                 } else {
                     if (views.length) throw TR("要展开推理规则，请先按Esc返回");
                     if (!gui.getDeduction(item,view)) throw TR("无法展开不存在的规则");
                     view.fastmetarules = "cvuqe><:#zZQR";
                     view.expandMacroWithDefaultValue(item === "." ? this.lastDeduction : item);
                 }
-                views.push({item,label,rows:view.propositions});
+                views.push({item,rows:view.propositions});
             } catch(error) {
                 gui.hintText.innerText = TR("展开定理出错：") + error;
                 return false;
             }
         }
         this.escClear = !views.length;
+        this.renderExpansion();
+    }
+    renderExpansion() {
+        const {gui,views} = this;
+        // Read the current step when drawing the path, including after a
+        // library rename. Refreshing a view must never execute a command.
+        const labels = views.map(({item}, i) => {
+            const prop = /^p(\d+)$/.exec(item);
+            if (!prop) return item;
+            const parent = i ? views[i-1].rows : gui.getProps();
+            const step = parent[Number(prop[1])]?.from;
+            return step ? item + " (" + gui.stringifyDeductionStep(null,step).replace("&nbsp;","").trim() + ")" : item;
+        });
         gui.updatePropositionList(true);
         gui.hintText.innerText = views.length
-            ? TR("目前位于") + views.map(v=>v.label).join(" > ") + TR(" 共") + views.length +
+            ? TR("目前位于") + labels.join(" > ") + TR(" 共") + views.length +
                 TR("层推理宏内，按Esc返回上一层定理表，或继续输入/点击要展开的定理")
             : TR("请输入或点击要展开的推理规则或定理\n按Esc取消");
     }
@@ -1092,6 +1105,12 @@ export class FSCmd {
             return;
         }
         if (this.cmdBuffer.length === 2) {
+            const reason = this.gui.formalSystem.renameError(this.cmdBuffer[1]);
+            if (reason) {
+                this.clearCmdBuffer();
+                this.gui.hintText.innerText = reason;
+                return false;
+            }
             this.gui.hintText.innerText = TR("请输入新名称");
             return;
         }
@@ -1112,12 +1131,18 @@ export class FSCmd {
                 this.clearCmdBuffer();
                 return;
             }
-            const pos = this.gui.deductions.indexOf(this.cmdBuffer[1]);
-            this.gui.formalSystem.renameDeduction(this.cmdBuffer[1], this.cmdBuffer[2]);
-            if (pos !== -1) {
-                this.gui.deductions[pos] = this.cmdBuffer[2];
-            }
+            // The standalone command bar has no library to migrate these
+            // references. Folder headers are labels, not rule expressions.
+            const [,oldName,newName] = this.cmdBuffer;
+            const rename = new RuleParser().renameReferences(oldName,newName);
+            const list = this.gui.deductions;
+            const next = list.map(key => key.startsWith("< f >") ? key : rename(key));
+            const last = rename(this.lastDeduction);
+            this.gui.formalSystem.renameDeduction(oldName,newName);
+            this.lastDeduction = last;
+            list.splice(0,list.length,...next);
             this.gui.updateDeductionList();
+            this.gui.updateMetaRuleList(true);
             this.gui.updatePropositionList(true);
             this.clearCmdBuffer();
         }
