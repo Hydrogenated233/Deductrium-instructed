@@ -109,7 +109,7 @@ try{
     assert.match(await nested.locator('summary').innerText(),/p53–p56/);
     assert.equal(await nested.locator('li').first().evaluate(li=>li.value),53);
     assert.equal(await nested.locator('li .step-code').first().textContent(),'d vc.Emp 26 52');
-    assert.match(await nested.locator('p').innerText(),/p26 和 p52/);
+    assert.match(await nested.locator('.passage-why').innerText(),/p26 和 p52/);
     await page.goto('http://guide.test/guide.html#q-1348');
     const typed=page.locator('.proof-part').nth(1);
     await typed.locator(':scope > summary').click();

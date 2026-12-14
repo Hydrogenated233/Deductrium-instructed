@@ -85,7 +85,7 @@ function carryRequirements(sections,dropped){
     sections[0]=first;
 }
 
-function collect(ordered,hoisted,baseline){
+function collect(ordered,hoisted,baseline,onSheet){
     const result=new Map(),available=new Map(),aliases=new Map(),bodies=new Map();
     for(const entry of ordered){
         const {line,q,recipe}=entry;
@@ -94,6 +94,7 @@ function collect(ordered,hoisted,baseline){
         result.set(line,{sections,imports,exports});
         if(experiment(q)){
             sections.push(...recipe.sections);
+            if(onSheet)sections.forEach((sheet,i)=>onSheet(sheet,line,i));
             continue;
         }
         const imported=new Set(),dropped=[];
@@ -112,6 +113,7 @@ function collect(ordered,hoisted,baseline){
                     ?alternatives.find(rule=>rule.line!==line):null;
                 const prior=same?.line!==line&&same?.signature===signature?same:existing??additional;
                 if(prior){
+                    onSheet?.(original,prior.line,prior.index);
                     if(name!==prior.name)aliases.set(name,prior);
                     sources.add(prior.line);
                     dropped.push(sheet);
@@ -128,9 +130,10 @@ function collect(ordered,hoisted,baseline){
                 const shared=result.get(origin.line).exports;
                 if(!shared.some(rule=>rule.name===used))shared.push(ref);
             }
+            onSheet?.(original,line,sections.length);
             sections.push(sheet);
             if(name){
-                const rule={name,line,signature};
+                const rule={name,line,signature,index:sections.length-1};
                 available.set(name,rule);
                 if(!bodies.has(signature))bodies.set(signature,[]);
                 bodies.get(signature).push(rule);
@@ -144,7 +147,9 @@ function collect(ordered,hoisted,baseline){
 // Keep standalone recipes intact. Exact-name copies establish the necessary
 // sources first. Identical bodies can reuse those sources. Only substantial
 // proofs justify asking the learner for an additional source.
-export function continuousClassic(ordered){
+// The textbook keeps duplicate sheets and original rule names. Let the index
+// builder follow the exact reuse decision, including a recording moved earlier.
+export function continuousClassic(ordered,onSheet){
     const hoisted=recordingsToHoist(ordered);
-    return collect(ordered,hoisted,collect(ordered,hoisted,null));
+    return collect(ordered,hoisted,collect(ordered,hoisted,null),onSheet);
 }

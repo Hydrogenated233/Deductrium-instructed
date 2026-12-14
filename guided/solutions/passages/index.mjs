@@ -22,7 +22,11 @@ export const readings={
 };
 
 export function passages(line,index,part){
-    const notes=readings[line+'.'+index];
+    return sheetPassages(line+'.'+index,part);
+}
+
+export function sheetPassages(key,part){
+    const notes=readings[key];
     const stages=numberPassages(part);
     if(!notes)return stages??part.groups??[];
     const groups=notes.map(([start,title,why])=>({start,title,why}));

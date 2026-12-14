@@ -13,7 +13,7 @@ import {groupSpecs,purposes} from '../content/curriculum.mjs';
 import {reflectionQuestions} from '../content/questions/reflection-questions.mjs';
 import {explorationFor} from '../content/explorations.mjs';
 import {theoremPacks} from '../content/logic/theorem-packs.mjs';
-import {classicLemmaReading} from '../solutions/classic-lemma-readings.mjs';
+import {classicLemmaReading,sharedRuleLabel} from '../solutions/classic-lemma-readings.mjs';
 import {achievementRows,unlistedAchievements} from '../course/achievements.mjs';
 import {feeKind,tolls,tollsFor,rewardFor,hintStepsFor,compareFunding} from '../course/economy.mjs';
 import {nativeRewardGroups} from '../data/economy-map.mjs';
@@ -776,9 +776,16 @@ function referenceStep(q,state){
   if(!examples){
     const wait=make('p','正在读取这道题的证明表…','progress-intro');
     wait.setAttribute('role','status');
-    examplesRequest??=fetch('content/classic-walkthroughs.json').then(async response=>{
+    examplesRequest??=Promise.all([
+      fetch('content/classic-walkthroughs.json'),
+      import('../solutions/passages/hints.mjs')
+    ]).then(async ([response,{hintSheets}])=>{
       if(!response.ok)throw Error('无法读取证明表');
-      examples=await response.json();
+      const raw=await response.json(),cache=new Map();
+      examples=line=>{
+        if(!cache.has(line))cache.set(line,hintSheets(line,raw[line]||[]));
+        return cache.get(line);
+      };
     }).catch(error=>{examplesRequest=null;throw error;});
     examplesRequest.then(()=>{
       if(wait.isConnected)wait.replaceWith(referenceStep(q,state)||'');
@@ -787,7 +794,7 @@ function referenceStep(q,state){
     });
     return wait;
   }
-  const sheets=examples[q.sourceLine];
+  const sheets=examples(q.sourceLine);
   if(!sheets?.length)return null;
   const d=make('details',null,'step');d.open=!!state.walkthrough;
   d.append(make('summary','逐步推演这道题'));
@@ -820,11 +827,11 @@ function referenceStep(q,state){
     }
     d.append(note);
   }
-  d.append(make('p',sheets.length===1?'从一张空表起步。每次输入一行，再和下方的结果对照。':'这道题分几张表推演。按下面的顺序，在每一段开头点表签旁的加号开空表。每段末尾的 m 会把引理记入规则库，下一张表可以直接用。'));
+  d.append(make('p',sheets.length===1?'从一张空表起步。每次输入一行，再和下方的结果对照。':'按下拉菜单的顺序逐表推演。换表时点表签旁的加号开一张空表。同一表内换到下一段说明时，保留已经写下的行。命令 m 会把引理记入规则库，下一张表可以直接用。'));
   let sheetIndex=Math.min(Math.max(0,state.demoSheet||0),sheets.length-1);
   const picker=make('select');picker.setAttribute('aria-label','选择示范中的引理或主证明');
   sheets.forEach((s,i)=>{
-    const title=/^引理 \d+$/.test(s.title)?classicLemmaReading(s.statement)?.[0]||s.title:s.title;
+    const title=/^引理 \d+$/.test(s.title)?sharedRuleLabel(s.rule,s.statement)||(s.groups?.length===1&&s.groups[0].title)||s.title:s.title;
     const o=make('option',(i+1)+'. '+title);o.value=String(i);picker.append(o);
   });
   picker.value=String(sheetIndex);
@@ -856,7 +863,7 @@ function referenceStep(q,state){
   function show(index){
     const sheet=sheets[sheetIndex],{commands,results}=sheet;
     statement.hidden=!sheet.statement;
-    statement.textContent=sheet.statement?'本段要证　'+sheet.statement:'';
+    statement.textContent=sheet.statement?'本表要证　'+sheet.statement:'';
     step=Math.max(-1,Math.min(commands.length-1,index));state.demoStep=step;
     const stage=sheet.groups?.findLast(g=>g.start<=Math.max(0,step));
     explanation.textContent=stage?stage.title+'。'+stage.why:sheet.why||classicLemmaReading(sheet.statement)?.[1]||'';

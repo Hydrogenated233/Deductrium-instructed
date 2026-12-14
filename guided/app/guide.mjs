@@ -46,7 +46,8 @@ function searchable(q,s){
         for(const lemma of [r,...r.alsoProved||[]]){
             words.push(lemma.lemmaTarget);
             for(const [i,part] of (lemma.sections||lemma.partialSections||[]).entries()){
-                words.push(part.title,part.statement,classicLemmaReading(part.statement)?.[0],...passages(q.sourceLine,i,part).map(g=>g.title));
+                const rule=part.commands.find(cmd=>cmd.startsWith('m '))?.slice(2);
+                words.push(part.title,part.statement,sharedRuleLabel(rule,part.statement),...passages(q.sourceLine,i,part).map(g=>g.title));
                 for(const cmd of part.commands){
                     const name=definedName(cmd);if(name)words.push(name);
                 }
@@ -224,8 +225,8 @@ function proofPart(part,i,total,formal,longProof){
     if(longProof&&rule)box.firstElementChild.append(' ',el('code',rule,'proof-name'));
     const goal=part.statement||(formal&&active.sourceLine>=2785&&part.results?.at(-1)?.replace(/^录得 /,''));
     if(goal)box.append(el('p',goal,'target'));
-    if(notes.length===1)box.append(el('p',notes[0].why));
-    else if(part.why||reading)box.append(el('p',part.why||reading[1]));
+    const why=notes.length===1?notes[0].why:part.why||reading?.[1];
+    if(why)box.append(el('p',why,'table-why'));
     if(box.open)appendCommands(box,part,formal,notes);
     else box.addEventListener('toggle',function expand(){
         if(!box.open)return;
@@ -274,8 +275,11 @@ function appendCommands(box,part,formal,notes){
         const page=el(folded?'details':'div',null,folded?'passage command-page':'passage');
         const heading=el(folded?'summary':'h3');
         heading.append(el('span',range,'row-range'),' ',title);
-        page.append(heading,el('p',why));
+        page.append(heading);
         if(folded){
+            // Readers should be able to follow the entire argument without
+            // opening every list of commands. Only the rows are lazy.
+            heading.append(el('span',why,'passage-why'));
             page.dataset.start=String(start);
             page.dataset.end=String(end);
             page.addEventListener('toggle',()=>{
@@ -283,7 +287,10 @@ function appendCommands(box,part,formal,notes){
                 if(page.open&&!list)appendCommandRows(page,part,formal,start,end,firstRow);
                 if(!page.open)list?.remove();
             });
-        }else appendCommandRows(page,part,formal,start,end,firstRow);
+        }else{
+            page.append(el('p',why,'passage-why'));
+            appendCommandRows(page,part,formal,start,end,firstRow);
+        }
         box.append(page);
     }
 }

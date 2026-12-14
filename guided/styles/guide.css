@@ -11,7 +11,7 @@ aside p,.location{color:#56675c;font-size:.84rem}#index{overflow:auto;min-height
 .proof-part .record-step{list-style-type:none}
 .passage{border-top:1px solid var(--line);margin-top:1em;padding:.75em 0 0;overflow-wrap:anywhere}
 .passage :is(h3,summary){margin:0;font-size:1em;color:var(--green)}
-.passage p{margin:.35em 0 .65em}
+.passage .passage-why{display:block;margin:.35em 0 .65em;color:var(--ink,#243a31);font-weight:400}
 .row-range{display:inline-block;margin-right:.6em;white-space:nowrap;font:normal .9em/1.6 Consolas,monospace}
 .passage ol{margin:0}
 @media(max-width:480px){.passage ol{padding-left:2em}.passage li::marker{font-size:.8em}}
