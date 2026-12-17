@@ -14,6 +14,12 @@ aside p,.location{color:#56675c;font-size:.84rem}#index{overflow:auto;min-height
 .passage .passage-why{display:block;margin:.35em 0 .65em;color:var(--ink,#243a31);font-weight:400}
 .row-range{display:inline-block;margin-right:.6em;white-space:nowrap;font:normal .9em/1.6 Consolas,monospace}
 .passage ol{margin:0}
+.step-meaning{font-size:.9rem;color:var(--green);overflow-wrap:anywhere}
+.step-meaning a{font: .86rem/1.5 Consolas,monospace;text-decoration:underline;text-underline-offset:.18em}
+.step-code a{text-decoration:underline dotted;text-underline-offset:.2em;color:var(--green)}
+.step-code strong{color:var(--green)}
+.code-key{font-size:.88rem;color:var(--soft,#53675b)}
+.full-rule{font-size:.92rem;margin:.5em 0}
 @media(max-width:480px){.passage ol{padding-left:2em}.passage li::marker{font-size:.8em}}
 .proof-tables{margin:1em 0}.proof-name{font-size:.84em;font-weight:normal}.command-page{margin:.75em 0}.proof-conclusion p{white-space:pre-line;overflow-wrap:anywhere}
 .step-number{display:inline-block;min-width:3ch;margin-right:.55em;font:normal .82em/1.6 ui-monospace,Consolas,monospace;color:var(--green);font-variant-numeric:tabular-nums}

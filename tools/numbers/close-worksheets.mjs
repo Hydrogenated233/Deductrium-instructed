@@ -94,12 +94,21 @@ export function closeWorksheets(q,src) {
     const plans=src.slice(0,-1).filter(t=>!t.commands.at(-1).endsWith("Direct")).map(t=>plan(t.commands.at(-1).slice(2)));
     const finish=plan(last),orders={};
     for(const t of [...plans,finish])for(const {base,order} of t.imports)(orders[base]??=new Set()).add(order);
-    const curry=new Set();
-    function ensureCurry(n){
-     if(n<2||curry.has(n))return;
-     const h=Array.from({length:n},(_,i)=>'$H'+i);
-     p.sheet('bApplyJoint'+n,'合用'+count(n)+'个前提','从 H0 到 H'+(n-1)+' 依次取合取，括号向左结合。这样得到的恰是第一行蕴涵的前件，用 mp 就能推出 Z。',[imply([group(h)],'$Z'),...h],'$Z',(f,...xs)=>p.mp(f,p.and(...xs)));
-     curry.add(n);
+    let largestSplit=2;
+    // The propositional pack already has (A & B → Z) ⊢ (A → B → Z).
+    // Peel off the rightmost condition, then reuse the previous split.
+    function splitRule(n){return n===2?'.&m1':'bSplit'+n;}
+    function ensureSplit(n){
+        while(largestSplit<n){
+            const k=++largestSplit;
+            const h=Array.from({length:k},(_,i)=>'$H'+i);
+            const why=k===3
+                ?'命题逻辑定理包的 .&m1 把 (A∧B)→C 写成 A→(B→C)。先把 A∧B 看作一个整体，将 ((A∧B)∧C)→Z 拆成 (A∧B)→(C→Z)。再拆一次就得到 A→(B→(C→Z))。'
+                :'先用 .&m1 分出最右边的 '+h.at(-1)+'，它和结论一起组成新的后件。左边剩下'+count(k-1)+'个条件，交给 '+splitRule(k-1)+'，以后就能从左到右逐条提供这些条件。';
+            p.sheet(splitRule(k),'依次使用合取中的'+count(k)+'个条件',why,
+                [imply([group(h)],'$Z')],imply(h,'$Z'),
+                f=>p.use(splitRule(k-1),p.use('.&m1',f)));
+        }
     }
     function derive(rows,old,refs){
         const memo=new Map();
@@ -135,7 +144,7 @@ export function closeWorksheets(q,src) {
     function prove(t){
      const {name,rows,hs,goal,quant,imports}=t;
      const n=hs.length,proof=name+'Given';
-     ensureCurry(n);
+     ensureSplit(n);
      const inputs=imports.map(x=>x.formula);
      const source=lookup[name+(t.direct?'Direct':'')];
      let note=source.why;
@@ -165,7 +174,7 @@ export function closeWorksheets(q,src) {
          });
          const rule=vs+(n?'>':'')+proof;
          const body=p.step(rule,lifted,...(lifted.length?[]:xs));
-         return n<2?body:p.step(vs+'>'.repeat(n)+'bApplyJoint'+n,[body]);
+         return n<2?body:p.step(vs+splitRule(n),[body]);
        });
        closedNames.set(key,final);
      }

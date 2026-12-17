@@ -1,3 +1,4 @@
+import {shortenNumbers} from '../numbers/shorter-proofs.mjs';
 // Generate individual worksheets with the student engine. No imported saves.
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -148,7 +149,10 @@ export async function numberGuide(line){
         if(line===2855)grid(p);
     }
     await solve(p);
-    return closeWorksheets(q,relevant(p));
+    const raw=await closeWorksheets(q,relevant(p));
+    const compact=shortenNumbers(line,raw);
+    for(const part of compact)delete part.oldRows;
+    return compact;
 }
 export async function updateNumbers(output,selected){
     for(const line of solvers.keys()){

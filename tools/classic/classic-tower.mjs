@@ -246,7 +246,7 @@ function towerComparability(root,tower,choice){
         });
     }
     function equalChoice(w,a,u,v,first,second){
-        const rest=remaining(X,a), b='u',c='otherValue';
+        const rest=remaining(X,a), b='u',c='other';
         const nonempty=notEmpty(w,chosen(w,a,u,first));
         const sub=makeSubset(w,rest,X,(x,h,r)=>left(x,from(x,remRule(x,a,r),h)));
         const law=mp(w,at(w,choice,rest),both(w,sub,nonempty));
@@ -367,7 +367,7 @@ function towerOrder(root,tower,comparison,choice){
         const rest=remaining(X,a),m=to(w,remRule(w,a,x),both(w,nx,absent));
         const sub=makeSubset(w,rest,X,(b,h,y)=>left(b,from(b,remRule(b,a,y),h)));
         const exists=mp(w,at(w,choice,rest),both(w,sub,notEmpty(w,m)));
-        return left(w,from(w,ax(w,'dE!','u','unusedValue',select(G,rest,'u')),exists));
+        return left(w,from(w,ax(w,'dE!','u','unused',select(G,rest,'u')),exists));
     };
     const saturation=makeSubset(root,X,unionT,(w,nx,x)=>{
         const result=classical(w,member(x,unionT),C(w,not(member(x,unionT)),(c,absent)=>{

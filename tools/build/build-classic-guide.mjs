@@ -1,3 +1,4 @@
+import {shortenClassic} from '../classic/shorter-proofs.mjs';
 ﻿import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {ASTParser} from '../../guided/engine/fs/astparser.js';
@@ -119,6 +120,11 @@ function generate(q,packs,steps){
 
 const onlyFlag=process.argv.indexOf('--only');
 const selected=onlyFlag<0?null:new Set(process.argv.slice(onlyFlag+1).filter(n=>/^\d+$/.test(n)).map(Number));
+// Regenerate the original inputs needed by a selected shorter proof. The
+// output on disk already contains shortcuts and no longer has these indices.
+const dependencies=new Map([[460,[470]],[494,[470]],[1732,[344]],[616,[530]],
+    [564,[559]],[565,[559]],[575,[572]],[753,[598]],[779,[598]],[780,[598,775,779]]]);
+if(selected)for(const line of selected)for(const dep of dependencies.get(line)||[])selected.add(dep);
 const building=q=>q.sourceLine<2785&&(!selected||selected.has(q.sourceLine));
 // Number theory has a dedicated compiler. Keep its previously checked entries
 // when rebuilding the independent logic and set-theory worksheets.
@@ -144,6 +150,7 @@ function prerequisiteSheets(names){
     return prerequisites;
 }
 for(const q of catalog.filter(q=>building(q)&&['p','d'].includes(q.kind))){
+    if(process.argv.includes('--progress'))console.log('候选推导',q.sourceLine);
     delete output[q.sourceLine];
     const packs=walkthroughPacksFor(q);
     const steps=fixtures[q.sourceLine];
@@ -325,7 +332,16 @@ function describeRequirements(q,parts){
     parts[0].tools=needed.sort().map(t=>[t]);
     if(prereqs.size)parts[0].requires=[...prereqs];
 }
-for(const q of catalog)if(building(q)&&output[q.sourceLine])describeRequirements(q,output[q.sourceLine]);
+for(const q of catalog)if(building(q)&&output[q.sourceLine]){
+    if(process.argv.includes('--progress'))console.log('工具权限',q.sourceLine);
+    describeRequirements(q,output[q.sourceLine]);
+}
+// Keep the input recipes immutable while selecting the published proofs.
+const base={...output};
+for(const q of catalog)if(building(q)&&base[q.sourceLine]){
+    if(process.argv.includes('--progress'))console.log('连续攻略',q.sourceLine);
+    output[q.sourceLine]=shortenClassic(q,base[q.sourceLine],base);
+}
 const count=Object.keys(output).length;
 const path=new URL('../../guided/content/classic-walkthroughs.json',import.meta.url),payload=JSON.stringify(output)+'\n';
 if(process.argv.includes('--verify')){

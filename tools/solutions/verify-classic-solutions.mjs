@@ -96,8 +96,8 @@ try{
                 if(rows.length!==count||gui.cmd.cmdBuffer.includes('## error')){
                     return part.title+' / '+rows.length+' 行 / '+gui.hintText.textContent;
                 }
-                for(const cmd of part.commands.filter(c=>c.startsWith('m '))){
-                    if(!gui.deductions.includes(cmd.slice(2)))return '缺少录制规则 '+cmd.slice(2);
+                for(const cmd of part.commands.filter(c=>/^(m|mcpt) /.test(c))){
+                    if(!gui.deductions.includes(cmd.split(' ').at(-1)))return '缺少录制规则 '+cmd.split(' ').at(-1);
                 }
                 const tight=v=>gui.cmd.astparser.stringifyTight(v);
                 let j=0;

@@ -1,11 +1,12 @@
+import {recordedRule} from './classic-commands.mjs';
 import {RuleParser} from '../engine/fs/metarule.js';
 import {experiment} from '../engine/tools-for.mjs';
 
 const parser=new RuleParser();
-const recordedName=sheet=>sheet.commands.at(-1)?.match(/^m (\S+)$/)?.[1];
+const recordedName=sheet=>recordedRule(sheet.commands.at(-1));
 const fingerprint=sheet=>JSON.stringify([sheet.commands,sheet.results]);
 const recordingBody=(sheet,hoisted=false)=>JSON.stringify([
-    sheet.commands.slice(0,hoisted?-2:-1),
+    sheet.commands.at(-1)?.startsWith('mcpt ')?sheet.commands[0].split(' ')[1]:sheet.commands.slice(0,hoisted?-2:-1),
     hoisted?sheet.results.slice(0,-1):sheet.results,
 ]);
 const reusableRows=12, maxOrigins=3;
@@ -109,7 +110,9 @@ function collect(ordered,hoisted,baseline,onSheet){
                 const same=available.get(name)??aliases.get(name);
                 const alternatives=baseline?(bodies.get(signature)||[]):[];
                 const existing=alternatives.find(rule=>rule.line!==line&&sources.has(rule.line));
-                const additional=sheet.commands.length>=reusableRows&&sources.size<maxOrigins
+                const worthReusing=line>=2785?sheet.commands.length>=reusableRows:
+                    sheet.commands.length>=4||sheet.commands[0]?.startsWith('mcpt ');
+                const additional=worthReusing&&(line<2785||sources.size<maxOrigins)
                     ?alternatives.find(rule=>rule.line!==line):null;
                 const prior=same?.line!==line&&same?.signature===signature?same:existing??additional;
                 if(prior){
@@ -145,8 +148,8 @@ function collect(ordered,hoisted,baseline,onSheet){
 }
 
 // Keep standalone recipes intact. Exact-name copies establish the necessary
-// sources first. Identical bodies can reuse those sources. Only substantial
-// proofs justify asking the learner for an additional source.
+// sources first. Treat even a one-line mcpt as an existing named rule.
+// In the longer number chapters keep the higher threshold for new sources.
 // The textbook keeps duplicate sheets and original rule names. Let the index
 // builder follow the exact reuse decision, including a recording moved earlier.
 export function continuousClassic(ordered,onSheet){

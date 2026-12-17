@@ -303,7 +303,7 @@ try{
   packFixture.book.opened.push('logic-meta');
   await importText(JSON.stringify(packFixture));
   await page.locator('#target').getByRole('button',{name:/通过后解锁.*命题逻辑定理包/}).click();
-  await waitText('#pack-content','待解锁');await waitText('#pack-content','共同前提');
+  await waitText('#pack-content','通过后解锁');await waitText('#pack-content .route-link','在两层共同条件下做 mp');
   await click('#pack-sheet .close');await click('#target .primary');await waitText('#target .primary','验证证明');
   const steps=JSON.parse(await readFile(path.join(root,'guided/data/milestones.json'),'utf8'))[208];
   const keys=['clear','hyp $0>($1>$2)','hyp $0>($1>($2>$3))',

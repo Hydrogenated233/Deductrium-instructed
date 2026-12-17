@@ -37,45 +37,29 @@
     ],
     "sections": [
       {
-        "title": "guideEqv",
-        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "title": "翻转两次回到原来的布尔值",
+        "why": "guideFlipB 交换 0b 和 1b。把同一个函数放在两个方向，guideFlipTwice 给出所需的两条往返律。",
         "commands": [
-          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))",
+          "guideFlipB := ind_Bool (Lb:Bool.Bool) 1b 0b",
+          "guideFlipTwice := ind_Bool (Lb:Bool.b=guideFlipB(guideFlipB b)) rfl rfl",
+          "guideFlipEq := guideEqv Bool Bool guideFlipB guideFlipB guideFlipTwice guideFlipTwice"
         ]
       },
       {
-        "title": "guideFlip",
-        "why": "交换两个布尔值。翻转两次会回到原值，但单次翻转不会固定任何一个值。",
+        "title": "沿翻转对应的类型路径传输",
+        "why": "令 p=ua guideFlipEq。guideTrId 把沿 p 的传输写成等价的正向函数。用 id2eqv_ua 还原这个等价，再在 b 处求值，便得到 guideFlipTr，说明传输结果为 b 的反值。",
         "commands": [
-          "guideFlip := ind_Bool (Lb:Bool.Bool) 1b 0b"
+          "guideTrId := La:U.Lb:U.Lp:a=b.ind_eq a (Lt:U.Lr:a=t,trans (Ls:U.s) r=pr0(id2eqv r)) rfl b p",
+          "guideFlipTr := Lb:Bool.ap (Lf:Bool->Bool.f b) ((guideTrId Bool Bool (ua guideFlipEq))*(ap (Le:Bool~=Bool.pr0 e) (id2eqv_ua guideFlipEq)))"
         ]
       },
       {
-        "title": "guideFlipEqv",
-        "why": "把翻转本身当作逆函数。对 0b、1b 分别化简，证明两次翻转回到起点。",
+        "title": "排除翻转的不动点",
+        "why": "把 0b 处的类型取为 True，1b 处取为 False。若两点相等，传输 true 就会给出 False。guideNoFix 分别检查翻转两种输入时的等式。",
         "commands": [
-          "guideFlipEqv := guideEqv Bool Bool guideFlip guideFlip (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl) (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl)"
-        ]
-      },
-      {
-        "title": "guideTransportQ807",
-        "why": "沿 p:a=b 传输 x，与把路径换成等价后对 x 运行正向函数，会得到同一个值。用路径归纳比较。",
-        "commands": [
-          "guideTransportQ807 := La:U.Lb:U.Lp:a=b.ind_eq a (Lb:U.Lp:a=b,Px:a,pr0(id2eqv p) x=trans (Lt:U.t) p x) (Lx:a.rfl) b p"
-        ]
-      },
-      {
-        "title": "guideFlipAction",
-        "why": "沿 ua guideFlipEqv 传输布尔值 x 就是翻转 x。用 id2eqv_ua 把路径还原成原来的翻转等价。",
-        "commands": [
-          "guideFlipAction := Lx:Bool.(inveq(guideTransportQ807 Bool Bool (ua guideFlipEqv) x))*(ap (Le:Bool~=Bool,pr0 e x) (id2eqv_ua guideFlipEqv))"
-        ]
-      },
-      {
-        "title": "guideNoFixed",
-        "why": "0b 会翻到 1b，1b 会翻到 0b。按 x 分类，把假设的相等用于传输 true，两个分支都产生 False。",
-        "commands": [
-          "guideNoFixed := ind_Bool (Lx:Bool,guideFlip x=x->False) (Lh:1b=0b.trans (ind_Bool (Lx:Bool.U) False True) h true) (Lh:0b=1b.trans (ind_Bool (Lx:Bool.U) True False) h true)"
+          "guideApart := Lp:0b=1b.trans (ind_Bool (Lb:Bool.U) True False) p true",
+          "guideNoFix := ind_Bool (Lb:Bool.not(guideFlipB b=b)) (Lp:1b=0b.guideApart (inveq p)) guideApart"
         ]
       },
       {
@@ -86,25 +70,36 @@
         ]
       },
       {
-        "title": "证明同一格的比较类型中任意两个元素相等",
-        "why": "一格若是 True，它的两个值都能连到 true。若是 False，任何假定的值都能空消去。把比较结果究竟是 True 还是 False 的等式翻转，沿它把命题性运回原来的格子。",
+        "title": "比较表中每一格都是命题",
+        "why": "在 True 中，两项都等于 true，因而可以彼此连接。在 False 中，假设有一个元素就能由空消去得到目标。",
         "commands": [
-          "guideUnitProp := Lx:True.Ly:True.(guideUnit x)*(inveq (guideUnit y))",
+          "guideUnitPaths := Lx:True.Ly:True.(guideUnit x)*(inveq (guideUnit y))",
           "guideEmptyProp := Lx:False.Ly:False.ind_False (Lw:False.x=y) x"
         ]
       },
       {
         "title": "布尔数的相等证明彼此相同",
-        "why": "给两位相同的布尔数分配编码 True，给两位不同的数分配 False。每个编码里的任意两个元素相等。路径可以送进编码，也能从编码读回原路径，从而证明 Bool 是集合。",
+        "why": "对每个 x，用 bkBC x 比较它和另一个布尔值。同值的格子是 True，异值的格子是 False。给出解码、对角线上的值、解码自反律和各格的命题性，guideCodeSet 就能证明 Bool 是集合。",
         "commands": [
           "bkBC := ind_Bool (Lx:Bool.Bool->U) (ind_Bool (Ly:Bool.U) True False) (ind_Bool (Ly:Bool.U) False True)",
           "bkBD := ind_Bool (Lx:Bool,Py:Bool,bkBC x y->x=y) (ind_Bool (Ly:Bool.bkBC 0b y->0b=y) (Lu:True.refl 0b) (ind_False (Lu:False.0b=1b))) (ind_Bool (Ly:Bool.bkBC 1b y->1b=y) (ind_False (Lu:False.1b=0b)) (Lu:True.refl 1b))",
           "bkSelfBit := ind_Bool (Lx:Bool.bkBC x x) true true",
-          "bkEncodeBit := Lx:Bool.Ly:Bool.Lp:x=y.trans (Lt:Bool.bkBC x t) p (bkSelfBit x)",
           "bkBitReflLaw := ind_Bool (Lx:Bool.bkBD x x (bkSelfBit x)=refl x) rfl rfl",
-          "bkBitLaw := Lx:Bool.ind_eq x (Ly:Bool.Lp:x=y.bkBD x y (bkEncodeBit x y p)=p) (bkBitReflLaw x)",
-          "bkBCProp := ind_Bool (Lx:Bool,Py:Bool,isProp (bkBC x y)) (ind_Bool (Ly:Bool.isProp (bkBC 0b y)) guideUnitProp guideEmptyProp) (ind_Bool (Ly:Bool.isProp (bkBC 1b y)) guideEmptyProp guideUnitProp)",
-          "bkBoolSet := Lx:Bool.Ly:Bool.Lp:x=y.Lq:x=y.compeq (inveq (bkBitLaw x y p)) (compeq (ap (bkBD x y) (bkBCProp x y (bkEncodeBit x y p) (bkEncodeBit x y q))) (bkBitLaw x y q))"
+          "bkBCProp := ind_Bool (Lx:Bool,Py:Bool,isProp (bkBC x y)) (ind_Bool (Ly:Bool.isProp (bkBC 0b y)) guideUnitPaths guideEmptyProp) (ind_Bool (Ly:Bool.isProp (bkBC 1b y)) guideEmptyProp guideUnitPaths)"
+        ]
+      },
+      {
+        "title": "把待比较的两条路径放到同一个纯命题里",
+        "why": "固定起点 x，给每个终点 y 安排一个比较类型 C(y)。在 C(x) 取 d，沿 p:x=y 传输 d 得 p 的编码。若解码能把起点处的 d 送回自反，路径归纳就说明解码编码得到原路径。C(y) 是命题时，p 和 q 的编码必然相等，解码即得 p=q。",
+        "commands": [
+          "guideCodeSet := La:U.Lx:a.Lc:a->U.Ldec:Py:a,c y->x=y.Lu:c x.Lh:dec x u=refl x.Lk:Py:a,isProp(c y).Ly:a.Lp:x=y.Lq:x=y.(inveq (ind_eq x (Lt:a.Ls:x=t.dec t (trans c s u)=s) h y p))*(ap (dec y) (k y (trans c p u) (trans c q u)))*(ind_eq x (Lt:a.Ls:x=t.dec t (trans c s u)=s) h y q)"
+        ]
+      },
+      {
+        "title": "布尔数的相等证明彼此相同",
+        "why": "对每个 x，用 bkBC x 比较它和另一个布尔值。同值的格子是 True，异值的格子是 False。给出解码、对角线上的值、解码自反律和各格的命题性，guideCodeSet 就能证明 Bool 是集合。",
+        "commands": [
+          "bkBoolSet := Lx:Bool.guideCodeSet Bool x (bkBC x) (bkBD x) (bkSelfBit x) (bkBitReflLaw x) (bkBCProp x)"
         ]
       },
       {
@@ -126,28 +121,31 @@
         "title": "逐对比较集合性证明",
         "why": "h 和 k 接收相同的端点 x、y 后，都会给出 isProp(x=y)。对这个类型使用命题性证明的唯一性，再用两次函数外延。",
         "commands": [
-          "bkIsSetProp := (La:U.Lh:isSet a.Lk:isSet a.fnext (Lx:a.fnext (Ly:a.guidePropProp (x=y) (h x y) (k x y))))"
+          "guideSetProp := La:U.Lh:isSet a.Lk:isSet a.fnext (Lx:a.fnext (Ly:a.guidePropProp (x=y) (h x y) (k x y)))"
         ]
       },
       {
-        "title": "同一个选值函数怎样随类型移动",
-        "why": "若 h 能从每个有元素的集合中选值，给 a、b 之间一条路径 p，就能比较两种选法。先在 a 选了再沿 p 搬到 b，与先把集合性证据及截断证据搬过去再用 h 选择，应得到同一个值。这条规律对 p 做路径归纳即可。",
+        "title": "选出的值怎样沿类型路径变化",
+        "why": "用 bkSetPicker 表示假设中的选值器类型。给定 p:A=B，有两条路能得到 B 中的值。一条先用 h 选出 A 中的值，再传输到 B。另一条先传输集合性与截断证据，再用 h 选择。对 p 作路径归纳，两条路都变成 h A s t。",
         "commands": [
-          "bkChooseNatural := Lh:(Pa:U,isSet a->[[a]]->a).La:U.Ls:isSet a.Lt:[[a]].ind_eq a (Lb:U.Lp:a=b.trans (Lu:U.u) p (h a s t)=h b (trans (Lu:U.isSet u) p s) (trans (Lu:U.[[u]]) p t)) rfl"
+          "bkSetPicker := Pa:U,isSet a->[[a]]->a",
+          "bkChooseNatural := Lh:bkSetPicker.La:U.Ls:isSet a.Lt:[[a]].ind_eq a (Lb:U.Lp:a=b.trans (Lu:U.u) p (h a s t)=h b (trans (Lu:U.isSet u) p s) (trans (Lu:U.[[u]]) p t)) rfl"
         ]
       },
       {
-        "title": "绕布尔翻转移动，输入等价，输出翻转",
-        "why": "选择 Bool、集合性证明 bkBoolSet 和截断值 [0b]。沿布尔翻转对应的类型路径绕一圈，两份集合性证明相等，截断里的两份证据也相等。因此右侧仍等于原先选出的布尔值。左侧经过翻转，这就要求一个布尔值等于它自己的翻转。",
+        "title": "输入绕一圈后，选出的布尔值不变",
+        "why": "记 b=h Bool bkBoolSet [0b]。[0b] 只证明 Bool 有元素，h 也可能选出 1b。沿任意 p:Bool=Bool 绕一圈，两份集合性证明由 guideSetProp 比较，两份截断证据由 trunc 比较。bkArgsBack 因此能把改变过的输入换回原来的两个。合上选值的传输律，就得到传输后的 b 仍是 b。",
         "commands": [
-          "bkArgsBack := Lh:(Pa:U,isSet a->[[a]]->a).Ls:isSet Bool.Lt:[[Bool]].compeq (ap (Lw:isSet Bool.h Bool w t) (bkIsSetProp Bool s bkBoolSet)) (ap (Lw:[[Bool]].h Bool bkBoolSet w) (trunc t [0b]))",
-          "bkSelectSetNo := Lh:(Pa:U,isSet a->[[a]]->a).guideNoFixed (h Bool bkBoolSet [0b]) (compeq (inveq (guideFlipAction (h Bool bkBoolSet [0b]))) (compeq (bkChooseNatural h Bool bkBoolSet [0b] Bool (ua guideFlipEqv)) (bkArgsBack h (trans (Lu:U.isSet u) (ua guideFlipEqv) bkBoolSet) (trans (Lu:U.[[u]]) (ua guideFlipEqv) [0b]))))"
+          "bkPickedBit := Lh:bkSetPicker.h Bool bkBoolSet [0b]",
+          "bkArgsBack := Lh:bkSetPicker.Ls:isSet Bool.Lt:[[Bool]].compeq (ap (Lw:isSet Bool.h Bool w t) (guideSetProp Bool s bkBoolSet)) (ap (Lw:[[Bool]].h Bool bkBoolSet w) (trunc t [0b]))",
+          "bkPickerLoop := Lh:bkSetPicker.Lp:Bool=Bool.compeq (bkChooseNatural h Bool bkBoolSet [0b] Bool p) (bkArgsBack h (trans (Lu:U.isSet u) p bkBoolSet) (trans (Lu:U.[[u]]) p [0b]))"
         ]
       },
       {
-        "title": "提交反证",
-        "why": "最后的函数接收题面声称的统一选值器，并推出 False。",
+        "title": "沿布尔翻转走一圈就得到矛盾",
+        "why": "现在特取 p=ua guideFlipEq。guideFlipTr 把传输结果算成 b 的反值，bkPickerLoop 又把它算成 b。把第一条等式反向，接上第二条，就得到了 guideNoFix 排除的不动点。",
         "commands": [
+          "bkSelectSetNo := Lh:bkSetPicker.guideNoFix (bkPickedBit h) (compeq (inveq (guideFlipTr (bkPickedBit h))) (bkPickerLoop h (ua guideFlipEq)))",
           "bkSelectSetNo : not (Pa:U,isSet a ->[[a]]->a)"
         ]
       }
@@ -191,45 +189,29 @@
     ],
     "sections": [
       {
-        "title": "guideEqv",
-        "why": "把函数 f、逆向函数 g 和两条逐点等式装成等价。左、右逆的位置各交一次 g。",
+        "title": "翻转两次回到原来的布尔值",
+        "why": "guideFlipB 交换 0b 和 1b。把同一个函数放在两个方向，guideFlipTwice 给出所需的两条往返律。",
         "commands": [
-          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))"
+          "guideEqv := La:U.Lb:U.Lf:a->b.Lg:b->a.Lp:(Px:a,x=g(f x)).Lq:(Py:b,y=f(g y)).pair (Lf:a->b,(Sg:b->a,Px:a,x=g(f x)) X (Sh:b->a,Py:b,y=f(h y))) f ((pair (Lg:b->a,Px:a,x=g(f x)) g p),(pair (Lh:b->a,Py:b,y=f(h y)) g q))",
+          "guideFlipB := ind_Bool (Lb:Bool.Bool) 1b 0b",
+          "guideFlipTwice := ind_Bool (Lb:Bool.b=guideFlipB(guideFlipB b)) rfl rfl",
+          "guideFlipEq := guideEqv Bool Bool guideFlipB guideFlipB guideFlipTwice guideFlipTwice"
         ]
       },
       {
-        "title": "guideFlip",
-        "why": "交换两个布尔值。翻转两次会回到原值，但单次翻转不会固定任何一个值。",
+        "title": "沿翻转对应的类型路径传输",
+        "why": "令 p=ua guideFlipEq。guideTrId 把沿 p 的传输写成等价的正向函数。用 id2eqv_ua 还原这个等价，再在 b 处求值，便得到 guideFlipTr，说明传输结果为 b 的反值。",
         "commands": [
-          "guideFlip := ind_Bool (Lb:Bool.Bool) 1b 0b"
+          "guideTrId := La:U.Lb:U.Lp:a=b.ind_eq a (Lt:U.Lr:a=t,trans (Ls:U.s) r=pr0(id2eqv r)) rfl b p",
+          "guideFlipTr := Lb:Bool.ap (Lf:Bool->Bool.f b) ((guideTrId Bool Bool (ua guideFlipEq))*(ap (Le:Bool~=Bool.pr0 e) (id2eqv_ua guideFlipEq)))"
         ]
       },
       {
-        "title": "guideFlipEqv",
-        "why": "把翻转本身当作逆函数。对 0b、1b 分别化简，证明两次翻转回到起点。",
+        "title": "排除翻转的不动点",
+        "why": "把 0b 处的类型取为 True，1b 处取为 False。若两点相等，传输 true 就会给出 False。guideNoFix 分别检查翻转两种输入时的等式。",
         "commands": [
-          "guideFlipEqv := guideEqv Bool Bool guideFlip guideFlip (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl) (ind_Bool (Lb:Bool,b=guideFlip(guideFlip b)) rfl rfl)"
-        ]
-      },
-      {
-        "title": "guideTransportQ807",
-        "why": "沿 p:a=b 传输 x，与把路径换成等价后对 x 运行正向函数，会得到同一个值。用路径归纳比较。",
-        "commands": [
-          "guideTransportQ807 := La:U.Lb:U.Lp:a=b.ind_eq a (Lb:U.Lp:a=b,Px:a,pr0(id2eqv p) x=trans (Lt:U.t) p x) (Lx:a.rfl) b p"
-        ]
-      },
-      {
-        "title": "guideFlipAction",
-        "why": "沿 ua guideFlipEqv 传输布尔值 x 就是翻转 x。用 id2eqv_ua 把路径还原成原来的翻转等价。",
-        "commands": [
-          "guideFlipAction := Lx:Bool.(inveq(guideTransportQ807 Bool Bool (ua guideFlipEqv) x))*(ap (Le:Bool~=Bool,pr0 e x) (id2eqv_ua guideFlipEqv))"
-        ]
-      },
-      {
-        "title": "guideNoFixed",
-        "why": "0b 会翻到 1b，1b 会翻到 0b。按 x 分类，把假设的相等用于传输 true，两个分支都产生 False。",
-        "commands": [
-          "guideNoFixed := ind_Bool (Lx:Bool,guideFlip x=x->False) (Lh:1b=0b.trans (ind_Bool (Lx:Bool.U) False True) h true) (Lh:0b=1b.trans (ind_Bool (Lx:Bool.U) True False) h true)"
+          "guideApart := Lp:0b=1b.trans (ind_Bool (Lb:Bool.U) True False) p true",
+          "guideNoFix := ind_Bool (Lb:Bool.not(guideFlipB b=b)) (Lp:1b=0b.guideApart (inveq p)) guideApart"
         ]
       },
       {
@@ -240,25 +222,36 @@
         ]
       },
       {
-        "title": "证明同一格的比较类型中任意两个元素相等",
-        "why": "一格若是 True，它的两个值都能连到 true。若是 False，任何假定的值都能空消去。把比较结果究竟是 True 还是 False 的等式翻转，沿它把命题性运回原来的格子。",
+        "title": "比较表中每一格都是命题",
+        "why": "在 True 中，两项都等于 true，因而可以彼此连接。在 False 中，假设有一个元素就能由空消去得到目标。",
         "commands": [
-          "guideUnitProp := Lx:True.Ly:True.(guideUnit x)*(inveq (guideUnit y))",
+          "guideUnitPaths := Lx:True.Ly:True.(guideUnit x)*(inveq (guideUnit y))",
           "guideEmptyProp := Lx:False.Ly:False.ind_False (Lw:False.x=y) x"
         ]
       },
       {
         "title": "布尔数的相等证明彼此相同",
-        "why": "给两位相同的布尔数分配编码 True，给两位不同的数分配 False。每个编码里的任意两个元素相等。路径可以送进编码，也能从编码读回原路径，从而证明 Bool 是集合。",
+        "why": "对每个 x，用 bkBC x 比较它和另一个布尔值。同值的格子是 True，异值的格子是 False。给出解码、对角线上的值、解码自反律和各格的命题性，guideCodeSet 就能证明 Bool 是集合。",
         "commands": [
           "bkBC := ind_Bool (Lx:Bool.Bool->U) (ind_Bool (Ly:Bool.U) True False) (ind_Bool (Ly:Bool.U) False True)",
           "bkBD := ind_Bool (Lx:Bool,Py:Bool,bkBC x y->x=y) (ind_Bool (Ly:Bool.bkBC 0b y->0b=y) (Lu:True.refl 0b) (ind_False (Lu:False.0b=1b))) (ind_Bool (Ly:Bool.bkBC 1b y->1b=y) (ind_False (Lu:False.1b=0b)) (Lu:True.refl 1b))",
           "bkSelfBit := ind_Bool (Lx:Bool.bkBC x x) true true",
-          "bkEncodeBit := Lx:Bool.Ly:Bool.Lp:x=y.trans (Lt:Bool.bkBC x t) p (bkSelfBit x)",
           "bkBitReflLaw := ind_Bool (Lx:Bool.bkBD x x (bkSelfBit x)=refl x) rfl rfl",
-          "bkBitLaw := Lx:Bool.ind_eq x (Ly:Bool.Lp:x=y.bkBD x y (bkEncodeBit x y p)=p) (bkBitReflLaw x)",
-          "bkBCProp := ind_Bool (Lx:Bool,Py:Bool,isProp (bkBC x y)) (ind_Bool (Ly:Bool.isProp (bkBC 0b y)) guideUnitProp guideEmptyProp) (ind_Bool (Ly:Bool.isProp (bkBC 1b y)) guideEmptyProp guideUnitProp)",
-          "bkBoolSet := Lx:Bool.Ly:Bool.Lp:x=y.Lq:x=y.compeq (inveq (bkBitLaw x y p)) (compeq (ap (bkBD x y) (bkBCProp x y (bkEncodeBit x y p) (bkEncodeBit x y q))) (bkBitLaw x y q))"
+          "bkBCProp := ind_Bool (Lx:Bool,Py:Bool,isProp (bkBC x y)) (ind_Bool (Ly:Bool.isProp (bkBC 0b y)) guideUnitPaths guideEmptyProp) (ind_Bool (Ly:Bool.isProp (bkBC 1b y)) guideEmptyProp guideUnitPaths)"
+        ]
+      },
+      {
+        "title": "把待比较的两条路径放到同一个纯命题里",
+        "why": "固定起点 x，给每个终点 y 安排一个比较类型 C(y)。在 C(x) 取 d，沿 p:x=y 传输 d 得 p 的编码。若解码能把起点处的 d 送回自反，路径归纳就说明解码编码得到原路径。C(y) 是命题时，p 和 q 的编码必然相等，解码即得 p=q。",
+        "commands": [
+          "guideCodeSet := La:U.Lx:a.Lc:a->U.Ldec:Py:a,c y->x=y.Lu:c x.Lh:dec x u=refl x.Lk:Py:a,isProp(c y).Ly:a.Lp:x=y.Lq:x=y.(inveq (ind_eq x (Lt:a.Ls:x=t.dec t (trans c s u)=s) h y p))*(ap (dec y) (k y (trans c p u) (trans c q u)))*(ind_eq x (Lt:a.Ls:x=t.dec t (trans c s u)=s) h y q)"
+        ]
+      },
+      {
+        "title": "布尔数的相等证明彼此相同",
+        "why": "对每个 x，用 bkBC x 比较它和另一个布尔值。同值的格子是 True，异值的格子是 False。给出解码、对角线上的值、解码自反律和各格的命题性，guideCodeSet 就能证明 Bool 是集合。",
+        "commands": [
+          "bkBoolSet := Lx:Bool.guideCodeSet Bool x (bkBC x) (bkBD x) (bkSelfBit x) (bkBitReflLaw x) (bkBCProp x)"
         ]
       },
       {
@@ -280,27 +273,36 @@
         "title": "逐对比较集合性证明",
         "why": "h 和 k 接收相同的端点 x、y 后，都会给出 isProp(x=y)。对这个类型使用命题性证明的唯一性，再用两次函数外延。",
         "commands": [
-          "bkIsSetProp := (La:U.Lh:isSet a.Lk:isSet a.fnext (Lx:a.fnext (Ly:a.guidePropProp (x=y) (h x y) (k x y))))"
+          "guideSetProp := La:U.Lh:isSet a.Lk:isSet a.fnext (Lx:a.fnext (Ly:a.guidePropProp (x=y) (h x y) (k x y)))"
         ]
       },
       {
-        "title": "同一个选值函数怎样随类型移动",
-        "why": "若 h 能从每个有元素的集合中选值，给 a、b 之间一条路径 p，就能比较两种选法。先在 a 选了再沿 p 搬到 b，与先把集合性证据及截断证据搬过去再用 h 选择，应得到同一个值。这条规律对 p 做路径归纳即可。",
+        "title": "选出的值怎样沿类型路径变化",
+        "why": "用 bkSetPicker 表示假设中的选值器类型。给定 p:A=B，有两条路能得到 B 中的值。一条先用 h 选出 A 中的值，再传输到 B。另一条先传输集合性与截断证据，再用 h 选择。对 p 作路径归纳，两条路都变成 h A s t。",
         "commands": [
-          "bkChooseNatural := Lh:(Pa:U,isSet a->[[a]]->a).La:U.Ls:isSet a.Lt:[[a]].ind_eq a (Lb:U.Lp:a=b.trans (Lu:U.u) p (h a s t)=h b (trans (Lu:U.isSet u) p s) (trans (Lu:U.[[u]]) p t)) rfl"
+          "bkSetPicker := Pa:U,isSet a->[[a]]->a",
+          "bkChooseNatural := Lh:bkSetPicker.La:U.Ls:isSet a.Lt:[[a]].ind_eq a (Lb:U.Lp:a=b.trans (Lu:U.u) p (h a s t)=h b (trans (Lu:U.isSet u) p s) (trans (Lu:U.[[u]]) p t)) rfl"
         ]
       },
       {
-        "title": "绕布尔翻转移动，输入等价，输出翻转",
-        "why": "选择 Bool、集合性证明 bkBoolSet 和截断值 [0b]。沿布尔翻转对应的类型路径绕一圈，两份集合性证明相等，截断里的两份证据也相等。因此右侧仍等于原先选出的布尔值。左侧经过翻转，这就要求一个布尔值等于它自己的翻转。",
+        "title": "输入绕一圈后，选出的布尔值不变",
+        "why": "记 b=h Bool bkBoolSet [0b]。[0b] 只证明 Bool 有元素，h 也可能选出 1b。沿任意 p:Bool=Bool 绕一圈，两份集合性证明由 guideSetProp 比较，两份截断证据由 trunc 比较。bkArgsBack 因此能把改变过的输入换回原来的两个。合上选值的传输律，就得到传输后的 b 仍是 b。",
         "commands": [
-          "bkArgsBack := Lh:(Pa:U,isSet a->[[a]]->a).Ls:isSet Bool.Lt:[[Bool]].compeq (ap (Lw:isSet Bool.h Bool w t) (bkIsSetProp Bool s bkBoolSet)) (ap (Lw:[[Bool]].h Bool bkBoolSet w) (trunc t [0b]))",
-          "bkSelectSetNo := Lh:(Pa:U,isSet a->[[a]]->a).guideNoFixed (h Bool bkBoolSet [0b]) (compeq (inveq (guideFlipAction (h Bool bkBoolSet [0b]))) (compeq (bkChooseNatural h Bool bkBoolSet [0b] Bool (ua guideFlipEqv)) (bkArgsBack h (trans (Lu:U.isSet u) (ua guideFlipEqv) bkBoolSet) (trans (Lu:U.[[u]]) (ua guideFlipEqv) [0b]))))"
+          "bkPickedBit := Lh:bkSetPicker.h Bool bkBoolSet [0b]",
+          "bkArgsBack := Lh:bkSetPicker.Ls:isSet Bool.Lt:[[Bool]].compeq (ap (Lw:isSet Bool.h Bool w t) (guideSetProp Bool s bkBoolSet)) (ap (Lw:[[Bool]].h Bool bkBoolSet w) (trunc t [0b]))",
+          "bkPickerLoop := Lh:bkSetPicker.Lp:Bool=Bool.compeq (bkChooseNatural h Bool bkBoolSet [0b] Bool p) (bkArgsBack h (trans (Lu:U.isSet u) p bkBoolSet) (trans (Lu:U.[[u]]) p [0b]))"
+        ]
+      },
+      {
+        "title": "沿布尔翻转走一圈就得到矛盾",
+        "why": "现在特取 p=ua guideFlipEq。guideFlipTr 把传输结果算成 b 的反值，bkPickerLoop 又把它算成 b。把第一条等式反向，接上第二条，就得到了 guideNoFix 排除的不动点。",
+        "commands": [
+          "bkSelectSetNo := Lh:bkSetPicker.guideNoFix (bkPickedBit h) (compeq (inveq (guideFlipTr (bkPickedBit h))) (bkPickerLoop h (ua guideFlipEq)))"
         ]
       },
       {
         "title": "把所有类型的选值器限制到集合",
-        "why": "假定题面的 h 存在。给上一段的反证一个接受额外参数 s:isSet a 的函数，直接在 u:[[a]] 上调用 h。",
+        "why": "任给 h 和集合 A，忽略多出来的集合性证明 s，直接把 u 交给 h A。这样构造的函数正好具有 bkSetPicker 的类型，可以交给 bkSelectSetNo。",
         "commands": [
           "(Lh:(Pa:U,[[a]]->a).bkSelectSetNo (La:U.Ls:isSet a.Lu:[[a]].h a u)) : not (Pa:U,[[a]]->a)"
         ]
@@ -343,14 +345,14 @@
     "sections": [
       {
         "title": "把终点固定的路径连回中心",
-        "why": "设 p:y=z。路径归纳把 z 化成 y、把 p 化成 refl y。这时两对完全相同，于是知道对任意 p，中心 (z,refl z) 都能连到 (y,p)。",
+        "why": "固定终点 z，把每条路径 p:y=z 连同起点 y 装成 (y,p)。要证明 (z,refl z)=(y,p)，对 p 作路径归纳即可。归纳到自反路径时，两边恰好都是 (y,refl y)。",
         "commands": [
           "bkTailPath := La:U.Ly:a.ind_eq y (Lz:a.Lp:y=z.pair (Lt:a.t=z) z (refl z)=pair (Lt:a.t=z) y p) rfl"
         ]
       },
       {
-        "title": "用整数覆盖检测是否绕了一圈",
-        "why": "把基点的环送到一个整数：先沿环传输覆盖中的 0，再看结果。自反环得到 0，loop 得到后继 1。让零处的纤维是 True，而正整数处是 False，就能排除 0=1。",
+        "title": "用绕数区分常值环与 loop",
+        "why": "从整数 0 出发，guideWinding 沿给定的环在整数覆盖中传输。沿 refl base 回到 0，沿 loop 由 guideLoopValue 到 1。若两条环相等，0 和 1 就相等，把只在 0 处成立的证据传过去便得到矛盾。",
         "commands": [
           "guideWinding := Lp:base=base.pr0 (id2eqv (ap code_S1 p)) 0Z",
           "guideLoopValue := ap (Lf:Z->Z.f 0Z) code_S1_loop",
@@ -358,10 +360,13 @@
         ]
       },
       {
-        "title": "让蕴含分别作用在零圈和一圈",
-        "why": "取同一个起终点 base，把上一步用于 loop 就已有两对相等。题面所声称的消去会给出 refl base=loop。guideDetect 在整数覆盖上排除了这个等式。",
+        "title": "为什么不能消去相同的第一项",
+        "why": "bkLoopPair 把环 p 装进 (base,p)。bkTailPath 允许第一项沿路径移动，因此常值环和 loop 装成的两对相等。若能消去相同的第一项，就会推出这两条环相等，恰与 guideDetect 矛盾。",
         "commands": [
-          "(Lh:(Px:base=base,Py:base=base,(pair (Lx:S1,x=base) base x=pair (Lx:S1,x=base) base y)->x=y).guideDetect (h (refl base) loop (bkTailPath S1 base base loop))) : not (Px:base=base,Py:base=base,(pair (Lx:S1,x=base) base x = pair (Lx:S1,x=base) base y)->(x=y))"
+          "bkLoopPair := Lp:base=base.pair (Lx:S1.x=base) base p",
+          "bkSamePair := bkTailPath S1 base base loop",
+          "bkCancelBase := Px:base=base,Py:base=base,bkLoopPair x=bkLoopPair y->x=y",
+          "(Lh:bkCancelBase.guideDetect (h (refl base) loop bkSamePair)) : not (Px:base=base,Py:base=base,(pair (Lx:S1,x=base) base x = pair (Lx:S1,x=base) base y)->(x=y))"
         ]
       }
     ]
@@ -370,7 +375,8 @@
     "refutation": true,
     "insight": "若 S1~=S1 是集合，恒等等价到自身的每条路径就都等于自反路径。只要构造一条能在 base 处看到 loop 的路径，就能推翻这个结论。",
     "hints": [
-      "先在每个 x:S1 处取一条 x=x 的环，并让 base 处取 loop。用函数外延得到恒等函数上的一条自环。等价的逆及往返证据是命题，所以这条函数路径可以提升成恒等等价上的路径。"
+      "先给圆周每一点 x 选一条 x=x 的环，让 base 处取 loop。guideLoopField 做了这件事。用 fnext 拼成恒等函数的自环 guideMapLoop，再用逆数据的命题性把它提升为恒等等价的自环 guideEquivLoop。",
+      "要看出这个环并非自反，先用 guideSigmaFirst 投影回正向函数，再用 happly 在 base 求值。若原环自反，就会得到 refl base=loop。guideDetect 用绕数排除了这个等式。"
     ],
     "tools": [
       "ttsimplFn",
@@ -417,8 +423,8 @@
     ],
     "sections": [
       {
-        "title": "用整数覆盖检测是否绕了一圈",
-        "why": "把基点的环送到一个整数：先沿环传输覆盖中的 0，再看结果。自反环得到 0，loop 得到后继 1。让零处的纤维是 True，而正整数处是 False，就能排除 0=1。",
+        "title": "用绕数区分常值环与 loop",
+        "why": "从整数 0 出发，guideWinding 沿给定的环在整数覆盖中传输。沿 refl base 回到 0，沿 loop 由 guideLoopValue 到 1。若两条环相等，0 和 1 就相等，把只在 0 处成立的证据传过去便得到矛盾。",
         "commands": [
           "guideWinding := Lp:base=base.pr0 (id2eqv (ap code_S1 p)) 0Z",
           "guideLoopValue := ap (Lf:Z->Z.f 0Z) code_S1_loop",
@@ -427,7 +433,7 @@
       },
       {
         "title": "一条放在运动基点上的环怎样变化",
-        "why": "把环 q 沿 p 从 x 搬到 y，先倒走 p 回到 x，再走 q，最后沿 p 回 y。对 p 作路径归纳即可证明这一公式。取 p=q=loop，前两段互逆，传输结果又是 loop。",
+        "why": "要给每个 x 选一条 x=x 的环，先在 base 选 loop。还要检查绕一圈回到 base 时，这个选择能接上。guideMoveLoop 把传输写成 p⁻¹·q·p。代入 p=q=loop，前两段抵消，剩下的仍是 loop，于是 ind_S1 给出整族 guideLoopField。",
         "commands": [
           "guideMoveLoop := La:U.Lx:a.Ly:a.Lp:x=y.Lq:x=x.ind_eq x (Lt:a.Lr:x=t.trans (Lu:a.u=u) r q=(inveq r)*q*r) (inveq (rightrfl q)) y p",
           "guideLoopField := ind_S1 (Lx:S1.x=x) loop ((guideMoveLoop S1 base base loop loop)*(ap (Lr:base=base.r*loop) (leftinveq loop)))"
@@ -479,26 +485,27 @@
         "title": "在圆周的恒等函数上构造非平凡自环",
         "why": "每个圆周点 z 都带一条连续变化的环，基点处正是 loop。用 fnext 把整族拼成恒等函数的自环 M。若 M 等于恒等函数的自反，在 base 求值并使用 happly_fnext，就会得到 refl base=loop，绕数排除这个等式。",
         "commands": [
-          "guideIdCircle := Lz:S1.z",
-          "guideMapLoop := @fnext @0 @0 S1 (Lz:S1.S1) guideIdCircle guideIdCircle guideLoopField",
-          "guideMapLoopApart := Lp:guideMapLoop=refl guideIdCircle.guideDetect ((inveq (ap (Lq:guideIdCircle=guideIdCircle.happly q base) p))*(ap (Lh:Px:S1,x=x.h base) (@happly_fnext @0 @0 S1 (Lz:S1.S1) guideIdCircle guideIdCircle guideLoopField)))"
+          "guideCId := Lz:S1.z",
+          "guideMapLoop := @fnext @0 @0 S1 (Lz:S1.S1) guideCId guideCId guideLoopField",
+          "guideMapLoopApart := Lp:guideMapLoop=refl guideCId.guideDetect ((inveq (ap (Lq:guideCId=guideCId.happly q base) p))*(ap (Lh:Px:S1,x=x.h base) (@happly_fnext @0 @0 S1 (Lz:S1.S1) guideCId guideCId guideLoopField)))"
         ]
       },
       {
         "title": "让恒等函数的自环成为恒等等价的自环",
-        "why": "一个等价由函数与逆数据配成。沿 M 传输恒等函数的逆数据后，仍得到同一个函数的逆数据，命题性保证新旧两份相等。这样就补齐了整对路径的第二分量。取第一投影就读回 M，因此整对路径也不可能自反。",
+        "why": "沿 guideMapLoop 传输恒等函数的逆数据。guideBiProp 保证传输后仍等于原来的逆数据，guideSigma 就能拼出恒等等价上的环 guideEquivLoop。若这条环自反，投影到正向函数后也自反。但 guideSigmaFirst 说明投影正好是上一步已经排除自反的 guideMapLoop。",
         "commands": [
           "guideIdData := prd1 (eqvrefl S1)",
-          "guideInvPath := guideBiProp S1 S1 guideIdCircle (trans (guideInvData S1 S1) guideMapLoop guideIdData) guideIdData",
-          "guideEquivLoop := guideSigma (S1->S1) (guideInvData S1 S1) guideIdCircle guideIdCircle guideMapLoop guideIdData guideIdData guideInvPath",
-          "guideEquivLoopApart := Lp:guideEquivLoop=refl(eqvrefl S1).guideMapLoopApart ((inveq (guideSigmaFirst (S1->S1) (guideInvData S1 S1) guideIdCircle guideIdCircle guideMapLoop guideIdData guideIdData guideInvPath))*(ap (Lq:(eqvrefl S1)=(eqvrefl S1).ap (Le:S1~=S1.pr0 e) q) p))"
+          "guideInvPath := guideBiProp S1 S1 guideCId (trans (guideInvData S1 S1) guideMapLoop guideIdData) guideIdData",
+          "guideEquivLoop := guideSigma (S1->S1) (guideInvData S1 S1) guideCId guideCId guideMapLoop guideIdData guideIdData guideInvPath",
+          "guideEquivLoopApart := Lp:guideEquivLoop=refl(eqvrefl S1).guideMapLoopApart ((inveq (guideSigmaFirst (S1->S1) (guideInvData S1 S1) guideCId guideCId guideMapLoop guideIdData guideIdData guideInvPath))*(ap (Lq:(eqvrefl S1)=(eqvrefl S1).ap (Le:S1~=S1.pr0 e) q) p))"
         ]
       },
       {
-        "title": "用集合性检查刚才得到的两条路径",
-        "why": "假设 s:isSet(S1~=S1)。它要求恒等等价 e 的任意两条自环相等。把刚才构造的自环和 refl e 交给 s，就得到已被基点处绕数排除的等式。",
+        "title": "在恒等等价处检验集合性",
+        "why": "若 A 是集合，任取 x:A，两条从 x 到 x 的路径都相等。bkSetLoop 令其中一条为 refl x。取 A 为圆周自等价的类型，x 为恒等等价，就会迫使 guideEquivLoop 自反。guideEquivLoopApart 把这条等式投影到正向函数，再在 base 求值，零圈和一圈的绕数便会相同。",
         "commands": [
-          "(Ls:isSet (S1~=S1).guideEquivLoopApart (s (eqvrefl S1) (eqvrefl S1) guideEquivLoop (refl (eqvrefl S1)))) : not (isSet (S1~=S1))"
+          "bkSetLoop := La:U.Ls:isSet a.Lx:a.Lp:x=x.s x x p (refl x)",
+          "(Ls:isSet (S1~=S1).guideEquivLoopApart (bkSetLoop (S1~=S1) s (eqvrefl S1) guideEquivLoop)) : not (isSet (S1~=S1))"
         ]
       }
     ]
@@ -525,29 +532,50 @@
       "ttinveq",
       "ttcompeq",
       "tteqv",
-      "ttnotFn"
+      "ttnotFn",
+      "ttua",
+      "ttisProp"
     ],
     "insight": "固定起点的路径总空间可缩。若题目对所有类型成立，把类型取作 Bool，就会让布尔值 0b、1b 相等。",
     "hints": [
-      "等价给出从路径总空间到 Bool 的函数 f，以及两个布尔值的原像。在可缩空间里两个原像之间一定有路径，把路径通过 f 就能比较这两个布尔值。"
+      "把 a 取成 Bool，x 取成 0b。若题面的等价成立，路径总空间的命题性会让 0b 和 1b 满足什么等式？"
     ],
     "sections": [
       {
-        "title": "固定起点的路径总空间有中心",
-        "why": "中心取 (x,refl x)。任意 (y,p) 通过路径归纳化到 (x,refl x)，得到从中心到任意点的路径。",
+        "title": "区分两个布尔值",
+        "why": "把 True 放在 0b 处，把 False 放在 1b 处。0b=1b 会把 true 搬成一个 False 的元素。",
         "commands": [
-          "bkTotal := (La:U.Lx:a.pair (Lc:(Sy:a,x=y).Pw:(Sy:a,x=y),c=w) (pair (Ly:a.x=y) x rfl) (ind_Prod (Ly:a.x=y) (Lw:(Sy:a,x=y).(pair (Ly:a.x=y) x rfl)=w) (Ly:a.Lp:x=y.ind_eq x (Lz:a.Lh:x=z.(pair (Ly:a.x=y) x rfl)=pair (Ly:a.x=y) z h) rfl y p)))"
+          "guideApart := Lp:0b=1b.trans (ind_Bool (Lb:Bool.U) True False) p true"
         ]
       },
       {
-        "title": "把可缩空间的两点连起来",
-        "why": "从第一点倒走到中心，再从中心走到第二点。若 f 能覆盖 Bool，取 0b、1b 的原像，沿 f 映射这条路，并接上两端的往返等式，就会得到 0b=1b。",
+        "title": "布尔值不可能都相等",
+        "why": "若 Bool 是命题，则 0b 和 1b 相等，直接违反 guideApart。",
         "commands": [
-          "bkThin := La:U.Lc:isContr a.Lx:a.Ly:a.compeq (inveq (prd1 c x)) (prd1 c y)",
-          "bkSeparate := Lp:0b=1b.trans (ind_Bool (Lb:Bool.U) True False) p true",
-          "bkNoTwo := La:U.Lc:isContr a.Lf:a->Bool.Lg:Bool->a.Ls:Pb:Bool,b=f(g b).bkSeparate (compeq (s 0b) (compeq (ap f (bkThin a c (g 0b) (g 1b))) (inveq (s 1b))))",
-          "bkNoEq := La:U.Lc:isContr a.Le:a~=Bool.bkNoTwo a c (pr0 e) (pr0 (pr1 (prd1 e))) (prd1 (pr1 (prd1 e)))",
-          "(Lh:(Pa:U,Px:a,(Sx0:a,x=x0)~=a).bkNoEq (Sy:Bool,0b=y) (bkTotal Bool 0b) (h Bool 0b)) : not (Pa:U,Px:a,(Sx0:a,x=x0)~=a)"
+          "guideBoolNotProp := (Lh:isProp Bool.guideApart (h 0b 1b)) : (not (isProp Bool))"
+        ]
+      },
+      {
+        "title": "经过收缩中心连接任意两点",
+        "why": "收缩证明 c 给出中心及其到每一点的路径。从 x 沿第一条路径倒着走回中心，再沿第二条走到 y，就得到 x=y。",
+        "commands": [
+          "guideCtrToProp := La:U.Lc:isContr a.Lx:a.Ly:a.(inveq (prd1 c x))*(prd1 c y)"
+        ]
+      },
+      {
+        "title": "以零长度路径作中心",
+        "why": "中心取 (x,refl x)。对另一个点 (y,p) 只需要随 p 做路径归纳，让终点返回 x，路径返回 refl；此时整对数据也回到了中心。",
+        "commands": [
+          "guideBasedTotal := (La:U.Lx:a.pair (Lc:(Sy:a,x=y).Pw:(Sy:a,x=y),c=w) (pair (Ly:a.x=y) x rfl) (ind_Prod (Ly:a.x=y) (Lw:(Sy:a,x=y).(pair (Ly:a.x=y) x rfl)=w) (Ly:a.Lp:x=y.ind_eq x (Lz:a.Lh:x=z.(pair (Ly:a.x=y) x rfl)=pair (Ly:a.x=y) z h) rfl y p))) : (Pa:U,Px:a,isContr(Sx0:a,x=x0))"
+        ]
+      },
+      {
+        "title": "固定起点后，整对数据只有一种",
+        "why": "bkBasedProp 用收缩性说明，给定 x 后，任意两对 (y,p) 与 (z,q) 都相等。若这整个类型等价于 A，把命题性沿 ua e 传输过去，就会要求 A 中任意两个元素相等。取 A=Bool 和 x=0b 便可反驳。",
+        "commands": [
+          "bkBasedProp := La:U.Lx:a.guideCtrToProp (Sy:a,x=y) (guideBasedTotal a x)",
+          "bkBasedCollapse := La:U.Lx:a.Le:(Sy:a,x=y)~=a.trans (Lt:U.isProp t) (ua e) (bkBasedProp a x)",
+          "(Lh:(Pa:U,Px:a,(Sx0:a,x=x0)~=a).guideBoolNotProp (bkBasedCollapse Bool 0b (h Bool 0b))) : not (Pa:U,Px:a,(Sx0:a,x=x0)~=a)"
         ]
       }
     ]

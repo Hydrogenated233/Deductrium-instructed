@@ -1,3 +1,4 @@
+import {recordedRule} from '../../guided/solutions/classic-commands.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
@@ -41,6 +42,13 @@ function replay(entry,sections,prior){
         fs.deductions[name]=rule;
         gui.addToDeductions(name);
     }
+    const required=new Set(entry.recipe.sections.flatMap(s=>s.requires||[]));
+    if(required.has(555)&&gui.deductions.includes('dX'))gui.addToDeductions('.Xi');
+    if(gui.deductions.includes('d()pr')){
+        if(required.has(564))gui.addToDeductions('.Pr1');
+        if(required.has(565))gui.addToDeductions('.Pr2');
+        if([555,559,564,565].every(n=>required.has(n))&&gui.deductions.includes('.Xi'))gui.addToDeductions('.X');
+    }
     const recorded=new Map();
     for(const [part,sheet] of sections.entries()){
         fs.propositions=[];
@@ -48,6 +56,17 @@ function replay(entry,sections,prior){
         for(const [i,command] of sheet.commands.entries()){
             try{
                 const [cmd,name,...args]=command.split(' ');
+                if(cmd==='mcpt'){
+                    assert(gui.metarules.includes('cpt'));
+                    const ruleName=recordedRule(command);
+                    assert(ruleName&&!fs.deductions[ruleName]);
+                    fs.metaCompleteTheorem(parser.parse(name),ruleName,'元规则生成*');
+                    gui.addToDeductions(ruleName);
+                    const rule=fs.deductions[ruleName];
+                    assert.equal('录得 '+parser.stringifyTight(rule.value),sheet.results[i]);
+                    recorded.set(ruleName,rule);
+                    continue;
+                }
                 if(cmd==='m'){
                     assert(gui.unlockedMacro);
                     assert(!fs.deductions[name],'rule is already recorded');
@@ -93,9 +112,9 @@ const notebook=new Map(),origins=new Map();
 let rawRows=0,continuousRows=0,labelled=0;
 for(const [line,plan] of continuous){
     for(const {name} of plan.exports){
-        const source=plan.sections.find(sheet=>sheet.commands.includes('m '+name));
+        const source=plan.sections.find(sheet=>sheet.commands.some(cmd=>recordedRule(cmd)===name));
         assert(source,`${line} must print the recording for ${name}`);
-        const statement=source.results[source.commands.indexOf('m '+name)];
+        const statement=source.results[source.commands.findIndex(cmd=>recordedRule(cmd)===name)];
         assert(sharedRuleLabel(name,statement),`missing shared-rule label for ${name}: ${statement}`);
         labelled++;
     }
@@ -133,6 +152,16 @@ assert.deepEqual(continuous.get(779).sections.at(-1).commands.slice(-2),['m book
 assert(!proofs[779].some(sheet=>sheet.commands.includes('m bookInput779')));
 assert(proofs[780].some(sheet=>sheet.commands.at(-1)==='m bookInput779'));
 assert.equal(continuous.get(780).sections.length,2);
+// Keep the short route visible in both the textbook and continuous guide.
+for(const line of [460,494,463,505,663,666,1711]){
+    for(const parts of [proofs[line],continuous.get(line).sections]){
+        const commands=parts.flatMap(p=>p.commands);
+        assert(commands.some(c=>/^d v*\.filter /.test(c)),'应直接使用已解锁的筛选规则 '+line);
+    }
+}
+for(const line of [519,674,1732,770]){
+    assert(continuous.get(line).sections.some(s=>s.commands.some(c=>c.startsWith('mcpt '))),'应当提取命题逻辑步骤 '+line);
+}
 const seven=continuous.get(777).sections;
 assert(seven.some(sheet=>sheet.commands.includes('m bookSevenFactor')),'先证明 7 的因子分类');
 assert(seven.at(-1).commands.some(cmd=>cmd.includes('bookSevenFactor')),'末表应当复用因子分类');
@@ -147,10 +176,10 @@ for(const [line,proof] of continuous){
             earlier(ref.line);
         }
     }
-    if(line>=2785)for(const id of sources)earlier(id);
+    for(const id of sources)earlier(id);
     assert([...sources].filter(id=>!covered.has(id)).length<=3,'过多独立前题 '+line);
 }
-assert(continuous.get(745).imports.some(rule=>rule.line===741&&rule.name==='book741L7'));
+assert(continuous.get(505).imports.some(rule=>rule.line===504&&rule.name==='book504L1'));
 console.log(`Verified ${ordered.filter(e=>!early||e.line<2785).length} classic gates, standalone and continuous (${rawRows} → ${continuousRows} rows)`);
 console.log(`Verified labels for ${labelled} shared classic rules in canonical order`);
 }
@@ -216,7 +245,7 @@ if(numbers||timing||process.argv.includes('--browser')){
                             slow=elapsed;part=section.title;row=i+1;cmd=command.slice(0,100);
                         }
                         const after=gui.actionInput.value.trim();
-                        if(after||gui.cmd.cmdBuffer.includes('## error')||individual&&(command.startsWith('m ')?!gui.getDeduction(command.slice(2)):gui.getProps().length!==previous+1)){
+                        if(after||gui.cmd.cmdBuffer.includes('## error')||individual&&(/^(m|mcpt) /.test(command)?!gui.getDeduction(command.split(' ').at(-1)):gui.getProps().length!==previous+1)){
                             throw Error(q.sourceLine+' '+section.title+' '+(i+1)+' '+gui.hintText.textContent+' '+after.slice(0,150));
                         }
                     }

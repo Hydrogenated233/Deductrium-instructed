@@ -94,6 +94,14 @@ h1{font-size:clamp(1.65rem,2.2vw,2.5rem);line-height:1.32}
 .target-actions button:disabled{cursor:default}
 .pack-preview{display:grid;gap:3px;justify-items:start;margin:8px 0 10px;padding:7px 10px;background:#eef3fa;border-left:3px solid #6381a4}
 .pack-preview small{color:#45586c}
+.pack-offer{margin:-2px 0 6px 10px;min-width:0;grid-template-columns:minmax(0,1fr);gap:4px;overflow-wrap:anywhere}
+.pack-heading{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;max-width:100%}
+.pack-heading .pack-name{font-weight:600;text-align:left;white-space:normal}
+.pack-status{color:var(--green);font-size:.79rem}
+.pack-source{padding:0;background:none;border:0;font-size:.8rem;text-align:left;color:#2b537d;text-decoration:underline;text-underline-offset:3px;max-width:100%;white-space:normal}
+.pack-condition{display:block;margin:.3em 0;font-weight:400;color:var(--soft)}
+html[data-theme=dark] .pack-preview{background:var(--wash);border-color:#799bc2}
+html[data-theme=dark] :is(.pack-source,.pack-name,.pack-label,.pack-preview small){color:#c1d8f3}
 .pack-name,.pack-label{font-size:.77rem;color:#2b537d}
 .pack-card h3{font-size:.92rem;margin:12px 0 5px}
 .pack-card .route-link,#tool-results .route-link{display:block;text-align:left;width:100%;margin:4px 0;font-size:.84rem}

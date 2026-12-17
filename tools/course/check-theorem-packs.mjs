@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {theoremPacks,walkthroughPacksFor} from '../../guided/content/logic/theorem-packs.mjs';
+import {theoremPacks,packsFor} from '../../guided/course/pack-access.mjs';
+import {walkthroughPacksFor} from '../../guided/content/logic/theorem-packs.mjs';
 import {tolls,buyToll} from '../../guided/course/economy.mjs';
 import {unlocksAfter} from '../../guided/course/proof-unlocks.mjs';
 import {toolsFor} from '../fixtures/proof-fixture-tools.mjs';
@@ -24,24 +25,26 @@ const opening = byId.get('aa');
 assert(!unlocksAfter(opening,new Set([opening.sourceLine])).some(tool=>ids.includes(tool)));
 for (const pack of theoremPacks) {
     assert.equal(rewards.find(r => r.name === pack.id)?.sourceLine, pack.sourceLine);
-    assert.deepEqual(pack.routes.map(route=>route.sourceLine),[expectedRoutes[pack.id]]);
-    for (const {gateId, sourceLine} of pack.routes) {
-        assert.equal(byId.get(gateId)?.sourceLine, sourceLine);
-        const gate=tolls.find(g=>g.grants.includes(pack.id));
-        const earned=unlocksAfter(byId.get(gateId),new Set([sourceLine]));
-        if(gate){
-            assert(['.zfc','kit+*'].includes(pack.id));
-            assert(!earned.includes(pack.id));
-            assert.deepEqual(gate.after,[sourceLine]);
-            const global=[[],5000,0,0], rewardsById=new Map(rewards.map(r=>[r.id,r]));
-            assert.throws(()=>buyToll(global,'survival',gate.id,rewardsById,byId));
-            global[0].push(gateId);
-            assert.equal(buyToll(global,'survival',gate.id,rewardsById,byId),true);
-            assert.equal(global[1],0);
-            assert.equal(global[2],5000);
-            assert.equal(buyToll(global,'survival',gate.id,rewardsById,byId),false);
-        }else assert(earned.includes(pack.id));
-    }
+    assert.equal(pack.line,expectedRoutes[pack.id]);
+    const sourceLine=pack.line;
+    const q=catalog.find(q=>q.sourceLine===sourceLine),gateId=q.id;
+    assert.deepEqual(packsFor(q),[pack]);
+    const gate=tolls.find(g=>g.grants.includes(pack.id));
+    assert.equal(pack.fee,gate);
+    if(gate)assert.equal(pack.title,gate.title);
+    const earned=unlocksAfter(byId.get(gateId),new Set([sourceLine]));
+    if(gate){
+        assert(['.zfc','kit+*'].includes(pack.id));
+        assert(!earned.includes(pack.id));
+        assert.deepEqual(gate.after,[sourceLine]);
+        const global=[[],5000,0,0], rewardsById=new Map(rewards.map(r=>[r.id,r]));
+        assert.throws(()=>buyToll(global,'survival',gate.id,rewardsById,byId));
+        global[0].push(gateId);
+        assert.equal(buyToll(global,'survival',gate.id,rewardsById,byId),true);
+        assert.equal(global[1],0);
+        assert.equal(global[2],5000);
+        assert.equal(buyToll(global,'survival',gate.id,rewardsById,byId),false);
+    }else assert(earned.includes(pack.id));
     const gui = context(opening);
     const u = new Unlocks();
     Object.assign(u, {fsGui:gui, rewards:[]});

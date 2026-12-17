@@ -32,6 +32,21 @@ function freeNames(term,found=new Set(),scope=[]){
     return found;
 }
 
+// Links in the reader must respect the same scope as the proof. A name
+// used both freely and as a binder is left plain to avoid linking a local
+// variable to a different definition with the same spelling.
+export function typeReferences(command){
+    const term=parser.parse(command);
+    const body=typeDefinitionName(term)===null?term:term.nodes[1];
+    const names=freeNames(body);
+    function removeBinders(node){
+        if(binders.has(node.type))names.delete(node.name);
+        node.nodes?.forEach(removeBinders);
+    }
+    removeBinders(body);
+    return names;
+}
+
 function namedGoal(q){
     return q.kind==='t:='?q.name?.slice(2):null;
 }

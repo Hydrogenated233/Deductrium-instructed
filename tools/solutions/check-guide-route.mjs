@@ -1,3 +1,7 @@
+import {context as classicContext} from '../fixtures/fs-fixtures.mjs';
+import {ASTParser} from '../../guided/engine/fs/astparser.js';
+import {Unlocks} from '../../guided/engine/unlocks.js';
+import {experiment} from '../../guided/engine/tools-for.mjs';
 ﻿import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildLibrary,chapters,newBook} from '../../guided/course/library.mjs';
@@ -73,7 +77,41 @@ function quoteHints(q, beforeProof){
     }
     return {trial};
 }
+// Compare each recorded lemma with the actual shelf *before* the gate.
+// Looking at the final set of rewards would incorrectly reject the exercise
+// which proves a theorem for the first time.
+const parser=new ASTParser(),shelf=classicContext({sourceLine:37},[],null,true);
+const unlock=Object.assign(new Unlocks(),{fsGui:shelf,rewards:[]});
+const known=new Map();
+function give(ids){
+    for(const id of ids){
+        if(unlock.rewards.includes(id))continue;
+        unlock.rewards.push(id);
+        unlock.grant(id);
+    }
+    for(const name of shelf.deductions){
+        const rule=shelf.formalSystem.deductions[name];
+        if(rule)known.set(parser.stringifyTight(rule.value),name);
+    }
+}
+function auditTools(step,parts){
+    if(!parts)return;
+    give(step.purchases.flatMap(p=>p.grants));
+    const q=step.question;
+    if(!experiment(q))for(const part of parts){
+        for(const cmd of part.commands){
+            if(cmd.startsWith('mcpt '))assert(shelf.metarules.includes('cpt'),'提前使用 mcpt '+step.sourceLine);
+            if(/^d [^ ]*\.filter(?: |$)/.test(cmd))assert(shelf.deductions.includes('.filter'),'提前使用 .filter '+step.sourceLine);
+        }
+        const signature=part.results.at(-1).replace(/^录得 /,'');
+        if(part.commands.length>4&&known.has(signature)){
+            assert.fail(step.sourceLine+' 可直接使用 '+known.get(signature)+'，请核对是否重复证明了 '+signature);
+        }
+    }
+    give(step.grants);
+}
 for(const step of route.steps){
+    auditTools(step,classic[step.sourceLine]);
     const {question:q,sourceLine:line}=step,record=solutions[line];
     assert(record?.sections?.length&&!record.refutation&&!q.challenge,'只计入有完整证明的普通题 '+line);
     assert(!done.has(line),'不能重复收取同一题的奖励 '+line);

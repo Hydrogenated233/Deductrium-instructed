@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import {ASTParser} from '../../guided/engine/tt/astparser.js';
-import {normalTypeTerm,typeDefinitionName} from '../../guided/solutions/continuous-type.mjs';
+import {continuousTypes,normalTypeTerm,typeDefinitionName} from '../../guided/solutions/continuous-type.mjs';
 
 const directory=new URL('../../guided/solutions/types/',import.meta.url);
 const parser=new ASTParser();
@@ -80,25 +80,25 @@ function checkTypes(files){
 async function checkSharedNotebook(files){
     const {verifyTypeSolutions}=await import('./verify-type-solutions.mjs');
     const entries=Object.assign({},...files.values());
-    const seen=new Set();
-    const exercises=[1423,807].map(line=>entries[line]);
-    const sections=exercises.flatMap(recipe=>recipe.sections.map(section=>({
-        ...section,
-        commands:section.commands.filter(command=>{
-            const name=definitionName(parseCommand(command));
-            if(name===null)return true;
-            const present=seen.has(name);
-            seen.add(name);
-            // This is the guide's documented behavior for definitions that
-            // are identical to ones already present in the notebook.
-            return !present;
-        })
-    })));
-    assert(seen.has('guideLeft')&&seen.has('guideLeftQ807'));
-    const tools=[...new Set(exercises.flatMap(recipe=>recipe.tools))];
-    const errors=await verifyTypeSolutions({807:{tools,sections,refutation:true}});
+    const catalog=JSON.parse(readFileSync(new URL('../../guided/data/catalog.json',import.meta.url),'utf8'));
+    const exercises=[997,989,1117,1124,1194,1423,1456,993,809,807].map(line=>({
+        line,q:catalog.find(q=>q.sourceLine===line),recipe:entries[line]
+    }));
+    const plans=continuousTypes(exercises);
+    for(const [line,name,origin] of [
+        [1124,'guidePredPath',1117],[1456,'guideAbsurd',997],
+        [1423,'guideLeft',1194],[1423,'guideBoth',1194],
+        [993,'guideEMtoDNE',989],[993,'guideNoDNE',1456],
+        [809,'guideReject',993],[807,'guideNoDNE',1456]
+    ]){
+        assert.deepEqual(plans.get(line).imports.find(row=>row.name===name),{name,line:origin});
+    }
+    const continuousOrder=exercises.map(({line,recipe})=>({
+        line,entry:{...recipe,sections:plans.get(line).sections}
+    }));
+    const errors=await verifyTypeSolutions({},{continuousOrder});
     assert.deepEqual(errors,{});
-    console.log('Verified guides 1423 and 807 in one notebook');
+    console.log('Verified shared notebook for '+exercises.map(({line})=>line).join(', '));
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){

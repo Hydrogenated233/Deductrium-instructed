@@ -1,3 +1,4 @@
+import {recordedRule} from '../../guided/solutions/classic-commands.mjs';
 // Build with --write after changing table order, reuse or recording names.
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -30,7 +31,7 @@ let long=0,commands=0;
 for(const [source,sheets] of Object.entries(raw))for(const sheet of sheets){
     const {line,i}=origins.get(sheet);
     const part=guide.records[line].sections[i],id=line+'.'+i;
-    const name=sheet.commands.at(-1).match(/^m (\S+)$/)?.[1]||source;
+    const name=recordedRule(sheet.commands.at(-1))||source;
     const key=readings[id]?id:null;
     if(keys.has(name))assert.equal(keys.get(name),key,'说明来源不唯一 '+name);
     keys.set(name,key);

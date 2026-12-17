@@ -7,7 +7,7 @@ import {buildLibrary} from '../../guided/course/library.mjs';
 import {sections as typeSections,lessonFor as typeLesson} from '../../guided/content/types/tt.mjs';
 import {sections as formalSections,lessonFor as formalLesson} from '../../guided/content/logic/fs.mjs';
 import {typeSolutionFiles} from '../../guided/solutions/catalog.mjs';
-import {continuousTypes,typeDefinitionName} from '../../guided/solutions/continuous-type.mjs';
+import {continuousTypes,typeDefinitionName,typeReferences} from '../../guided/solutions/continuous-type.mjs';
 import {buildContinuousGuide} from '../../guided/solutions/continuous-guide.mjs';
 
 const get=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
@@ -33,6 +33,9 @@ const synthetic=(line,rows,{q={},requires=[],alsoProved,lemmaTarget}={})=>({
 });
 
 function checkSynthetic(){
+    assert.deepEqual(typeReferences('next := Ln:nat.fn n'),new Set(['nat','fn']));
+    assert(!typeReferences('Lfn:nat.fn').has('fn'),'局部参数不应指向笔记中的同名定义');
+    assert(!typeReferences('fn (Lfn:nat.fn)').has('fn'),'同一行存在局部同名参数时，不给整行的该名字加链接');
     const planned=continuousTypes([
         synthetic(1,['fn := Lx:nat.x','alias := fn','Fin := ind_nat (Lx:nat.U) False (Lx:nat.La:U.a+True)']),
         synthetic(2,['fn := Ly:nat.y','Pfn:nat,fn=fn']),
@@ -73,6 +76,14 @@ function checkSynthetic(){
 
 function checkCourse(){
     const plans=continuousTypes(ordered);
+    for(const [line,name,source] of [
+        [1286,'guideWalkZ',1260],[1282,'guideFiberEquiv',1286],
+        [1359,'hzHopfWitness',1356],[1582,'bkFinMul',1574]
+    ]){
+        const plan=plans.get(line);
+        assert.equal(byName(plan.imports,name)?.line,source);
+        assert(commands(plan.sections).some(cmd=>typeReferences(cmd).has(name)),line+' 未实际使用 '+name);
+    }
     let omitted=0;
     const notebook=new Map();
     for(const {line,q,recipe} of ordered){
@@ -144,6 +155,22 @@ async function browser(){
 checkSynthetic();
 checkCourse();
 if(process.argv.includes('--browser'))await browser();
+
+// Exercise name lookup and the gates with every unrelated definition still
+// present. Isolated experiments have their own restricted tool environments.
+if(process.argv.includes('--notebook')){
+    const {verifyTypeSolutions}=await import('./verify-type-solutions.mjs');
+    const stages=ordered.filter(({q})=>!experiment(q)).map(({line,recipe})=>{
+        const {sections}=guide.records[line];
+        assert(sections&&recipe.sections,'共用笔记只接受完整的证明或反证');
+        return {line,entry:{...recipe,sections}};
+    });
+    const errors=await verifyTypeSolutions({},{
+        continuousOrder:stages,report:(line,error)=>console.log(error?'FAIL '+line+' '+error:'PASS '+line)
+    });
+    assert.deepEqual(errors,{});
+    console.log('Shared notebook accepted '+stages.length+' stages');
+}
 
 function minimalStages(only,mode){
     // Reconstruct the declaration closure for each checkpoint. This keeps the

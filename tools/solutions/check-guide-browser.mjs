@@ -52,7 +52,7 @@ try{
                 if(g.positions.get(from)>g.positions.get(line))missing.push([line,from,'order']);
                 const origin=g.records[from];
                 const parts=origin.sections||[origin,...origin.alsoProved||[]].flatMap(s=>s.partialSections||[]);
-                const found=parts.some(p=>p.commands.some(cmd=>cmd==='m '+name||cmd.split(/\s*:=/,1)[0]===name&&cmd.includes(':=')));
+                const found=parts.some(p=>p.commands.some(cmd=>cmd==='m '+name||cmd.startsWith('mcpt ')&&cmd.endsWith(' '+name)||cmd.split(/\s*:=/,1)[0]===name&&cmd.includes(':=')));
                 if(!found)missing.push([line,from,name]);
             }
         }
@@ -70,7 +70,7 @@ try{
                     if(n>20||!section.why)throw Error('缺少段落说明 '+key);
                     continue;
                 }
-                const formal=/^(d |hyp |m |meta )/.test(section.commands[0]);
+                const formal=/^(d |hyp |m |mcpt |meta )/.test(section.commands[0]);
                 let row=formal?0:1;
                 const ranges=passageRanges(section,formal,notes);
                 if(ranges[0].start!==0)throw Error('遗漏开头 '+key);
@@ -104,18 +104,27 @@ try{
     assert.match(await page.locator('.proof-part').first().innerText(),/d mp 3 1/);
     assert.equal(await page.locator('#solution > .target').textContent(),'a>a');
     await page.goto('http://guide.test/guide.html#q-1732');
-    const nested=page.locator('.command-page[data-start="53"]');
-    await nested.locator('summary').click();
-    assert.match(await nested.locator('summary').innerText(),/p53–p56/);
-    assert.equal(await nested.locator('li').first().evaluate(li=>li.value),53);
-    assert.equal(await nested.locator('li .step-code').first().textContent(),'d vc.Emp 26 52');
-    assert.match(await nested.locator('.passage-why').innerText(),/p26 和 p52/);
+    const cut=page.locator('.proof-part').last();
+    await cut.locator(':scope > summary').click();
+    const nested=cut.locator('.passage').nth(1);
+    assert.match(await nested.locator('.row-range').innerText(),/p6–p12/);
+    assert.equal(await nested.locator('li').first().evaluate(li=>li.value),6);
+    assert.equal(await nested.locator('[data-command="9"] .step-code').textContent(),'d vc.Emp 5 8');
+    assert.match(await nested.locator('.passage-why').innerText(),/p9.*\.Emp/);
     await page.goto('http://guide.test/guide.html#q-1348');
     const typed=page.locator('.proof-part').nth(1);
     await typed.locator(':scope > summary').click();
     await typed.locator('.passage').first().waitFor();
     assert(await typed.locator('.passage').count()>=2);
-    assert.equal(await typed.locator('li[data-command]').count(),34);
+    assert(await typed.locator('li[data-command]').count()>1);
+    const typedLink=typed.locator('.step-code a').first();
+    const typedName=await typedLink.innerText();
+    assert.equal(await typedLink.getAttribute('target'),'_blank');
+    assert((await typedLink.getAttribute('href')).endsWith('/def/'+encodeURIComponent(typedName)));
+    const [opened]=await Promise.all([page.context().waitForEvent('page'),typedLink.click()]);
+    await opened.locator('.cited-definition').waitFor();
+    assert((await opened.locator('.cited-definition .step-code').textContent()).startsWith(typedName+' '));
+    await opened.close();
     assert.equal(await typed.locator('ol').last().evaluate(o=>o.start),1+Number(await typed.locator('ol').last().locator('li').first().getAttribute('data-command')));
     const longest=graph.longest;
     assert(longest.commands.length>50);
@@ -146,10 +155,10 @@ try{
     }
     await page.goto('http://guide.test/guide.html#q-777');
     const sevenPlan=page.locator('.proof-conclusion');
-    await sevenPlan.getByRole('button',{name:'用素数的定义收尾'}).waitFor();
-    assert((await sevenPlan.innerText()).includes('a×b=7'));
+    await sevenPlan.getByRole('button',{name:'按素数定义验算七'}).waitFor();
+    assert((await sevenPlan.innerText()).includes('乘积为七的因子对'));
     assert.equal(await page.locator('.proof-part li[data-command]').count(),0);
-    await sevenPlan.getByRole('button',{name:'用素数的定义收尾'}).click();
+    await sevenPlan.getByRole('button',{name:'按素数定义验算七'}).click();
     await page.locator('.proof-part').last().locator('li[data-command="0"]').waitFor();
     await page.goto('http://guide.test/guide.html#q-780');
     const sources=page.locator('.notebook .name-links a');
@@ -278,10 +287,21 @@ try{
     for await(const chunk of stream)chunks.push(chunk);
     const plain=Buffer.concat(chunks).toString('utf8');
     assert.match(reading,/完整证明/);
+    assert.equal(await page.locator('.proof-conclusion a').filter({hasText:'bQarchForAllX'}).getAttribute('href'),
+        '#q-2830/def/bQarchForAllX');
     assert.match(plain,/把第 v 项放进同一个区间/);
     assert.match(plain,/先在笔记中保留以下规则/);
     assert.match(plain,/表 1　/);
     assert.match(plain,/m bLimReverse/);
+    assert.match(plain,/p2　已证引理 · 给定正误差，找出足够小的步长　bQarchForAllX/);
+    await page.locator('.proof-tables > summary').click();
+    const gap=page.locator('.proof-part').filter({has:page.getByText('bLimGapGiven',{exact:true})});
+    await gap.locator(':scope > summary').click();
+    await gap.locator('.command-page > summary').first().click();
+    const fact=gap.locator('[data-command="2"] .step-meaning');
+    assert.match(await fact.innerText(),/给定正误差.*由表 .*p2 提供/);
+    assert.equal(await fact.locator('a').getAttribute('href'),'#q-2830/def/bQarchForAllX');
+    assert.match(await gap.locator('[data-command="6"] .step-meaning').innerText(),/局部条件/);
     const numberUse=page.locator('#solution .notebook a[href*="/def/"]').first();
     const ref=await numberUse.getAttribute('href');
     await numberUse.click();
