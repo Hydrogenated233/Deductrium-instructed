@@ -15,7 +15,7 @@ export async function courseModel(){
   const available=[...new Set([...initialTools,...proofUnlocks.flatMap(p=>p.tools),...tolls.flatMap(g=>g.grants)])];
   return {chapters,initialTools,proofUnlocks,tolls,rewardGroups:nativeRewardGroups,
     tools:Object.fromEntries(available.map(key=>[key,available.filter(id=>hasProofTool(key,t=>t===id))])),
-    sections:[...book.sectionMap.values()].map(s=>({id:s.id,title:s.title,chapter:s.chapter,
+    sections:book.routeSections.map(s=>({id:s.id,title:s.title,chapter:s.chapter,
       prereqs:book.prerequisites.get(s.id).map(id=>book.byId.get(id).sourceLine),
       order:groupSpecs[s.id].flatMap(g=>g.lines)})),
     questions:[...book.byId.values()].map(q=>({line:q.sourceLine,title:q.title,section:q.section,challenge:q.challenge,

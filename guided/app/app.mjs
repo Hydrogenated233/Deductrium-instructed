@@ -764,8 +764,10 @@ function renderPage(preserve=false){
     const list=make('ul');for(const t of s.tools){const li=make('li');append(li,make('strong',t.name+'　'),document.createTextNode(t.text||''));if(t.example)li.append(make('div',t.example,'example'));list.append(li)}
     append(page,append(d,list));
   }
-  const related={ 'first-sub':['first-scope'],'sets-ext':['first-sub','first-quant'],'sets-pairs':['sets-build'],
+  const related={ 'first-sub':['first-scope'],'sets-ext':['first-sub','first-quant'],'sets-pairs':['sets-build','sets-int'],
     'sets-int':['sets-pairs','arith-rec'],'arith-prime':['arith-order','arith-ind'],'arith-signed':['sets-int','arith-rec'],
+    'arith-experiment':['arith-ind'],'arith-fractions':['arith-signed','arith-prime'],
+    'arith-cuts':['arith-fractions'],'arith-limits':['arith-cuts','arith-fractions'],
     'tt-winding':['tt-circle','tt-int','tt-levels'],'tt-interval':['tt-transport','tt-univalence'],
     'tt-higher':['tt-transport','tt-circle','tt-winding'],'tt-tree':['tt-list'],'tt-infinite':['tt-equivalence','sets-infinite'] }[s.id];
   if(related){

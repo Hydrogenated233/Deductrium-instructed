@@ -95,6 +95,12 @@ try{
   await macroEntrance.locator('summary').first().click();
   await macroEntrance.locator('.income-options summary').click();
   assert.match(await macroEntrance.locator('.income-options button').first().textContent(),/1 µg/);
+  await page.locator('#route-chapter').selectOption('arithmetic');
+  assert.equal(await page.locator('#unlock-routes [data-worked-hint="780"]').count(),1);
+  assert.equal(await page.locator('#unlock-routes [data-gate="2792"]').count(),0);
+  await page.locator('#route-chapter').selectOption('numbers');
+  assert.equal(await page.locator('#unlock-routes [data-worked-hint="576"]').count(),1);
+  for(const gate of [2792,2797,2811])assert.equal(await page.locator('#unlock-routes [data-gate="'+gate+'"]').count(),1);
   await page.locator('#route-chapter').selectOption('sets');
   await page.locator('#unlock-search').fill('配对公理');
   const pairing=page.locator('#unlock-routes [data-gate="468"]');
@@ -503,6 +509,23 @@ try{
   assert.equal(await detail.getByRole('button',{name:/支付/}).count(),0);
   await click('#hint-sheet .close');
 
+  // A pre-split bookmark keeps its section key, even when the chapter changes.
+  const moved=structuredClone(afterProof);
+  Object.assign(moved.book,{section:'sets-int',question:catalog.find(q=>q.sourceLine===575).id,layer:'fs',preview:true});
+  moved.book.opened.push('sets-int');
+  moved.book.bookmarks.push('sets-int');
+  await importText(JSON.stringify(moved));
+  assert.equal(await page.locator('#crumb').textContent(),'第五章 · 从整数到实数');
+  assert.match(await page.locator('#page .folio').textContent(),/第五章\s*\/\s*第 1 节/);
+  assert.equal(await page.locator('#bookmark').getAttribute('aria-pressed'),'true');
+  assert.match(await page.locator('#page').textContent(),/本章导读/);
+  await click('#open-index');await click('[data-filter="toc"]');
+  const branches=page.locator('#index-results > .tree-branch');
+  assert.equal(await branches.count(),10);
+  const sectionTitles=i=>branches.nth(i).locator(':scope > .tree-branch > summary .branch-title').allTextContents();
+  assert.equal((await sectionTitles(4)).at(-1),'实验：归纳中的变量捕获');
+  assert.deepEqual(await sectionTitles(5),['用自然数对构造整数','计算带符号的乘法','分数和有理数','把实数写成分割','上界与柯西数列']);
+  await click('#library-dialog .close');
   // A long proof in ordinary arithmetic keeps its ordinary status before purchase.
   const prime=catalog.find(q=>q.sourceLine===780);
   const primeHints=hintStepsFor(prime);

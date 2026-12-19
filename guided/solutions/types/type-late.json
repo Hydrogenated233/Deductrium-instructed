@@ -87,10 +87,25 @@
         ]
       },
       {
-        "title": "左加数增加一",
-        "why": "按右加数归纳。正数步只要 ap succZ h。负数步用 ap predZ h 后，左边先取后继再取前驱，右边次序相反，pred_succZ 和 succ_predZ 让两条路都回到原来的和。",
+        "title": "从正一和负一分别向外归纳",
+        "why": "signedInd 的参数按 0、正一、正数步、负一、负数步排列。pos n 表示 n+1，neg n 表示 −(n+1)。z 只处理零，两个 ind_nat 分别从 u 和 d 开始。",
         "commands": [
-          "guideAddLeft := Lx:Z.ind_Z (Ly:Z.add_Z (succZ x) y=succZ (add_Z x y)) rfl (ind_nat (Ln:nat.add_Z (succZ x) (pos n)=succZ (add_Z x (pos n))) rfl (Ln:nat.Lh:add_Z (succZ x) (pos n)=succZ (add_Z x (pos n)).ap succZ h)) (ind_nat (Ln:nat.add_Z (succZ x) (neg n)=succZ (add_Z x (neg n))) ((pred_succZ x)*(inveq (succ_predZ x))) (Ln:nat.Lh:add_Z (succZ x) (neg n)=succZ (add_Z x (neg n)).(ap predZ h)*(pred_succZ (add_Z x (neg n)))*(inveq (succ_predZ (add_Z x (neg n))))))"
+          "signedInd := Lp:Z->U.Lz:p 0Z.Lu:p (pos 0).Ls:Pn:nat,p (pos n)->p (pos (succ n)).Ld:p (neg 0).Lt:Pn:nat,p (neg n)->p (neg (succ n)).ind_Z p z (ind_nat (Ln:nat.p (pos n)) u s) (ind_nat (Ln:nat.p (neg n)) d t)"
+        ]
+      },
+      {
+        "title": "先把两种移动次序连起来",
+        "why": "先后继再前驱、先前驱再后继，结果都是 z。把第二条等式反过来，就能通过 z 把两端连起来。",
+        "commands": [
+          "swapMoves := Lz:Z.(pred_succZ z)*(inveq (succ_predZ z))"
+        ]
+      },
+      {
+        "title": "左加数增加一",
+        "why": "记一次后继穿过加法的等式为 shiftLeft。按右加数归纳，正数步只需给归纳假设取后继。负数步要取前驱，再用 swapMoves 调换前驱和后继的顺序。",
+        "commands": [
+          "shiftLeft := Lx:Z.Ly:Z.add_Z (succZ x) y=succZ (add_Z x y)",
+          "guideAddLeft := Lx:Z.signedInd (shiftLeft x) rfl rfl (Ln:nat.Lh:shiftLeft x (pos n).ap succZ h) (swapMoves x) (Ln:nat.Lh:shiftLeft x (neg n).(ap predZ h)*(swapMoves (add_Z x (neg n))))"
         ]
       },
       {
@@ -183,13 +198,6 @@
         "why": "从 0Z 走到正一，取负后就从 0Z 走到负一；从负一走到零时也同样成立。正负下标中跨过零的分支必须各算一次，其余分支展开构造子即可。",
         "commands": [
           "guideNegSuccQ1658 := ind_Z (Lz:Z.guideFlipZ(succZ z)=predZ(guideFlipZ z)) rfl (Ln:nat.rfl) (ind_nat (Ln:nat.guideFlipZ(succZ (neg n))=predZ(guideFlipZ(neg n))) rfl (Ln:nat.Lh:guideFlipZ(succZ (neg n))=predZ(guideFlipZ(neg n)).rfl))"
-        ]
-      },
-      {
-        "title": "从正一和负一分别向外归纳",
-        "why": "signedInd 的参数按 0、正一、正数步、负一、负数步排列。pos n 表示 n+1，neg n 表示 −(n+1)。z 只处理零，两个 ind_nat 分别从 u 和 d 开始。",
-        "commands": [
-          "signedInd := Lp:Z->U.Lz:p 0Z.Lu:p (pos 0).Ls:Pn:nat,p (pos n)->p (pos (succ n)).Ld:p (neg 0).Lt:Pn:nat,p (neg n)->p (neg (succ n)).ind_Z p z (ind_nat (Ln:nat.p (pos n)) u s) (ind_nat (Ln:nat.p (neg n)) d t)"
         ]
       },
       {
@@ -609,10 +617,25 @@
         ]
       },
       {
-        "title": "左边取后继时，和也取后继",
-        "why": "左边取后继时，和也取后继",
+        "title": "从正一和负一分别向外归纳",
+        "why": "signedInd 的参数按 0、正一、正数步、负一、负数步排列。pos n 表示 n+1，neg n 表示 −(n+1)。z 只处理零，两个 ind_nat 分别从 u 和 d 开始。",
         "commands": [
-          "guideAddLeft := Lx:Z.ind_Z (Ly:Z.add_Z (succZ x) y=succZ (add_Z x y)) rfl (ind_nat (Ln:nat.add_Z (succZ x) (pos n)=succZ (add_Z x (pos n))) rfl (Ln:nat.Lh:add_Z (succZ x) (pos n)=succZ (add_Z x (pos n)).ap succZ h)) (ind_nat (Ln:nat.add_Z (succZ x) (neg n)=succZ (add_Z x (neg n))) ((pred_succZ x)*(inveq (succ_predZ x))) (Ln:nat.Lh:add_Z (succZ x) (neg n)=succZ (add_Z x (neg n)).(ap predZ h)*(pred_succZ (add_Z x (neg n)))*(inveq (succ_predZ (add_Z x (neg n))))))"
+          "signedInd := Lp:Z->U.Lz:p 0Z.Lu:p (pos 0).Ls:Pn:nat,p (pos n)->p (pos (succ n)).Ld:p (neg 0).Lt:Pn:nat,p (neg n)->p (neg (succ n)).ind_Z p z (ind_nat (Ln:nat.p (pos n)) u s) (ind_nat (Ln:nat.p (neg n)) d t)"
+        ]
+      },
+      {
+        "title": "先把两种移动次序连起来",
+        "why": "先后继再前驱、先前驱再后继，结果都是 z。把第二条等式反过来，就能通过 z 把两端连起来。",
+        "commands": [
+          "swapMoves := Lz:Z.(pred_succZ z)*(inveq (succ_predZ z))"
+        ]
+      },
+      {
+        "title": "左加数增加一",
+        "why": "记一次后继穿过加法的等式为 shiftLeft。按右加数归纳，正数步只需给归纳假设取后继。负数步要取前驱，再用 swapMoves 调换前驱和后继的顺序。",
+        "commands": [
+          "shiftLeft := Lx:Z.Ly:Z.add_Z (succZ x) y=succZ (add_Z x y)",
+          "guideAddLeft := Lx:Z.signedInd (shiftLeft x) rfl rfl (Ln:nat.Lh:shiftLeft x (pos n).ap succZ h) (swapMoves x) (Ln:nat.Lh:shiftLeft x (neg n).(ap predZ h)*(swapMoves (add_Z x (neg n))))"
         ]
       },
       {
@@ -737,10 +760,25 @@
         ]
       },
       {
-        "title": "左边取后继时，和也取后继",
-        "why": "左边取后继时，和也取后继",
+        "title": "从正一和负一分别向外归纳",
+        "why": "signedInd 的参数按 0、正一、正数步、负一、负数步排列。pos n 表示 n+1，neg n 表示 −(n+1)。z 只处理零，两个 ind_nat 分别从 u 和 d 开始。",
         "commands": [
-          "guideAddLeft := Lx:Z.ind_Z (Ly:Z.add_Z (succZ x) y=succZ (add_Z x y)) rfl (ind_nat (Ln:nat.add_Z (succZ x) (pos n)=succZ (add_Z x (pos n))) rfl (Ln:nat.Lh:add_Z (succZ x) (pos n)=succZ (add_Z x (pos n)).ap succZ h)) (ind_nat (Ln:nat.add_Z (succZ x) (neg n)=succZ (add_Z x (neg n))) ((pred_succZ x)*(inveq (succ_predZ x))) (Ln:nat.Lh:add_Z (succZ x) (neg n)=succZ (add_Z x (neg n)).(ap predZ h)*(pred_succZ (add_Z x (neg n)))*(inveq (succ_predZ (add_Z x (neg n))))))"
+          "signedInd := Lp:Z->U.Lz:p 0Z.Lu:p (pos 0).Ls:Pn:nat,p (pos n)->p (pos (succ n)).Ld:p (neg 0).Lt:Pn:nat,p (neg n)->p (neg (succ n)).ind_Z p z (ind_nat (Ln:nat.p (pos n)) u s) (ind_nat (Ln:nat.p (neg n)) d t)"
+        ]
+      },
+      {
+        "title": "先把两种移动次序连起来",
+        "why": "先后继再前驱、先前驱再后继，结果都是 z。把第二条等式反过来，就能通过 z 把两端连起来。",
+        "commands": [
+          "swapMoves := Lz:Z.(pred_succZ z)*(inveq (succ_predZ z))"
+        ]
+      },
+      {
+        "title": "左加数增加一",
+        "why": "记一次后继穿过加法的等式为 shiftLeft。按右加数归纳，正数步只需给归纳假设取后继。负数步要取前驱，再用 swapMoves 调换前驱和后继的顺序。",
+        "commands": [
+          "shiftLeft := Lx:Z.Ly:Z.add_Z (succZ x) y=succZ (add_Z x y)",
+          "guideAddLeft := Lx:Z.signedInd (shiftLeft x) rfl rfl (Ln:nat.Lh:shiftLeft x (pos n).ap succZ h) (swapMoves x) (Ln:nat.Lh:shiftLeft x (neg n).(ap predZ h)*(swapMoves (add_Z x (neg n))))"
         ]
       },
       {

@@ -6,6 +6,7 @@ import {numberNotes} from '../solutions/number-notes.mjs';
 import {numberStages} from '../solutions/number-outline.mjs';
 import {passages,passageRanges} from '../solutions/passages/index.mjs';
 import {loadGuide} from '../solutions/catalog.mjs';
+import {tacticFor,tacticPanel} from './tactic-guide.mjs';
 import {courseReadings,readingDetails} from '../course/readings.mjs';
 import {explorationFor} from '../content/explorations.mjs';
 import {hasProofTool,initialTools,proofUnlocks,requiredProofTools} from '../course/proof-unlocks.mjs';
@@ -47,6 +48,8 @@ function partsFor(line){
 function searchable(q,s){
     if(!searchTerms.has(q.id)){
         const r=guide.records[q.sourceLine]||{},words=[s.title,title(q),q.statement,q.target,q.sourceLine,r.insight,...packsFor(q).flatMap(packTerms)];
+        const tactic=tacticFor(q,r);
+        if(tactic)words.push('证明助手',tactic.title,...tactic.steps.flat());
         for(const item of [...r.imports||[],...r.exports||[]])words.push(item.name);
         for(const lemma of [r,...r.alsoProved||[]]){
             words.push(lemma.lemmaTarget);
@@ -70,12 +73,13 @@ function index(){
     for(const line of guide.order){
         const q=questions.get(line),s=guide.library.sectionMap.get(q.section);
         const step=guide.stepByLine.get(line),status=coverageOf(q);
-        if(chapter&&chapter!==s.chapter||filter&&filter!==status||term&&!searchable(q,s).includes(term))continue;
+        const matches=filter==='tactics'?tacticFor(q,guide.records[line]):!filter||filter===status;
+        if(chapter&&chapter!==s.chapter||!matches||term&&!searchable(q,s).includes(term))continue;
         const appendix=step?'':status==='explore'?'探索题':'仍缺完整证明的题目';
         if(appendix&&appendix!==lastAppendix)nav.append(el('h3','附录 · '+appendix));
         const key=appendix+'/'+s.id;
         if(key!==lastKey){
-            group=el('details');group.open=Boolean(term);
+            group=el('details');group.open=Boolean(term)||filter==='tactics';
             group.append(el('summary',s.title));nav.append(group);lastKey=key;
         }
         const a=questionLink(q);
@@ -326,6 +330,10 @@ function appendCommandRows(box,part,formal,start,end,tableRow){
         }
         row.append(pre,button,status);
         if(part.results?.[j]&&!(note&&cmd==='hyp '+part.results[j]))row.append(el('div',part.results[j],'line-result'));
+        if(!formal&&j===part.commands.length-1){
+            const record=guide.records[active.sourceLine],tactic=tacticFor(active,record);
+            if(tactic&&part===record.sections.at(-1))row.append(tacticPanel(tactic,copy));
+        }
         steps.append(row);
     }
     box.append(steps);
@@ -372,7 +380,7 @@ function appendCommands(box,part,formal,notes){
         box.append(page);
     }
 }
-function revealCommand(box,j,cited=false){
+function revealCommand(box,j,cited=false,openTactic=false){
     if(!box)return;
     const container=box.closest('.proof-tables');
     if(container)container.open=true;
@@ -381,6 +389,13 @@ function revealCommand(box,j,cited=false){
         const focus=()=>{
             const row=box.querySelector('[data-command="'+j+'"]');
             if(!row)return;
+            const panel=openTactic&&row.querySelector('.tactic-recipe');
+            if(panel){
+                panel.open=true;
+                panel.querySelector('summary').focus({preventScroll:true});
+                panel.scrollIntoView({block:'start'});
+                return;
+            }
             if(cited)row.classList.add('cited-definition');
             row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:'center'});
         };
@@ -444,6 +459,12 @@ function appendProof(proof,parts,formal,showConclusion=false){
     const longProof=parts.length>1&&(parts.length>8||count>120||parts.some(part=>part.commands.length>commandPageSize));
     const tables=longProof?el('details',null,'proof-tables'):proof;
     const boxes=parts.map((part,i)=>proofPart(part,i,parts.length,formal,longProof));
+    const tactic=tacticFor(active,guide.records[active.sourceLine]);
+    if(tactic){
+        const jump=el('button','用证明助手推导最后一行 · '+tactic.trace.length+' 步','tactic-jump');
+        jump.onclick=()=>revealCommand(boxes.at(-1),parts.at(-1).commands.length-1,false,true);
+        proof.append(jump);
+    }
     if(longProof){
         if(showConclusion){
             const final=parts.at(-1);

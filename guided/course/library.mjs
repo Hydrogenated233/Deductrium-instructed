@@ -1,14 +1,16 @@
 export const chapters = [
   ['prologue','序章','开始形式证明'],['logic','第一章','命题逻辑'],['first','第二章','一阶逻辑'],
-  ['sets','第三章','公理化集合论'],['arithmetic','第四章','算术与数论'],['types','第五章','类型与证据'],
-  ['induction','第六章','归纳与程序构造'],['hott','第七章','路径与同伦'],['cardinal','第八章','有限与无限']
+  ['sets','第三章','公理化集合论'],['arithmetic','第四章','自然数与数论'],['numbers','第五章','从整数到实数'],
+  ['types','第六章','类型与证据'],['induction','第七章','归纳与程序构造'],
+  ['hott','第八章','路径与同伦'],['cardinal','第九章','有限与无限']
 ].map(([id,label,title])=>({id,label,title}));
 export const chapterIntros = {
   prologue:['读懂第一张推导表','把一道题读成三个问题：目标是什么，手上有哪些行，哪条规则能把已有的行变成下一行？本章要从两条公理推出 a→a。把前两步接起来的推理规则（inference rule）是 mp。可以先在右侧试一次公理替换，再回头看整条推导怎样接起来。'],
   logic:['从一份证明到一族证明','先把带参数的推导录成规则。学到合取（conjunction）A∧B 时，问自己两件事：要证明它，手上需要什么？已经证明它，又能取出什么？换成析取（disjunction）A∨B，再试一次。这次如果想推出 C，就要说明无论 A 还是 B 成立，都能得到 C。'],
   first:['读清量词管到哪里','看到 ∀x 或 ∃x，先圈出这个量词管到的那段公式。要直接证明 ∃x P(x)，可以挑一个对象 a，再证 P(a)。反过来，如果已知 ∃x P(x)，你只知道有某个对象满足 P。可以暂时称它为 a，却不能指定它就是自己喜欢的那个对象。'],
-  sets:['用成员关系搭出数学对象','在公理化集合论（axiomatic set theory）里，想给一个集合起名字，先得说明它确实存在。例如，要把两个集合共有的元素收在一起，可以先取其中一个集合，再筛出也属于另一个集合的元素。后面会把同一种论证用在有序对、函数和整数上。遇到构造题，先确定已有的母集以及希望留下哪些元素。'],
+  sets:['用成员关系搭出数学对象','在公理化集合论（axiomatic set theory）里，想给一个集合起名字，先得说明它确实存在。例如，要把两个集合共有的元素收在一起，可以先取其中一个集合，再筛出也属于另一个集合的元素。本章还会用集合表示有序对、函数和自然数。遇到构造题，先确定已有的母集以及希望留下哪些元素。'],
   arithmetic:['把数论证明切成可复用的引理','先看加法和乘法对哪个参数递归，再用归纳证明适用于所有自然数的结论。长证明可以拆成能单独证明、反复引用的引理（lemma）。比如，要证明 3 整除 12，可以找一个自然数 k，使 3×k=12。取 k=4 就行。到了素数无限问题，可以分别做公共倍数、最小因子和最后的反证，每个中间结论都能单独核对。'],
+  numbers:['为什么要扩充数系','在自然数中，2+x=1 无解。把自然数对 (1,2) 看作差 1−2，就能为这个方程构造一个整数解。到了整数中，2×x=1 又无解，这时可以用整数对表示分数。接下来，要在有理数之间标出 √2 的位置，可以把它左边的有理数收成一个集合。每次引入新数，先问怎样判断两种写法表示同一个数，再检查换一种写法会不会改变运算结果。'],
   types:['读出一个目标需要什么证据','先看 true : True，冒号说的是“左边这一项具有右边这个类型”。接着构造恒等函数（identity function）：给它什么输入，它就原样返回。再比较后面几种类型各需要什么样的证明。读到相等时，区分内核直接算出的相同结果与题目要求构造的相等路径。'],
   induction:['让数据的构造方式决定证明的分支','先看数据是怎样构造的。一个自然数或者是零，或者是某个自然数的后继。一个列表（list）或者是空表，或者由一个元素和余下的列表构成。树的一个节点还可能有一族子树。每个分支先写输入、可用的归纳假设和返回类型，再补表达式。遇到要求给函数命名的练习，工作台还会代入样例，检查定义算出的结果。'],
   hott:['从端点开始读路径','在同伦类型论（homotopy type theory）中，可以把 p : x = y 读成一条从 x 到 y 的路径。先写下两个端点，再看题目要沿哪条路径移动。到了圆周 S¹，除了要给基点选一个像，还要说明绕一圈后，那条回路被函数送到哪条路径。'],
@@ -16,7 +18,8 @@ export const chapterIntros = {
 };
 export const kindLabel={p:'命题',d:'规则',t:'类型','t:=':'定义'};
 const routeRevision=2;
-// Each section starts with specific proof evidence. Its place in the book is independent.
+// Keep the original progression priority for proof replay and save recovery.
+// Chapter order controls presentation only. Section IDs are also save keys.
 // The third column records a former entrance only when it differs, for migrating old saves.
 const sectionEntrances=[
   ['pro-first',[]], ['logic-macro',[37]], ['logic-neg',[82]],
@@ -73,6 +76,7 @@ export function buildLibrary(catalog,sections,fsLesson,ttLesson){
   const byLine=new Map([...byId.values()].map(q=>[q.sourceLine,q]));
   const proofIds=lines=>lines.map(line=>byLine.get(line).id);
   const prerequisites=new Map(sectionEntrances.map(([id,lines])=>[id,proofIds(lines)]));
+  const routeSections=sectionEntrances.map(([id])=>sectionMap.get(id));
   const routeKeys=new Set([...prerequisites.values()].flat());
   function retainPreviousAccess(book,savedRevision){
     if(savedRevision>=routeRevision)return;
@@ -99,14 +103,14 @@ export function buildLibrary(catalog,sections,fsLesson,ttLesson){
       open.add(id);
       for(const required of prerequisites.get(id))openWithFoundations(byId.get(required).section);
     }
-    for(const s of sections){
+    for(const s of routeSections){
       if((s.legacy||[]).some(t=>tools.has(t))||bySection.get(s.id).some(q=>proof.has(q.id)))openWithFoundations(s.id);
     }
     book.opened=[...open];
   }
   function resumeAfterImport(book){
     const completed=new Set([...book.historical,...book.passed]);
-    const available=sections.filter(s=>isOpen(s,book));
+    const available=routeSections.filter(s=>isOpen(s,book));
     const toolOrder=new Map(book.legacyTools.map((id,i)=>[id,i]));
     const proofOrder=new Map(book.historical.map((id,i)=>[id,i]));
     function latest(ids,order){return Math.max(-1,...ids.map(id=>order.get(id)??-1))}
@@ -124,6 +128,6 @@ export function buildLibrary(catalog,sections,fsLesson,ttLesson){
     }
     return byId.get('aa');
   }
-  return {byId,bySection,sectionMap,gates,byChapter,prerequisites,routeKeys,isOpen,recover,retainPreviousAccess,resumeAfterImport,
+  return {byId,bySection,sectionMap,gates,byChapter,prerequisites,routeSections,routeKeys,isOpen,recover,retainPreviousAccess,resumeAfterImport,
     namedInputs,usesOfDefinition};
 }

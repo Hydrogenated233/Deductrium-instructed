@@ -29,8 +29,13 @@ export function planGuideRoute({library,catalog=[...library.byId.values()],rewar
         if(added.length)recordZFC(entries,id=>owns(id,entries));
         return added;
     }
+    // The book groups integer constructions with fractions now. Keep the
+    // established section priority for the notebook, and textbook group order
+    // within each section. Without a textbook order, keep source-line order.
+    const sectionRank=new Map(library.routeSections.map((s,i)=>[s.id,i]));
     const rank=new Map(order.map((line,i)=>[line,i]));
     const questions=[...library.byId.values()].sort((a,b)=>
+        (order.length && sectionRank.get(a.section)-sectionRank.get(b.section))||
         (rank.get(a.sourceLine)??Infinity)-(rank.get(b.sourceLine)??Infinity)||a.sourceLine-b.sourceLine);
     const candidates=[],partials=[],refuted=[],explorations=[];
     function requirements(question,record={}){

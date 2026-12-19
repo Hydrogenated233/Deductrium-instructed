@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {sections as fs,lessonFor as fsLesson} from '../../guided/content/logic/fs.mjs';
 import {sections as tt,lessonFor as ttLesson} from '../../guided/content/types/tt.mjs';
-import {buildLibrary,newBook,chapters} from '../../guided/course/library.mjs';
+import {buildLibrary,newBook,chapters,chapterIntros} from '../../guided/course/library.mjs';
 import {groupSpecs,purposes} from '../../guided/content/curriculum.mjs';
 import {reflectionQuestions} from '../../guided/content/questions/reflection-questions.mjs';
 import {questionStatement} from '../../guided/content/statements/statements.mjs';
@@ -20,6 +20,17 @@ const qs=JSON.parse(await readFile(new URL('../../guided/data/catalog.json',impo
 const certificates=Object.assign({},...await Promise.all(['milestones','tt-proofs'].map(async name=>
   JSON.parse(await readFile(new URL('../../guided/data/'+name+'.json',import.meta.url),'utf8')))));
 const sections=[...fs,...tt],library=buildLibrary(qs,sections,fsLesson,ttLesson);
+assert.deepEqual(chapters.map(c=>c.label),['序章','第一章','第二章','第三章','第四章','第五章','第六章','第七章','第八章','第九章']);
+for(const {id} of chapters)assert(chapterIntros[id]?.every(Boolean)&&library.byChapter.get(id).length,'empty chapter '+id);
+assert.deepEqual(chapters.flatMap(c=>library.byChapter.get(c.id)),sections,'book and index section order');
+assert.deepEqual(library.byChapter.get('arithmetic').map(s=>s.id),
+  ['arith-rec','arith-ind','arith-order','arith-prime','arith-experiment']);
+assert.deepEqual(library.byChapter.get('numbers').map(s=>s.id),
+  ['sets-int','arith-signed','arith-fractions','arith-cuts','arith-limits']);
+const priority=library.routeSections.map(s=>s.id);
+assert.deepEqual(new Set(priority),new Set(sections.map(s=>s.id)));
+assert(priority.indexOf('sets-int')<priority.indexOf('sets-omega'));
+assert(priority.indexOf('arith-signed')<priority.indexOf('arith-experiment'));
 assert.deepEqual(Object.keys(groupSpecs).sort(),sections.map(s=>s.id).sort());
 assert.deepEqual(new Set(metatheorems.map(c=>c.id)),new Set(Object.keys(initFormalSystem(true).fs.metaRules)));
 assert.deepEqual(Object.fromEntries(['p','d','t','t:='].map(k=>[k,qs.filter(q=>q.kind===k).length])),{p:183,d:75,t:319,'t:=':17});
@@ -137,6 +148,16 @@ const earlier=newBook();earlier.legacyTools=['peano'];library.recover(earlier);
 assert(fs.find(s=>s.id===library.resumeAfterImport(earlier).section).legacy.includes('peano'));
 const integerArchive=newBook();integerArchive.legacyTools=['dZ'];library.recover(integerArchive);
 assert(library.isOpen(library.sectionMap.get('sets-int'),integerArchive));
+assert.equal(library.resumeAfterImport(integerArchive).section,'sets-int');
+const oldIntegerBook=newBook();
+oldIntegerBook.historical.push(itemAt(564).id);
+library.retainPreviousAccess(oldIntegerBook,undefined);
+assert(library.isOpen(library.sectionMap.get('sets-int'),oldIntegerBook));
+assert(!library.isOpen(library.sectionMap.get('arith-signed'),oldIntegerBook));
+for(const [id,lines] of [['sets-int',[567]],['arith-signed',[581,575]],['arith-experiment',[728]],
+    ['arith-fractions',[763]],['arith-cuts',[2810]],['arith-limits',[2810]]]){
+  assert.deepEqual(library.prerequisites.get(id),lines.map(line=>itemAt(line).id),id);
+}
 assert(!library.isOpen(library.sectionMap.get('sets-infinite'),integerArchive),'native integer definition opens an unrelated sibling');
 assert.deepEqual(integerArchive.passed,[]);
 assert.equal(olds.passed.length,0);
