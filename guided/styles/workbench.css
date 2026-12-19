@@ -42,7 +42,7 @@ input[type=text],input[type=search],.inhabitat input:not([type]),#tactic-input{b
 .rule-identity{display:flex;flex:none;flex-direction:column;align-items:flex-start;max-width:100%}
 .rule-name{font:600 13px/1.45 Consolas,monospace;max-width:100%;min-width:0;overflow-wrap:anywhere;text-align:left}
 .rule-formula{flex:0 1 max-content;min-width:0;line-break:anywhere;font:1.1rem/1.5 var(--math)}
-.rule-metadata{display:flex;gap:4px;max-width:100%;padding-inline:4px;font:12px/1.35 var(--sans);color:var(--soft)}
+.rule-metadata{display:flex;gap:4px;max-width:100%;padding-inline-start:4px;font:12px/1.35 var(--sans);color:var(--soft)}
 .rule-macro{flex:none;font-weight:650}
 .rule-source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rule-row p{margin:4px}
@@ -82,6 +82,7 @@ html,body,#panel{height:100%;min-height:0;overflow:hidden}
 .shelf-tabs button[aria-pressed=true]{font-weight:600;border-radius:0;box-shadow:inset 0 -2px var(--ink)}
 .lane-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:10px;scrollbar-gutter:stable;overflow-wrap:anywhere}
 .work-area .list-wrapper{height:auto;max-height:none;min-height:0;overflow:visible;border:0;border-radius:0}
+.reference-lane .list-wrapper:last-child{margin-bottom:0}
 .work-area .list{min-width:0;grid-template-columns:max-content minmax(3em,1fr) repeat(6,auto)}
 .work-area .list .val{min-width:0;display:block}
 .list .info{overflow-wrap:anywhere}

@@ -29,13 +29,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Check site files
+        shell: bash
         run: |
-          test -s guided/index.html
-          test -s guided/workbench.html
-          test -s guided/guide.html
-          test -s guided/styles/theme.css
-          test -s guided/data/catalog.json
-          test -s guided/content/classic-walkthroughs.json
+          for asset in guided/{index,workbench,guide}.html \
+                       guided/styles/{theme,book,workbench,guide,tactic-guide}.css \
+                       guided/data/catalog.json guided/content/classic-walkthroughs.json; do
+            test -s "$asset" || { echo "Missing or empty: $asset"; exit 1; }
+          done
+          for script in guided/app/{app,guide,notation,figures,tactic-guide}.mjs \
+                        guided/app/theme.js guided/engine/{bridge,library/library}.js; do
+            node --check "$script"
+          done
           node tools/solutions/check-guide-route.mjs --require-complete
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

@@ -275,13 +275,12 @@ export class Library {
                 label.title = (record?.source || '动态推理规则')+' · 使用这条规则';
                 if (record?.source === '录制*') label.title += '，右键可重命名';
                 label.onclick = formula.onclick = () => this.gui.cmd.onClickSubAst(node.key,record?.formula||node.title);
-                const interactive = () => {
+                // RuleViewport only creates nearby rows. Render before it measures them.
+                if (this.gui.ast2HTML) {
                     let ast = this.gui.formalSystem.deductions[node.key]?.value;
                     if (!ast && record) try { ast = this.gui.cmd.astparser.parse(record.formula); } catch {}
                     if (ast) formula.replaceChildren(this.gui.ast2HTML(node.key,ast,false));
-                };
-                formula.addEventListener('pointerenter',interactive,{once:true});
-                formula.addEventListener('touchstart',interactive,{once:true,passive:true});
+                }
             }
             row.append(identity, formula);
         }

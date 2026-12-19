@@ -65,6 +65,25 @@ try {
     const catalog = JSON.parse(await readFile(new URL('data/catalog.json', root), 'utf8'));
 
     await rpc('select', {id:'aa'});
+    // Reading a rule must not require a pointer to enter its formula first.
+    const ruleFormula = key => frame.locator('.rule-row[data-key="'+key+'"] .rule-formula');
+    for (const key of ['mp','a1','a2']) {
+        const formula = ruleFormula(key);
+        const before = await formula.innerText();
+        const colored = await formula.evaluate(el => {
+            const parameter = el.querySelector('.replvar');
+            return parameter && getComputedStyle(parameter).color !== getComputedStyle(el).color;
+        });
+        await formula.hover();
+        assert.equal(before, await formula.innerText(), key+' changed its notation on hover');
+        assert.ok(colored, key+' needs colored parameters before hover');
+    }
+    await page.mouse.move(0,0);
+    await frame.locator('#rule-search').fill('mp');
+    assert.equal(await ruleFormula('mp').innerText(), '(($0→$1), $0 ⊢ $1)');
+    await frame.locator('#rule-search').clear();
+    console.log('PASS: full rule notation and colored parameters on first display and after filtering');
+
     await run(...identity('a'));
     assert.equal(await rpc('check', {id:'aa'}), true);
     await rpc('purchase', {gateId:tollFor(catalog.find(item => item.id === '.i')).id});
