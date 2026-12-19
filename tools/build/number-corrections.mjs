@@ -8,7 +8,7 @@ export const numberCorrections = new Map([
         "x1a@Z,x2a@Z\\{+0},x1b@Z,x2b@Z\\{+0},y1a@Z,y2a@Z\\{+0},y1b@Z,y2b@Z\\{+0},Q((x1a,x2a))=Q((x1b,x2b)),Q((y1a,y2a))=Q((y1b,y2b))⊢ Q((x1a*y2a+x2a*y1a, x2a*y2a))=Q((x1b*y2b+x2b*y1b, x2b*y2b))"]],
     [2802, [
         "$x@N, $y@N, $x>=$y ⊢Q((Z($x,0),Z($y,0))) >= 0q",
-        "$x@N, $y@N, $x>=$y, ~$y=0 ⊢Q((Z(($x,0)),Z(($y,0)))) >= 0q"]],
+        "$x@N, $y@N, $x>=$y, ~$y=0 ⊢Q((Z(($x,0)),Z(($y,0)))) >= 1q"]],
     [2808, [
         "Vx:Vy:((x@Q&~x<=0&y@Q&~y<=0)>x>=y > 1q/x<=1q/y)",
         "Vx:Vy:((x@Q&~x<=0q&y@Q&~y<=0q)>x>=y > 1q/x<=1q/y)"]],

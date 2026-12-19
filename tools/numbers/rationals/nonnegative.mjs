@@ -166,18 +166,17 @@ export function nonnegativeProof(q){
             d('<<.<>2',order,exists);
         });
 
-    sheet('book2802ZLe','把 0≤n 提升为整数不等式',
-        '用 (0,0) 和 (n,0) 代表两个整数。dZ<= 比较的是 0+0 和 0+n。把两边的加数换成对应的投影，就能套用定义。',
-        ['$n@N'],d=>{
+    sheet('book2802ZLe','从 a≤b 得到 Z((a,0))≤Z((b,0))',
+        '整数次序 dZ<= 要求比较两个交叉和。对 (a,0) 和 (b,0)，要证的是 a+0≤0+b。把两边的零加回已知的 a≤b，再用投影写出对应坐标。',
+        ['$a@N','$b@N','$a<=$b'],d=>{
             const nat0=d('apn1');
-            const order=d('<<dZ<=',d(pair,nat0,nat0),d(pair,0,nat0));
-            const left=d('.=r+',d(first,'0','0'),d(second,'0','$n'));
-            const right=d('.=r+',d(second,'0','0'),d(first,'$n','0'));
-            const le=d('book2802NatLe',0);
-            const lhs=d('.=t',d('.=s',d('<.0+',nat0)),left);
-            const rhs=d('.=t',d('.=s',d('<.0+',0)),right);
-            const projected=d('<<a8',rhs,d('<<a8',lhs,le,1),-1);
-            d('<<a8',d('.=s',d('dZ0')),d('<<.<>2',order,projected),1);
+            const order=d('<<dZ<=',d(pair,0,nat0),d(pair,1,nat0));
+            const left=d('.=r+',d(first,'$a','0'),d(second,'0','$b'));
+            const right=d('.=r+',d(second,'0','$a'),d(first,'$b','0'));
+            const lhs=d('.=t',d('.=s',d('<d+1',0)),left);
+            const rhs=d('.=t',d('.=s',d('<.0+',1)),right);
+            const projected=d('<<a8',rhs,d('<<a8',lhs,2,1),-1);
+            d('<<.<>2',order,projected);
         });
 
     sheet('book2802Product','计算 (a,0) 和 (b,0) 所代表的整数的积',
@@ -200,30 +199,32 @@ export function nonnegativeProof(q){
 
     const one=z('1'),x=z('$x'),y=z('$y');
     const domain='ZX(Z\\{+0})';
-    sheet('book2802TimesOne','分母积和右边的交叉乘积都非负',
-        '这两个积都形如整数 1 乘以 Z((n,0))。只需知道 1·n 仍是自然数，就能对它用上一条整数不等式。',
+    sheet('book2802TimesOne','整数乘一不改变自然数的值',
+        '上一表把整数的积写成 Z((1·n,0))。把 1 写成 S(0)，用 .S* 得到 S(0)·n=0·n+n，再化简为 n。',
         ['$n@N'],d=>{
-            const nat1=d('.1@N');
-            const nonnegative=d('book2802ZLe',d('<<.*@N',nat1,0));
-            d('<<a8',d('.=s',d('book2802Product',nat1,0)),nonnegative,-1);
+            const product=d('book2802Product',d('.1@N'),0);
+            const step=d('<<.S*',d('apn1'),0);
+            const unit=d('<<a8',d('.=s',d('d1')),step,1);
+            const sum=d('<<a8',d('<.0*',0),unit,1);
+            d('<<a8',d('.=t',sum,d('<.0+',0)),product,-1);
         });
 
-    sheet('book2802Cross','比较 0·y 与 1·x',
-        '以 0/1 代表有理数零。左边的交叉乘积含有因子 0，化简后是整数零。右边的交叉乘积由上一表知非负。',
-        ['$x@N','$y@N'],d=>{
-            const product=d('book2802Product',d('apn1'),1);
-            const left=d('<<a8',d('<.0*',1),product,-1);
-            const isZero=d('.=t',left,d('.=s',d('dZ0')));
-            d('<<a8',d('.=s',isZero),d('book2802TimesOne',0),1);
+    sheet('book2802Cross','用 x≥y 比较 1·y 与 1·x',
+        '把 x≥y 读成 y≤x，提升到整数后，在两边分别补回因子 1。这就是比较 1/1 和 x/y 所需的交叉积不等式。',
+        ['$x@N','$y@N','$x>=$y'],d=>{
+            const le=d('<<.<>1',d('d>=','$x','$y'),2);
+            const order=d('book2802ZLe',1,0,le);
+            const lhs=d('<<a8',d('.=s',d('book2802TimesOne',1)),order,1);
+            d('<<a8',d('.=s',d('book2802TimesOne',0)),lhs,-1);
         });
 
-    sheet('book2802ZeroPair','核对 0/1 的分母',
-        '分母 1 是 0 的后继。用后继不等于零得到 1≠0，再把 0 和 1 对应的整数配成合法的分数代表。',
+    sheet('book2802OnePair','核对 1/1 的分母',
+        '分子和分母都取整数一。分母还得非零，用 1=S(0) 和后继不等于零证明 1≠0，再用分母引理。',
         [],d=>{
             const succ=d('<a4',d('apn3'),'0');
             const ne=d('<<a8',d('.=s',d('d1')),succ,1);
-            const nat0=d('apn1');
-            d(pair,d(integer,nat0,nat0),d('book2802Den',d('.1@N'),ne));
+            const nat1=d('.1@N');
+            d(pair,d(integer,nat1,d('apn1')),d('book2802Den',nat1,ne));
         });
 
     sheet('book2802Compare','从分母积和交叉乘积推出有理数次序',
@@ -238,17 +239,20 @@ export function nonnegativeProof(q){
             d('<<.<>2',order,both);
         });
 
-    sheet('guide2802','用 0/1 和 x/y 完成比较',
-        '把 0q 写成 Q((+0,+1))。分母积 1·y 非负，交叉乘积满足 0·y≤1·x，所以 0q≤x/y。最后用 d>= 换方向。题设的 x≥y 保留在宏的第三个位置，证明非负只需 x、y 是自然数且 y≠0。',
+    sheet('guide2802','用 1/1 和 x/y 完成比较',
+        '先用 y≠0 保证 x/y 有合法的分母。再把 0≤y 提升到整数，得到分母积 1·y≥+0。交叉积的比较用到 x≥y，所以 1/1≤x/y。最后用 dQ1 和 d>= 写成题目的形式。',
         ['$x@N','$y@N','$x>=$y','~$y=0'],d=>{
-            const left=d('book2802ZeroPair');
-            const right=d(pair,d(integer,0,d('apn1')),d('book2802Den',1,3));
-            const sign=d('<<.<>2',d('d>=',one+'*'+y,'+0'),d('book2802TimesOne',1));
-            const le=d('book2802Compare',left,right,sign,d('book2802Cross',0,1));
-            const num=d('<<a8',d('dZ0'),d('dQ0'),1);
-            const repr=d('<<a8',d('dZ1'),num,1);
+            const left=d('book2802OnePair');
+            const nat0=d('apn1');
+            const right=d(pair,d(integer,0,nat0),d('book2802Den',1,3));
+            const order=d('book2802ZLe',nat0,1,d('book2802NatLe',1));
+            const nonnegative=d('<<a8',d('.=s',d('dZ0')),order,1);
+            const product=d('<<a8',d('.=s',d('book2802TimesOne',1)),nonnegative,-1);
+            const sign=d('<<.<>2',d('d>=',one+'*'+y,'+0'),product);
+            const le=d('book2802Compare',left,right,sign,d('book2802Cross',0,1,2));
+            const repr=d('<<a8',d('dZ1'),d('dQ1'),0);
             const bound=d('<<a8',d('.=s',repr),le,1);
-            d('<<.<>2',d('d>=','Q(('+x+','+y+'))','0q'),bound);
+            d('<<.<>2',d('d>=','Q(('+x+','+y+'))','1q'),bound);
         });
     assert(ast.equal(fs.deductions.guide2802.value,parser.parse(q.target)),'2802 的前提或结论与题面不符');
 

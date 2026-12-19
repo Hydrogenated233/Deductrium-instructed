@@ -4526,7 +4526,7 @@
     "name": null,
     "sourceLine": 2802,
     "kind": "d",
-    "target": "$x@N, $y@N, $x>=$y, ~$y=0 ⊢Q((Z(($x,0)),Z(($y,0)))) >= 0q"
+    "target": "$x@N, $y@N, $x>=$y, ~$y=0 ⊢Q((Z(($x,0)),Z(($y,0)))) >= 1q"
   },
   {
     "id": "Q+<=",
