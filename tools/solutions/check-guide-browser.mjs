@@ -20,6 +20,22 @@ try{
     await page.waitForFunction(()=>document.querySelector('#sync')?.textContent==='已保存到本机');
     assert.match(await page.locator('#guide-link').getAttribute('href'),/guide.html#q-37$/);
     const workbench=page.frameLocator('#engine'),input=workbench.locator('#action-input');
+    const math=async loc=>(await loc.innerText()).replace(/\s/g,'');
+    assert.equal(await math(page.locator('#target .notation')),'a→a');
+    assert.equal(await math(page.locator('.question-row[aria-current] .question-formula')),'a→a');
+    await page.getByRole('button',{name:'复制原式',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.copiedProof),'a>a');
+    for(const [width,height] of [[320,568],[900,380],[960,300]]){
+        await page.setViewportSize({width,height});
+        if(width<=740)await page.locator('#mobile-pane').click();
+        assert(await workbench.locator('#classic-execute').evaluate(button=>{
+            const box=button.getBoundingClientRect();
+            const pane=document.querySelector('.proof-lane .lane-scroll');
+            return box.bottom<=innerHeight+1 && pane.clientHeight>=32;
+        }),`工作台应同时容纳一行推导和执行按钮（${width}×${height}）`);
+        if(width<=740)await page.locator('#mobile-pane').click();
+    }
+    await page.setViewportSize({width:1350,height:860});
     await input.fill('d a1 a a>a');await input.press('Enter');
     const line=workbench.locator('#prop-list').getByText('a',{exact:true}).first();
     await line.waitFor();
@@ -27,6 +43,7 @@ try{
     await page.locator('#guide-link').click();
     const bookGuide=await opening;
     await bookGuide.locator('#solution h1').waitFor();
+    assert.equal(await math(bookGuide.locator('#solution > .notation')),'a→a');
     await bookGuide.locator('.return').click();
     await page.waitForURL('**/index.html#q-37');
     assert.match(bookGuide.url(),/guide.html#q-37$/);

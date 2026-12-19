@@ -1,6 +1,6 @@
 .before-list-wrapper:hover {
     cursor: pointer;
-    color: rgb(145, 105, 180);
+    color: var(--ink);
 }
 
 .before-list-wrapper {
@@ -8,8 +8,8 @@
     padding-bottom: 0.2em;
     border-radius: 20px;
     display: block;
-    background-color: ghostwhite;
-    border: solid 1px #ccc;
+    background-color: var(--slate);
+    border: solid 1px var(--line);
 }
 
 .list-wrapper {
@@ -38,64 +38,64 @@
 
 
 .constant {
-    color: blue;
+    color: var(--type);
 }
 
 .constructors {
-    color: brown;
+    color: var(--ctor);
 }
 
 .ind_fn {
-    color: darkorchid;
+    color: var(--ind);
 }
 
 .compute_eqs {
-    color:lightseagreen;
+    color: var(--def);
 }
 
 .macro {
-    color: darkblue;
+    color: var(--type);
 }
 
 .fn {
-    color: blueviolet;
+    color: var(--ind);
     line-break: auto;
 }
 
 .verb {
-    color: #a60;
+    color: var(--warn);
     line-break: auto;
 }
 
 .sysfn {
-    color: darkblue;
+    color: var(--type);
     line-break: auto;
 }
 
 .rule-node {
-    color: indianred;
+    color: var(--error);
 }
 
 .rule-token {
-    color: grey;
+    color: var(--soft);
 }
 
 .rule-token:hover,
 .cmd .rule-token {
-    color: darkblue;
+    color: var(--type);
 }
 
 .rule-cond {
-    color: darkorange;
+    color: var(--warn);
 }
 
 .rule-highlighted {
-    background-color: rgba(255, 128, 0, 0.5);
+    background-color: var(--selected);
     border-radius: 4px;
 }
 
 .error-color {
-    color: red;
+    color: var(--error);
 }
 
 #deduct-list {
@@ -104,15 +104,15 @@
 }
 
 .p-highlighted-before {
-    color: red;
+    color: var(--error);
 }
 
 .p-highlighted-after {
-    color: blue;
+    color: var(--type);
 }
 
 .p-match-failed {
-    background-color: #CCC !important;
+    background-color: var(--selected) !important;
 }
 
 .freeVar {
@@ -121,16 +121,16 @@
 }
 
 .boundedVar {
-    color: #595;
+    color: var(--type);
     line-break: auto;
 }
 
 .universe {
-    color: rgb(107, 107, 107);
+    color: var(--soft);
 }
 
 .replvar {
-    color: brown;
+    color: var(--ctor);
     line-break: auto;
 }
 
@@ -141,27 +141,27 @@
 }
 
 .nf * {
-    color: gray;
+    color: var(--soft);
 }
 
 .vnf * {
-    color: gray;
+    color: var(--soft);
 }
 
 .rp-nth * {
-    color: blue;
+    color: var(--type);
 }
 
 span.omit-nf {
-    border-bottom: lightgreen solid;
-    background-color: rgba(0, 255, 0, 0.1);
+    border-bottom: var(--edge) solid;
+    background-color: var(--wash);
     border-radius: 4px;
     line-break: auto;
 }
 
 span.omit-nf.rp {
-    border-bottom: lightpink solid;
-    background-color: rgba(255, 0, 255, 0.1);
+    border-bottom: var(--rule) dashed;
+    background-color: var(--selected);
     border-radius: 4px;
     line-break: auto;
 }
@@ -178,11 +178,11 @@ sup.omit-nf {
 
 
 .dir-open {
-    color: red;
+    color: var(--error);
 }
 
 .dir-close {
-    color: darkblue;
+    color: var(--type);
 }
 
 .dir-close::before {
@@ -197,9 +197,9 @@ span.dir-val {
 }
 
 div.dir-val {
-    background-color: #f0f0f0;
-    border-bottom: solid 1px #ccc;
-    border-top: solid 1px #ccc;
+    background-color: var(--wash);
+    border-bottom: solid 1px var(--line);
+    border-top: solid 1px var(--line);
     padding-left: 3px;
 }
 
@@ -209,7 +209,7 @@ div.dir-val {
 }
 
 .dir-bar {
-    color: #999;
+    color: var(--soft);
     flex-shrink: 0;
 }
 
@@ -217,15 +217,15 @@ div.dir-val {
 #panel>button {
     border-width: 1px;
     border-radius: 6px;
-    background-color: #f4ffe2;
+    background-color: var(--slate);
     font-size: 1.2em;
     margin: 5px;
     padding: 10px 30px 10px 30px;
 }
 
 #panel>button:hover {
-    border-color: coral;
-    color: red;
+    border-color: var(--error);
+    color: var(--error);
 }
 
 #panel>div {
@@ -239,12 +239,12 @@ div.dir-val {
 
 
 .list-wrapper::-webkit-scrollbar-thumb {
-    background-color: gray;
+    background-color: var(--soft);
     border-radius: 4px;
 }
 
 .list-wrapper::-webkit-scrollbar {
-    background-color: lightgray;
+    background-color: var(--wash);
     height: 8px;
     width: 8px;
 }
@@ -274,12 +274,12 @@ h1 {
 }
 
 .list .idx {
-    border-right: 2px solid #999;
+    border-right: 2px solid var(--soft);
     /* width: 32px; */
     padding-left: 0.5em;
     padding-right: 0.5em;
     font-size: small;
-    background-color: ivory;
+    background-color: var(--wash);
     text-align: center;
     line-height: 25px;
     /* min-width: 32px; */
@@ -287,9 +287,9 @@ h1 {
 
 .list .dir-idx {
     font-size: 0px !important;
-    background-color: #f0f0f0;
-    border-bottom: solid 1px #ccc;
-    border-top: solid 1px #ccc;
+    background-color: var(--wash);
+    border-bottom: solid 1px var(--line);
+    border-top: solid 1px var(--line);
 }
 
 .idx.dir-idx:nth-of-type(16n+1),
@@ -299,11 +299,11 @@ div.dir-info:nth-of-type(16n+4),
 div.dir-info:nth-of-type(16n+5),
 div.dir-info:nth-of-type(16n+6),
 div.dir-info:nth-of-type(16n+7) {
-    background-color: #E1E1E1;
+    background-color: var(--selected);
 }
 
 div.dir-val:not(.dir-info):hover {
-    background-color: beige;
+    background-color: var(--hover);
 }
 
 .dragging {
@@ -319,7 +319,7 @@ div.dir-val:not(.dir-info):hover {
 }
 
 .macro-substep {
-    color: #999;
+    color: var(--soft);
 }
 
 
@@ -330,7 +330,7 @@ div.dir-val:not(.dir-info):hover {
 .info:nth-of-type(16n+6),
 .inhabitat div.wrapper:nth-of-type(2n+1),
 .info:nth-of-type(16n+7) {
-    background-color: aliceblue;
+    background-color: var(--slate);
 }
 
 
@@ -345,20 +345,15 @@ div.dir-val:not(.dir-info):hover {
 
 .p-unused.val,
 .p-unused.info {
-    background-color: #FFC;
+    background-color: var(--wash);
 }
 
-.p-unused.val:nth-of-type(16n+2),
-.p-unused.info:nth-of-type(16n+3),
-.p-unused.info:nth-of-type(16n+4),
-.p-unused.info:nth-of-type(16n+5),
-.p-unused.info:nth-of-type(16n+6),
-.p-unused.info:nth-of-type(16n+7) {
-    background-color: #FFA;
+.p-unused.val {
+    box-shadow: inset 2px 0 var(--rule);
 }
 
 .list .val:hover {
-    background-color: orange;
+    background-color: var(--hover);
 }
 
 .footer {
@@ -366,7 +361,7 @@ div.dir-val:not(.dir-info):hover {
     bottom: 0px;
     left: 8px;
     right: 8px;
-    background-color: rgba(240, 240, 230, 0.9);
+    background-color: var(--paper);
     border-radius: 5px;
     padding: 5px;
 }
@@ -377,7 +372,7 @@ div.dir-val:not(.dir-info):hover {
 
 .info {
     float: right;
-    color: #999;
+    color: var(--soft);
     right: 36px;
 }
 
@@ -388,14 +383,10 @@ div.dir-val:not(.dir-info):hover {
 
 .highlighted,
 .highlighted span {
-    color: white;
-}
-
-text .highlighted,
-text .highlighted span {
-    color: black;
-    background-color: rgba(255, 255, 0, 0.5);
-    border-radius: 4px;
+    color: var(--ink);
+    background-color: var(--selected);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 #hyper {
@@ -436,7 +427,7 @@ button {
 
 .danger {
     font-weight: bold;
-    color: red;
+    color: var(--error);
 }
 
 div.hintbar {
@@ -451,14 +442,14 @@ div.hintbar {
 .inhabitat-modify {
     border-radius: 4px;
     border: 0;
-    background-color: #AAA;
-    color: white;
+    background-color: var(--wash);
+    color: var(--text);
     overflow: hidden;
     margin-right: 1px;
 }
 
 .inhabitat-modify:hover {
-    color: #8F0;
+    color: var(--ink);
 }
 
 .inhabitat-div {
@@ -467,18 +458,18 @@ div.hintbar {
 }
 
 .inhabitat-div:hover {
-    background-color: orange;
+    background-color: var(--hover);
 }
 
 .infering {
     border: solid;
-    border-color: rgb(255, 242, 0);
+    border-color: var(--rule);
 }
 
 div.wrapper.error {
     border: solid 1px;
-    border-color: red;
-    background-color: rgb(255,210,210) !important;
+    border-color: var(--error);
+    background-color: var(--error-bg) !important;
 }
 
 
@@ -496,15 +487,15 @@ div.wrapper.error {
 }
 
 #tactic-errmsg {
-    color: red;
+    color: var(--error);
 }
 
 #tactic-hint .highlighted {
-    color: orange;
+    color: var(--warn);
 }
 
 #tactic-list .highlighted {
-    color: orange;
+    color: var(--warn);
 }
 
 .hide {
@@ -518,7 +509,7 @@ div.wrapper.error {
 .float-type {
     position: absolute;
     border: solid;
-    background-color: rgba(240, 240, 230, 0.9);
+    background-color: var(--paper);
     border-radius: 2px;
     width: max-content;
 }
@@ -530,10 +521,10 @@ div.wrapper.error {
 .achievement div {
     width: 120px;
     min-height: 2.5em;
-    background-color: beige;
+    background-color: var(--hover);
     text-align: center;
     align-content: center;
-    color: #AAA;
+    color: var(--soft);
     border: solid;
     margin: 2px;
     display: grid;
@@ -542,8 +533,8 @@ div.wrapper.error {
 .achievement div.achieved {
     width: 120px;
     min-height: 2.5em;
-    background-color: greenyellow;
-    color: black;
+    background-color: var(--selected);
+    color: var(--ink);
     text-align: center;
     align-content: center;
     border: solid;
@@ -573,8 +564,8 @@ div#loading div {
     bottom: 30px;
     font-size: small;
     left: 0;
-    background: white;
-    border: 1px solid #aaa;
+    background: var(--paper);
+    border: 1px solid var(--edge);
     list-style: none;
     margin: 0px 5px;
     padding: 0;
@@ -591,17 +582,17 @@ div#loading div {
 }
 
 .autocomplete-list li:nth-child(even) {
-    background: #f0f0f0;
+    background: var(--wash);
 }
 
 .autocomplete-list li:hover {
-    background: #b1d3ef;
-    color: white;
+    background: var(--hover);
+    color: var(--ink);
 }
 
 .autocomplete-list li.active {
-    background: #0078d7;
-    color: white;
+    background: var(--solid);
+    color: var(--on-solid);
 }
 
 .autocomplete-list li {
@@ -626,12 +617,16 @@ div#loading div {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: #666;
+    color: var(--soft);
     font-size: 12px;
 }
 
+.autocomplete-list li.active :is(.cmd,.hint,.rule-token) {
+    color: inherit;
+}
+
 .restart {
-    color: #888;
+    color: var(--soft);
     font-family: monospace;
     position: fixed;
     left: 5px;
@@ -641,6 +636,6 @@ div#loading div {
 }
 
 .restart label:hover {
-    color: red;
+    color: var(--error);
     cursor: pointer;
 }

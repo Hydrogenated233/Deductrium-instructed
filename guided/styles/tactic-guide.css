@@ -1,48 +1,48 @@
-.tactic-jump,.tactic-recipe{color:var(--green);background:var(--wash,#f1f6ee);border:1px solid var(--line);border-radius:8px}
+.tactic-jump,.tactic-recipe{color:var(--ink);background:var(--wash);border:1px solid var(--line);border-radius:var(--radius)}
 .tactic-jump{font-size:.92rem;font-weight:600}
-.tactic-recipe{container-type:inline-size;overflow-wrap:anywhere;margin:.8rem 0 0 -1.85rem;scroll-margin-top:1rem;font-size:.94rem;color:var(--ink,#243a31)}
+.tactic-recipe{container-type:inline-size;overflow-wrap:anywhere;margin:.8rem 0 0 -1.85rem;scroll-margin-top:1rem;font-size:.94rem;color:var(--ink)}
 .tactic-recipe>summary{padding:.75rem 1rem;font-size:1rem}
 .tactic-recipe>summary span{margin-left:1em;font-weight:500}
-.tactic-start,.tactic-detail{background:var(--paper,white)}
+.tactic-start,.tactic-detail{background:var(--paper)}
 .tactic-start{border-block:1px solid var(--line);padding:.85rem 1rem;font-size:.9rem}
 .tactic-recipe code{font: .92rem/1.52 Consolas,"Microsoft YaHei",monospace}
 .tactic-snippet,.tactic-bar,.tactic-scope,.tactic-pending>div,.tactic-step{display:flex;align-items:center;gap:.55rem}
-.tactic-snippet{padding:.44rem .55rem .44rem .78rem;background:var(--wash,#f1f6ee);border-radius:5px;flex-wrap:wrap;margin:.45rem 0}
+.tactic-snippet{padding:.44rem .55rem .44rem .78rem;background:var(--wash);border-radius:var(--radius);flex-wrap:wrap;margin:.45rem 0}
 .tactic-snippet code{flex:1 1 9rem;min-width:0;white-space:pre-wrap}
 .tactic-snippet button{flex:none}
 .tactic-snippet .copy-result:empty{display:none}
-.tactic-save,.tactic-cost{color:var(--soft,#795225);margin:.25em 0}
+.tactic-save,.tactic-cost{color:var(--soft);margin:.25em 0}
 .tactic-cost span{display:inline-block;margin-right:.5em;max-width:100%}
-.tactic-instruction{color:var(--soft,#58695f)}
+.tactic-instruction{color:var(--soft)}
 .tactic-body{display:grid;grid-template-columns:minmax(0,27%) minmax(0,1fr)}
 .tactic-rail{position:relative;padding:.65rem .5rem}
-.tactic-step{width:100%;min-width:0;border:none;background:transparent;text-align:left;padding:.48em .5em;color:var(--green)}
-.tactic-step span{min-width:1.45rem;height:1.45rem;line-height:1.45rem;background:var(--paper,white);border-radius:50%;font-size:.78rem;text-align:center;font-variant-numeric:tabular-nums}
+.tactic-step{width:100%;min-width:0;border:none;background:transparent;text-align:left;padding:.48em .5em;color:var(--ink)}
+.tactic-step span{min-width:1.45rem;height:1.45rem;line-height:1.45rem;background:var(--paper);border-radius:50%;font-size:.78rem;text-align:center;font-variant-numeric:tabular-nums}
 .tactic-step code{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.86rem}
 .tactic-step small{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75rem}
-.tactic-recipe .tactic-step[aria-current]{background:var(--green);color:var(--paper,#fff)}
-.tactic-step[aria-current] span{color:var(--green)}
+.tactic-recipe .tactic-step[aria-current]{background:var(--ink);color:var(--paper)}
+.tactic-step[aria-current] span{color:var(--ink)}
 .tactic-recipe .tactic-step[aria-current] code{background:transparent;color:inherit}
-.tactic-detail{border-radius:0 0 8px;border-left:1px solid var(--line);padding:.9rem 1.15rem 1.2rem}
-.tactic-bar{margin-bottom:.85em;font-size:.86rem;color:var(--green)}
+.tactic-detail{border-left:1px solid var(--line);padding:.9rem 1.15rem 1.2rem}
+.tactic-bar{margin-bottom:.85em;font-size:.86rem;color:var(--ink)}
 .tactic-bar strong{margin-right:auto;font-variant-numeric:tabular-nums}
 .tactic-bar button:disabled{opacity:.45;cursor:default}
-.tactic-branch{font-size:1.16rem;font-weight:650;color:var(--green);line-height:1.5}
-.tactic-scope{margin-top:.55rem;flex-wrap:wrap;font-size:.82rem;color:var(--soft,#53675b);gap:.32rem}
-.tactic-scope code{padding:.1em .44em;border:1px solid var(--line);border-radius:4px;max-width:100%;font-size:.87rem}
-.tactic-goal{margin:.75rem 0;padding:.55rem .86rem;border-left:3px solid var(--green);background:var(--wash,#f0f6ed);color:var(--green);font-size:.83rem;font-weight:600}
-.tactic-goal code{display:block;font-size:1.06rem;margin:.17rem 0;color:var(--ink,#173d32)}
+.tactic-branch{font-size:1.16rem;font-weight:650;color:var(--ink);line-height:1.5}
+.tactic-scope{margin-top:.55rem;flex-wrap:wrap;font-size:.82rem;color:var(--soft);gap:.32rem}
+.tactic-scope code{padding:.1em .44em;border:1px solid var(--line);border-radius:var(--radius);max-width:100%;font-size:.87rem}
+.tactic-goal{margin:.75rem 0;padding:.55rem .86rem;border-left:3px solid var(--ink);background:var(--wash);color:var(--ink);font-size:.83rem;font-weight:600}
+.tactic-goal code{display:block;font-size:1.06rem;margin:.17rem 0;color:var(--ink)}
 .tactic-why{margin:.85rem 0}
-.tactic-view .tactic-snippet{background:var(--dark-raised,#fff8e8);border:1px solid var(--line)}
-.tactic-view .tactic-snippet code{font-weight:600;color:var(--ink,#674016)}
-.tactic-pending{border-top:1px solid var(--line);margin-top:1.2em;padding-top:.7em;font-size:.82rem;color:var(--soft,#54675a)}
+.tactic-view .tactic-snippet{background:var(--wash);border:1px solid var(--line)}
+.tactic-view .tactic-snippet code{font-weight:600;color:var(--ink)}
+.tactic-pending{border-top:1px solid var(--line);margin-top:1.2em;padding-top:.7em;font-size:.82rem;color:var(--soft)}
 .tactic-pending>div{margin-top:.45rem;align-items:baseline}
-.tactic-pending button{flex-shrink:0;max-width:44%;text-align:left;border:0;padding:.1rem 0;color:var(--green);text-decoration:underline;text-underline-offset:.22em}
+.tactic-pending button{flex-shrink:0;max-width:44%;text-align:left;border:0;padding:.1rem 0;color:var(--ink);text-decoration:underline;text-underline-offset:.22em}
 .tactic-pending code{font-size:.86rem}
 @container (max-width:620px){
     .tactic-body{display:block}
     .tactic-start,.tactic-detail{padding:.68rem .75rem}
-    .tactic-detail{border-left:none;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+    .tactic-detail{border-left:none;border-top:1px solid var(--line);border-radius:0}
     .tactic-rail{display:flex;overflow-x:auto;gap:.2rem;padding:.4rem}
     .tactic-step{flex:none;width:auto;max-width:75%}
     .tactic-step small{display:none}
@@ -50,8 +50,6 @@
     .tactic-bar{gap:.25em}
     .tactic-bar button{padding-inline:.45em}
 }
-html[data-theme=dark] #solution .tactic-recipe button.tactic-step[aria-current]{background:var(--green);color:var(--paper)}
-html[data-theme=dark] #solution .tactic-recipe button.tactic-step[aria-current] code{color:inherit;background:transparent}
 @container (max-width:480px){
     .tactic-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(2rem,1fr));gap:.24rem}
     .tactic-step{width:100%;max-width:none;justify-content:center;padding:.28em 0}

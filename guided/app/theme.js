@@ -9,6 +9,8 @@
         const theme = preference === 'auto' ? (system.matches ? 'dark' : 'light') : preference;
         document.documentElement.dataset.theme = theme;
         document.documentElement.style.colorScheme = theme;
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
         for (const select of document.querySelectorAll('[data-theme-select]')) select.value = preference;
     }
     document.addEventListener('change', event => {

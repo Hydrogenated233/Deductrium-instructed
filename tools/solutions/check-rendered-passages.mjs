@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PACKAGE||'playwright');
 const root=new URL('../../guided/',import.meta.url);
 const published=process.argv.includes('--published');
-const base=published?'https://berylliumcopper.github.io/Deductrium-instructed/':'http://guide.test/';
+const base=published?'https://hydrogenated233.github.io/Deductrium-instructed/':'http://guide.test/';
 const browser=await chromium.launch();
 try{
     const context=await browser.newContext({viewport:{width:1320,height:940}});

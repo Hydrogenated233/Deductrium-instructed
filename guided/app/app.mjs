@@ -3,6 +3,7 @@ import {sections as ttSections,lessonFor as ttLesson} from '../content/types/tt.
 import {chapters,chapterIntros,kindLabel,newBook,buildLibrary} from '../course/library.mjs';
 import {loadBook,storeBook,saveOnExit} from './storage.mjs';
 import {figure} from './figures.mjs';
+import {notation} from './notation.mjs';
 import {mathReference,terminology} from '../content/reference/math-reference.mjs';
 import {extraReference} from '../content/reference/reference-extra.mjs';
 import {strategyReference} from '../content/reference/strategy-reference.mjs';
@@ -305,7 +306,8 @@ function questionRow(q,action){
   for(const group of nativeRewardGroups){
     if(group.lines.includes(q.sourceLine))tags.append(badge('reward',groupRewardLabel(group)));
   }
-  append(row,title,tags);
+  const display=notation(q);
+  append(row,title,tags,display?make('span',display,'question-formula'):null);
   row.dataset.questionId=q.id;row.title=questionStatement(q);return row;
 }
 function openChallenge(q){
@@ -1117,9 +1119,10 @@ function renderTarget(){
   }
   const purpose=purposes[q.sourceLine];
   const reward=proofRewardLabel(q);
-  append(root,top,formula,purpose?make('p',purpose,'target-purpose'):null,
-    ...unlockNotes(q,true),
-    notice?make('p',notice,'economy-note'):null,actions,reward?make('small','证明奖励 · '+reward,'economy-note'):null,
+  const display=notation(q);
+  append(root,top,display?make('span',display,'notation'):null,formula,purpose?make('p',purpose,'target-purpose'):null,
+    ...unlockNotes(q,true),reward?make('small','证明奖励 · '+reward,'economy-note'):null,
+    notice?make('p',notice,'economy-note'):null,actions,
     feedback?make('p',feedback,'feedback'):null);
   const namedInputs=library.namedInputs.get(q.id);
   if(namedInputs){

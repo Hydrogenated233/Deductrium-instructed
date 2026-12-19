@@ -1,23 +1,68 @@
-html[data-theme=dark] {
-    --paper:#182522; --wash:#22342e; --slate:#14201d; --ink:#e3eee7;
-    --green:#9cddbb; --soft:#acc0b4; --line:#41584c;
-    --dark-raised:#253932; color:var(--ink); background:var(--slate);
+/* The reader, reference pages and embedded workbench share the same paper. */
+:root {
+  --paper:#fff;
+  --slate:#f9f9f9;
+  --wash:#f2f2f2;
+  --hover:#eaeaea;
+  --selected:#e3e3e3;
+  --line:#dcdcdc;
+  --edge:#b8b8b8;
+  --rule:#777;
+  --soft:#5b5b5b;
+  --text:#343434;
+  --ink:#181818;
+  --solid:#202020;
+  --on-solid:#fff;
+  --sans:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  --serif:Georgia,"Noto Serif SC","Songti SC",SimSun,serif;
+  --math:"Cambria Math",Cambria,Georgia,"Times New Roman",var(--serif);
+  --mono:Consolas,"SFMono-Regular","Liberation Mono","Microsoft YaHei",monospace;
+  --mast:54px;
+  --radius:3px;
+  color:var(--ink);
+  background:var(--paper);
+  accent-color:var(--ink);
 }
-html[data-theme=dark] body {color:var(--ink);background:var(--slate)}
-html[data-theme=dark] :is(button,input,textarea,select,dialog) {color:var(--ink);background-color:var(--wash);border-color:var(--line)}
-html[data-theme=dark] :is(a,summary,h1,h2,h3,h4) {color:var(--green)}
-html[data-theme=dark] :is(#book,#page,.page-bar,.side-sheet,.side-sheet>header,.side-sheet>div,#desk,#target,#progress,.ref-card,.question-row,.question-card,.index-item,.step,.section-card,.type-bar,.work-nav,.reference-lane,.proof-lane,.target-top,.proof-part,.type-rule-filter,.proof-archive,aside,article) {background-color:var(--paper);color:var(--ink);border-color:var(--line)}
-html[data-theme=dark] :is(.progress-intro,.prose p,dialog p,.step p,.lead,.location,.requirements,.detail,.line-result,.type-rule-family>small,.rule-location,.library-summary,.copy-result,aside p) {color:var(--soft)}
-html[data-theme=dark] :is(.example,pre.target,.step-code,.note,.unit-intro,.construction-help,.visual,.proof-part li code,.type-folder-list,.type-rule-entries,.folder-actions,.move-actions,.rule-navigation,#bulk,.work-area) {background-color:var(--wash);color:var(--ink);border-color:var(--line)}
-html[data-theme=dark] :is(button:hover,.ref-card:hover,#index a:hover,#index a[aria-current=true],.type-folder-list [aria-selected=true]) {background-color:#324c40;color:#e9fff0}
-html[data-theme=dark] :is(.mast,.mast a) {color:#ecf6ed}
-html[data-theme=dark] #inhabit-list :is(.wrapper,.type-source-colors,.val) {background-color:var(--paper);color:var(--ink)}
-html[data-theme=dark] #inhabit-list .type-source {caret-color:#e3eee7}
-html[data-theme=dark] .tt-token-type{color:#94c4fa}
-html[data-theme=dark] .tt-token-ctor{color:#f2b38e}
-html[data-theme=dark] .tt-token-ind{color:#d7b0f5}
-html[data-theme=dark] .tt-token-def{color:#a3d8bf}
-html[data-theme=dark] :is(.tt-token-universe,.tt-token-sym,.tt-token-layer){color:#c4cec8}
-html[data-theme=dark] .type-rule-family>summary,html[data-theme=dark] .work-nav strong {color:var(--green)}
-html[data-theme=dark] :is(.type-source-colors,.inhabitat,.type-rule-entries) :is(.bound,.var,.variable) {color:#a6beff}
-html[data-theme=dark] #inhabit-list .error :is(output,.type-feedback) {color:#ffb9b0}
+html[data-theme=dark] {
+  --paper:#191919;
+  --slate:#1e1e1e;
+  --wash:#252525;
+  --hover:#313131;
+  --selected:#3b3b3b;
+  --line:#393939;
+  --edge:#5f5f5f;
+  --rule:#969696;
+  --soft:#b6b6b6;
+  --text:#dadada;
+  --ink:#f1f1f1;
+  --solid:#ededed;
+  --on-solid:#171717;
+}
+*{box-sizing:border-box}
+body{margin:0}
+:where(input,textarea,select,dialog){background:var(--paper);color:var(--ink)}
+:where(input,textarea)::placeholder{color:var(--soft);opacity:1}
+a{color:inherit;text-underline-offset:.22em}
+:focus-visible,.file-button:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+::selection{color:var(--on-solid);background:var(--solid)}
+.mast{
+  height:var(--mast);display:flex;align-items:center;gap:20px;
+  padding:0 clamp(16px,1.8vw,34px);border-bottom:1px solid var(--ink);
+  background:var(--paper);color:var(--ink);
+}
+.brand{display:inline-flex;align-items:center;gap:9px;font:600 1.48rem/1 Georgia,serif;letter-spacing:-.04em;text-decoration:none}
+.logo{font:700 1.65rem/1 "Cambria Math",serif}
+.subtitle{color:var(--soft);font-size:.85rem;letter-spacing:.08em}
+.theme-control{display:flex;align-items:center;gap:.6em;font-size:.86rem;color:var(--soft)}
+.theme-control select{padding:.3em .5em;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius)}
+/* Keep the exact input selectable beside the notation used in the lesson. */
+.notation{display:inline;font:1.45rem/1.5 var(--math);overflow-wrap:anywhere}
+.notation + :is(.formula,.target){
+  display:inline-block;vertical-align:baseline;color:var(--soft);font: .9rem/1.5 var(--mono);
+  background:transparent;border:0;margin:0 0 0 1rem;padding:0;max-width:100%;
+}
+.notation + :is(.formula,.target)::before{content:"原式";font: .77rem var(--sans);margin-right:.5em}
+@media(forced-colors:active){
+  :focus-visible{outline-color:Highlight}
+  button:is([aria-pressed=true],[aria-selected=true]),.tactic-step[aria-current]{outline:2px solid Highlight;outline-offset:-2px}
+}

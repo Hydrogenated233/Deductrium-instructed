@@ -1,6 +1,7 @@
 import {recordedRule} from '../solutions/classic-commands.mjs';
 import {packById,packsFor,packTerms} from '../course/pack-access.mjs';
 import {mass} from './mass.mjs';
+import {notation} from './notation.mjs';
 import {typeReferences} from '../solutions/continuous-type.mjs';
 import {numberNotes} from '../solutions/number-notes.mjs';
 import {numberStages} from '../solutions/number-outline.mjs';
@@ -537,7 +538,10 @@ function display(focus=false){
     const step=guide.stepByLine.get(line);
     const position=step?'连续攻略 · 第 '+step.number+' / '+guide.route.steps.length+' 题':
         challenge?'附录 · 探索题':'附录 · 尚缺完整证明';
-    article.append(el('p',position+'　/　'+ch.label+' · '+ch.title+'　/　'+s.title,'location'),el('h1',title(q)),el('pre',questionStatement(q),'target'));
+    article.append(el('p',position+'　/　'+ch.label+' · '+ch.title+'　/　'+s.title,'location'),el('h1',title(q)));
+    const reading=notation(q);
+    if(reading)article.append(el('span',reading,'notation'));
+    article.append(el('pre',questionStatement(q),'target'));
     if(step?.number===1)article.append(el('p','按目录里的题号往下做，保留工作台里定义过的函数和录下的规则。后面再用到一个名字时，可以点它回看当初的推导。'));
     if(experiment(q))article.append(el('p',experiment(q)==='extensionality'?
         '这道题有单独的类型笔记。进入题卡后选择「'+(recipe.route==='ua'?'从泛等 ua 构造':'从区间 I 构造')+'」，再输入下面的代码。离开实验会回到平时的笔记。':

@@ -255,10 +255,7 @@ export class TTGui {
             }
             catch (e) { }
             goalDiv.appendChild(this.ast2HTML("", printType, scope, g.context, this.getInhabitatArray().length));
-            if (count) {
-                goalDiv.style.opacity = "0.5";
-                goalDiv.style.backgroundColor = "#DDD";
-            }
+            if (count) goalDiv.classList.add("pending-goal");
             goalDiv.appendChild(document.createElement("br"));
             statediv.appendChild(goalDiv);
         }

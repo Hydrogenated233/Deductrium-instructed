@@ -1,13 +1,12 @@
 name: Publish guided site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'guided/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
-  # To also publish site changes automatically, uncomment these lines.
-  # push:
-  #   branches: [main]
-  #   paths:
-  #     - 'guided/**'
-  #     - '.github/workflows/pages.yml'
 
 permissions:
   contents: read
@@ -26,7 +25,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check site files
@@ -34,7 +33,10 @@ jobs:
           test -s guided/index.html
           test -s guided/workbench.html
           test -s guided/guide.html
+          test -s guided/styles/theme.css
+          test -s guided/data/catalog.json
           test -s guided/content/classic-walkthroughs.json
+          node tools/solutions/check-guide-route.mjs --require-complete
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

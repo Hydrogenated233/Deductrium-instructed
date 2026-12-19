@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><script src="app/theme.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>证明工作台</title><link rel="stylesheet" href="engine/original.css"><link rel="stylesheet" href="styles/workbench.css"><link rel="stylesheet" href="styles/theme.css"></head><body>
+<!doctype html><html lang="zh-CN"><head><script src="app/theme.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>证明工作台</title><link rel="stylesheet" href="engine/original.css"><link rel="stylesheet" href="styles/theme.css"><link rel="stylesheet" href="styles/workbench.css"></head><body>
     <div hidden><i id="ach"></i><i id="stat"></i><i id="creer"></i></div><div id="panel">
 <div id="panel-1" class="work-area">
 <nav class="work-nav"><strong>推理工作区</strong><button type="button" class="open-meta-guide">元定理用法</button><button type="button" class="toggle-reference" aria-expanded="true">收起规则库</button></nav>
@@ -42,7 +42,10 @@
     <section class="proof-lane" aria-label="推理证明">
         <div class="lane-scroll">
             <div id="copygateD-wrapper"><div id="copygateD"></div></div>
-            <div class="list-wrapper"><div id="prop-list" class="list"></div></div>
+            <div class="list-wrapper">
+                <div class="proof-columns" aria-hidden="true"><span>行号</span><span>命题</span><span>依据</span></div>
+                <div id="prop-list" class="list" aria-label="推导记录"></div>
+            </div>
             <div class="cmd-btns">
                 <button type="button" data-command>推导(d)</button>
                 <button type="button" data-command class="hide" id="hyp-btn">假设(hyp)</button>
