@@ -3,6 +3,12 @@ name: Publish guided site
 on:
   push:
     branches: [main]
+    paths:
+      - 'guided/**'
+      - 'tools/solutions/check-guide-route.mjs'
+      - 'tools/fixtures/**'
+      - 'docs/course/成就与连续攻略.md'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
