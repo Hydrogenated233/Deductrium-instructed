@@ -3,9 +3,6 @@ name: Publish guided site
 on:
   push:
     branches: [main]
-    paths:
-      - 'guided/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
